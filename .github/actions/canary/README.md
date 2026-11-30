@@ -1,6 +1,6 @@
 # Canary Release
 
-ブラウザー拡張機能 (OP Inspector・OP Lens) と WordPress プラグインのカナリアリリースを GitHub に公開。
+ブラウザー拡張機能 (OP Inspector・OPLENS) と WordPress プラグインのカナリアリリースを GitHub に公開。
 
 ## ローカル実行
 

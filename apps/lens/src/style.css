@@ -3,7 +3,7 @@
 @source "../../../packages/extension-common/src";
 
 @theme {
-  /* NOTE: OP Lens のインタラクションは ease 100ms に揃える。transition 系の
+  /* NOTE: OPLENS のインタラクションは ease 100ms に揃える。transition 系の
      ユーティリティはこの既定値を使う */
   --default-transition-duration: 100ms;
   --default-transition-timing-function: ease;

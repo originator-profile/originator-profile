@@ -32,7 +32,7 @@ Download from the Assets below.
   - Testing Extension (Firefox) _testing_op_inspector-firefox-desktop-canary.zip
   - Extension (Chrome) op_inspector-chromium-canary.zip
   - Extension (Firefox) op_inspector-firefox-desktop-canary.zip
-- OP Lens
+- OPLENS
   - Testing Extension (Chrome) _testing_op_lens-chromium-canary.zip
   - Testing Extension (Firefox) _testing_op_lens-firefox-desktop-canary.zip
   - Extension (Chrome) op_lens-chromium-canary.zip
