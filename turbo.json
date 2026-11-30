@@ -18,11 +18,13 @@
     },
     "e2e": {
       "persistent": false,
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     "e2e:update": {
       "persistent": false,
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     "test": {
       "dependsOn": ["build"],

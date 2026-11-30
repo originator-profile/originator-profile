@@ -3,6 +3,24 @@ description: End-to-End Test for WordPress plugin
 runs:
   using: composite
   steps:
+    - name: Get Playwright version
+      id: playwright-version
+      run: |
+        PLAYWRIGHT_VERSION=$(pnpm why --filter @originator-profile/wordpress --json playwright | jq -r '.[].version')
+        if [ -z "$PLAYWRIGHT_VERSION" ]; then
+          echo "Error: Failed to detect Playwright version" >&2
+          exit 1
+        fi
+        echo "version=$PLAYWRIGHT_VERSION" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - name: Restore Playwright cache
+      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      with:
+        path: ~/.cache/ms-playwright
+        key: "${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}"
+    - name: Install Playwright browsers and system dependencies
+      run: pnpm --filter @originator-profile/wordpress exec playwright install --with-deps
+      shell: bash
     - name: E2Eテストの準備
       run: sudo apt-get install -y fonts-noto-cjk
       shell: bash
