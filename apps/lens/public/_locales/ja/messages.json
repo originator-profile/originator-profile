@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "OP Lens"
+    "message": "OPLENS"
   },
   "extensionDescription": {
-    "message": "OP Lensは、閲覧中のコンテンツを誰が作成し誰が掲載したのかをOriginator Profileで確認するためのブラウザー拡張機能です。"
+    "message": "OPLENSは、閲覧中のコンテンツを誰が作成し誰が掲載したのかをOriginator Profileで確認するためのブラウザー拡張機能です。"
   },
   "ContentType_MainContent": {
     "message": "メインコンテンツ"

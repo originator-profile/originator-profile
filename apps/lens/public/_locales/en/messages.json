@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "OP Lens"
+    "message": "OPLENS"
   },
   "extensionDescription": {
-    "message": "OP Lens shows who created and who published the content you are viewing, based on Originator Profile."
+    "message": "OPLENS shows who created and who published the content you are viewing, based on Originator Profile."
   },
   "ContentType_MainContent": {
     "message": "Main Content"
