@@ -17,12 +17,10 @@ runs:
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: ~/.cache/ms-playwright
-        key: "${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}"
+        key: "${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}"
+    # NOTE: ブラウザ名を省くと Firefox/WebKit 用の APT パッケージまで取得し、ミラーが遅いとジョブのタイムアウトに達する.
     - name: Install Playwright browsers and system dependencies
-      run: pnpm --filter @originator-profile/wordpress exec playwright install --with-deps
-      shell: bash
-    - name: E2Eテストの準備
-      run: sudo apt-get install -y fonts-noto-cjk
+      run: pnpm --filter @originator-profile/wordpress exec playwright install --with-deps chromium
       shell: bash
     - name: E2E tests
       run: pnpm --filter @originator-profile/wordpress e2e
