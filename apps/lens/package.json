@@ -77,6 +77,6 @@
     "lint": "oxlint --fix .",
     "build-for-amo": "run-s build:firefox presubmit",
     "presubmit": "git -C ../.. archive --format=zip --output=apps/lens/web-ext-artifacts/sources.zip HEAD",
-    "submit": "wxt submit --chrome-zip web-ext-artifacts/op_lens-chromium-*.zip --firefox-zip web-ext-artifacts/op_lens-firefox-desktop-*.zip --firefox-sources-zip web-ext-artifacts/sources.zip"
+    "submit": "wxt submit --chrome-zip web-ext-artifacts/oplens-chromium-*.zip --firefox-zip web-ext-artifacts/oplens-firefox-desktop-*.zip --firefox-sources-zip web-ext-artifacts/sources.zip"
   }
 }

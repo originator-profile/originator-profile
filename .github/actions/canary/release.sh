@@ -33,10 +33,10 @@ Download from the Assets below.
   - Extension (Chrome) op_inspector-chromium-canary.zip
   - Extension (Firefox) op_inspector-firefox-desktop-canary.zip
 - OPLENS
-  - Testing Extension (Chrome) _testing_op_lens-chromium-canary.zip
-  - Testing Extension (Firefox) _testing_op_lens-firefox-desktop-canary.zip
-  - Extension (Chrome) op_lens-chromium-canary.zip
-  - Extension (Firefox) op_lens-firefox-desktop-canary.zip
+  - Testing Extension (Chrome) _testing_oplens-chromium-canary.zip
+  - Testing Extension (Firefox) _testing_oplens-firefox-desktop-canary.zip
+  - Extension (Chrome) oplens-chromium-canary.zip
+  - Extension (Firefox) oplens-firefox-desktop-canary.zip
 - WordPress Plugin wordpress-ca-manager.zip
 
 </details>"
