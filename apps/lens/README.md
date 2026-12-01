@@ -1,6 +1,6 @@
-# OP Lens
+# OPLENS
 
-OP Lensは、閲覧中のコンテンツを誰が作成し誰が掲載したのかをOriginator Profileで確認するための、一般利用者向けブラウザー拡張機能です。
+OPLENSは、閲覧中のコンテンツを誰が作成し誰が掲載したのかをOriginator Profileで確認するための、一般利用者向けブラウザー拡張機能です。
 
 <!-- prettier-ignore-start -->
 <!-- environments-start -->
@@ -31,7 +31,7 @@ OP Lensは、閲覧中のコンテンツを誰が作成し誰が掲載したの�
 ## 使い方
 
 > [!NOTE]
-> OP Lens は開発中で、Chrome ウェブストアおよび addons.mozilla.org には未公開です。ビルドした成果物を読み込んで使用します。
+> OPLENS は開発中で、Chrome ウェブストアおよび addons.mozilla.org には未公開です。ビルドした成果物を読み込んで使用します。
 
 Step 1
 : ビルド
@@ -122,9 +122,9 @@ $ REGISTRY_OPS=$(cat registry-ops.json) pnpm build
 
 ### e2e テストの範囲
 
-OP Lens 自身の配線 (拡張機能のロード、`_locales` の解決、VC の取得と検証、バッジ更新) と、サイドパネルの表示 (運営者と作成者の出し分け、アコーディオンの開閉)、ページ上の強調、組織の詳細のウインドウを確かめます。表示を組み立てる規則そのもの (読み込み中・閲覧禁止・未対応の振り分け、コンテンツの並び順) は `src/view/` の単体テストが受け持ちます。Visual Regression Test はまだありません。
+OPLENS 自身の配線 (拡張機能のロード、`_locales` の解決、VC の取得と検証、ランチャーアイコンのツールチップ) と、サイドパネルの表示 (運営者と提供者の出し分け、アコーディオンの開閉、組織の詳細)、ページ上の強調を確かめます。表示を組み立てる規則そのもの (文書ごとの検証の成否の扱い、メインの判定、コンテンツの並び順、ランチャーのツールチップ) は `src/view/` の単体テストが受け持ちます。Visual Regression Test はまだありません。
 
-フィクスチャ一式 (`e2e/data.ts`, `e2e/*-fixtures.ts`, `e2e/fixtures.ts`) は揃えてあるので、シナリオはテストファイルを 1 つ足すだけで書き始められます。検証結果そのものを見るシナリオの書き方は `e2e/tab-badge.test.ts` が、サイドパネルを開いて画面を見るシナリオの書き方は `e2e/sidepanel.test.ts` が例になります。
+フィクスチャ一式 (`e2e/data.ts`, `e2e/*-fixtures.ts`, `e2e/fixtures.ts`) は揃えてあるので、シナリオはテストファイルを 1 つ足すだけで書き始められます。検証結果そのものを見るシナリオの書き方は `e2e/launcher.test.ts` が、サイドパネルを開いて画面を見るシナリオの書き方は `e2e/sidepanel.test.ts` が例になります。
 
 ## ドキュメント
 

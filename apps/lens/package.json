@@ -1,6 +1,6 @@
 {
   "name": "@originator-profile/lens",
-  "description": "OP Lens shows who created and who published the content you are viewing, based on Originator Profile.",
+  "description": "OPLENS shows who created and who published the content you are viewing, based on Originator Profile.",
   "version": "0.8.0-beta.1",
   "license": "Apache-2.0",
   "private": true,
