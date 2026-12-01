@@ -76,6 +76,8 @@ jobs:
             --notes "For release notes, please refer to the [release documentation](https://docs.originator-profile.org/releases/v${version}/)." \
             "apps/inspector/web-ext-artifacts/op_inspector-chromium-${version}.zip" \
             "apps/inspector/web-ext-artifacts/op_inspector-firefox-desktop-${version}.zip" \
+            "apps/lens/web-ext-artifacts/oplens-chromium-${version}.zip" \
+            "apps/lens/web-ext-artifacts/oplens-firefox-desktop-${version}.zip" \
             packages/wordpress/dist/wordpress-ca-manager.zip
         env:
           GH_TOKEN: ${{ github.token }}
