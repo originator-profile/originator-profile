@@ -1,8 +1,10 @@
 .env
 .phpunit.result.cache
 dist
+e2e
 node_modules
 playwright-report
 test-results
+tests
 tmp
 vendor
