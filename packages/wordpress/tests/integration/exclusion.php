@@ -9,7 +9,7 @@
  */
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
-	return;
+	throw new \RuntimeException( 'This script must be run through wp eval-file.' );
 }
 
 /**
@@ -43,10 +43,6 @@ function profile_ca_exclusion_integration_describe( mixed $value ): string {
 	}
 
 	return (string) $value;
-}
-
-if ( ! class_exists( 'WP_CLI' ) ) {
-	throw new \RuntimeException( 'This script must be run through wp eval-file.' );
 }
 
 if ( ! function_exists( '\Profile\Issue\sign_post' ) ) {
