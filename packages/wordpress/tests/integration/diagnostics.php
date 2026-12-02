@@ -6,7 +6,7 @@
  */
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
-	return;
+	throw new RuntimeException( 'This script must be run through wp eval-file.' );
 }
 
 // phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode, WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Fixtures build dummy credentials and JWTs.

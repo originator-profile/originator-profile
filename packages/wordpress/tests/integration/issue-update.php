@@ -6,7 +6,7 @@
  */
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
-	return;
+	throw new RuntimeException( 'This script must be run through wp eval-file.' );
 }
 
 function profile_update_assert( bool $condition, string $message ): void {

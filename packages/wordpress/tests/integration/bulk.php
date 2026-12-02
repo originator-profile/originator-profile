@@ -6,7 +6,7 @@
  */
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
-	return;
+	throw new RuntimeException( 'This script must be run through wp eval-file.' );
 }
 
 require_once __DIR__ . '/../../includes/bulk.php';
