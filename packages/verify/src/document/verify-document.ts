@@ -1,6 +1,7 @@
 import type {
   ContentAttestationSet,
   OriginatorProfileSet,
+  SiteProfile,
 } from "@originator-profile/model";
 import type { VcValidatorFactory } from "@originator-profile/securing-mechanism";
 import { CasVerifyFailed, verifyCas } from "../content-attestation-set";
@@ -19,16 +20,22 @@ import {
   coreProfilesOf,
   createCollector,
   type CasPayload,
+  type Collector,
   type OriginatorPayload,
 } from "../result/convert";
 import {
   timeBoundaryOf,
   type InputSource,
+  type PresentationRange,
   type VerificationMetadata,
 } from "../result/metadata";
 import { pointer } from "../result/pointer";
 import { toProblemDetails } from "../result/to-problem-details";
 import type { VerificationResult } from "../result/types";
+import {
+  verifyPresentedOriginators,
+  type PresentedOriginators,
+} from "./presented-originators";
 
 /** 文書が置かれているフレームの種類 */
 export type FrameType = "outermost_frame" | "sub_frame" | "fenced_frame";
@@ -53,6 +60,12 @@ export type DocumentOutcome<Target extends VerificationTarget> = {
   target: Target;
   /** 発信者ごとの復号ペイロード */
   originators: OriginatorPayload[];
+  /**
+   * 提示対象を絞り込んだ検証で、Site Profile の発信者から探した発信者の復号ペイロード
+   *
+   * Site Profile の originators と同じ件数で、範囲外の要素は `{ core: null }`
+   */
+  siteOriginators?: OriginatorPayload[];
   /** Content Attestation の復号ペイロード */
   cas: CasPayload[];
 };
@@ -87,6 +100,13 @@ const documentScope: VerificationCategory[] = [
   "content-integrity",
   "originator-ops",
 ];
+
+/** 提示対象を絞り込む前に、共有の発信者の失敗で終えたときの検証範囲 */
+const unresolvedRange: PresentationRange = {
+  basis: "presentation",
+  opIds: [],
+  pointers: [],
+};
 
 /** 文書の検証結果が併せて持つ情報 */
 export type DocumentVerificationMetadata =
@@ -131,10 +151,16 @@ export type SharedOriginators = {
  * 結果はその文書の OPS と CAS の分だけを含み、共有の発信者は含まない。どの共有の
  * 発信者を用いたかは `inputRange` が示す。
  *
+ * `presentation` を指定すると、提示する CA の検証に必要な発信者だけを検証する。
+ * 文書の OPS は CA の発行者を起点にたどれる範囲に絞り、範囲外の要素は
+ * `{ core: null }` になる。Site Profile を渡すと、文書の側で見つからない発行者を
+ * その発信者から探し、結果を `siteOriginators` に含める。
+ *
  * @param target 検証対象の文書
  * @param options レジストリ・共有の発信者・バリデーター・ロガー
  * @returns 検証結果。復号できたペイロードは status によらず outcome に含まれる
- * @throws {TypeError} トップレベル文書でない文書に Web サイトの発信者を渡した
+ * @throws {TypeError} トップレベル文書でない文書に Web サイトの発信者を渡した。
+ * または、Web サイトの検証結果なしに Site Profile を渡した
  *
  * @example
  * ```ts
@@ -157,16 +183,18 @@ export async function verifyDocument<
     validator?: VcValidatorFactory;
     /** ロガー (デフォルト: `console`) */
     logger?: Logger;
+    /** 提示対象による絞り込み */
+    presentation?: {
+      /**
+       * 文書の側で見つからない発行者を探す Site Profile。`shared.site` の検証に
+       * 用いたものと同じでなければならない
+       */
+      siteProfile?: SiteProfile;
+    };
   },
 ): Promise<DocumentVerificationResult<Target>> {
-  const { registry, shared, validator, logger } = options;
-  // NOTE: サブフレーム中のコンテンツの検証にトップレベル文書の SP を用いてはならない
-  // see https://docs.originator-profile.org/ja/opb/verifier-processing-model/site-profile/
-  if (shared.site && target.frameType !== "outermost_frame") {
-    throw new TypeError(
-      "Site Profile originators must not be used for documents in sub frames",
-    );
-  }
+  const { registry, shared, validator, logger, presentation } = options;
+  assertSiteProfileUse(target, shared, presentation);
 
   const verifiedAt = new Date().toISOString();
   const { logger: collecting, warnings, info } = collectProblems(logger);
@@ -176,7 +204,7 @@ export async function verifyDocument<
   const failed = results.find(({ status }) => !status);
 
   const inputRange = inputRangeOf(shared, target.url);
-  const metadata = () => ({
+  const metadata = (range?: PresentationRange) => ({
     verifiedAt,
     // NOTE: 結果は共有の発信者の VC にも依存するため、その有効期間も境界に含める
     validUntil: timeBoundaryOf(
@@ -188,6 +216,7 @@ export async function verifyDocument<
     ),
     scope: documentScope,
     inputRange,
+    ...(range && { range }),
   });
 
   if (failed) {
@@ -199,36 +228,32 @@ export async function verifyDocument<
       info,
       // 共有の発信者の中を指す問題は、この結果の outcome を指さないため除く
       errors: (failed.errors ?? []).filter(({ pointer: at }) => !at),
-      ...metadata(),
+      ...metadata(presentation && unresolvedRange),
     };
   }
 
-  const verifiedOps = await OpsVerifier(
-    target.ops,
-    registry.keys,
-    registry.issuer,
-    { validator, logger: collecting, trusted },
-  )();
-  const originators = convertOps(verifiedOps, collect);
+  const { payloads, verified, error, range } = await verifyOriginatorsOf(
+    target,
+    { registry, shared, trusted, presentation },
+    { validator, logger: collecting },
+    collect,
+  );
 
-  if (
-    verifiedOps instanceof OpsInvalid ||
-    verifiedOps instanceof OpsVerifyFailed
-  ) {
+  if (error) {
     return {
       status: false,
-      outcome: { target, originators, cas: [] },
+      outcome: { target, ...payloads, cas: [] },
       securingResults: collect.securingResults,
       warnings,
       info,
-      errors: [toProblemDetails(verifiedOps), ...collect.errors],
-      ...metadata(),
+      errors: [toProblemDetails(error), ...collect.errors],
+      ...metadata(range),
     };
   }
 
   const cas = await verifyCas(
     target.cas,
-    [...coreProfilesOf(trusted), ...verifiedOps],
+    [...coreProfilesOf(trusted), ...verified],
     target.url,
     target.verifyIntegrity,
     validator,
@@ -238,7 +263,7 @@ export async function verifyDocument<
 
   const outcome: DocumentOutcome<Target> = {
     target,
-    originators,
+    ...payloads,
     cas: convertCas(
       cas instanceof CasVerifyFailed ? cas.result : cas,
       pointer(),
@@ -254,7 +279,7 @@ export async function verifyDocument<
         warnings,
         info,
         errors: [toProblemDetails(cas, pointer("cas")), ...collect.errors],
-        ...metadata(),
+        ...metadata(range),
       }
     : {
         status: true,
@@ -262,6 +287,83 @@ export async function verifyDocument<
         securingResults: collect.securingResults,
         warnings,
         info,
-        ...metadata(),
+        ...metadata(range),
       };
+}
+
+/**
+ * Site Profile を用いてよい文書か確かめる
+ * @throws {TypeError} 用いてはならない
+ */
+function assertSiteProfileUse(
+  target: VerificationTarget,
+  shared: SharedOriginators,
+  presentation?: { siteProfile?: SiteProfile },
+) {
+  // NOTE: サブフレーム中のコンテンツの検証にトップレベル文書の SP を用いてはならない
+  // see https://docs.originator-profile.org/ja/opb/verifier-processing-model/site-profile/
+  if (shared.site && target.frameType !== "outermost_frame") {
+    throw new TypeError(
+      "Site Profile originators must not be used for documents in sub frames",
+    );
+  }
+  if (presentation?.siteProfile && !shared.site) {
+    throw new TypeError(
+      "Site Profile must be passed with the result of its verification",
+    );
+  }
+}
+
+/** 文書の検証に用いる発信者を検証する */
+async function verifyOriginatorsOf(
+  target: VerificationTarget,
+  context: {
+    registry: Registry;
+    shared: SharedOriginators;
+    trusted: OriginatorPayload[];
+    presentation?: { siteProfile?: SiteProfile };
+  },
+  options: { validator?: VcValidatorFactory; logger: Logger },
+  collect: Collector,
+) {
+  const { registry, shared, trusted, presentation } = context;
+  const { originators, siteOriginators, ...rest } = presentation
+    ? await verifyPresentedOriginators(
+        target,
+        presentation.siteProfile,
+        registry,
+        shared,
+        trusted,
+        options,
+        collect,
+      )
+    : await verifyAllOriginators(target, registry, trusted, options, collect);
+  return {
+    payloads: { originators, ...(siteOriginators && { siteOriginators }) },
+    ...rest,
+  };
+}
+
+/** 文書の OPS をすべて検証する */
+async function verifyAllOriginators(
+  target: VerificationTarget,
+  registry: Registry,
+  trusted: OriginatorPayload[],
+  options: { validator?: VcValidatorFactory; logger: Logger },
+  collect: Collector,
+): Promise<Omit<PresentedOriginators, "range"> & { range?: undefined }> {
+  const verifiedOps = await OpsVerifier(
+    target.ops,
+    registry.keys,
+    registry.issuer,
+    { ...options, trusted },
+  )();
+  const originators = convertOps(verifiedOps, collect);
+  if (
+    verifiedOps instanceof OpsInvalid ||
+    verifiedOps instanceof OpsVerifyFailed
+  ) {
+    return { originators, verified: [], error: verifiedOps };
+  }
+  return { originators, verified: verifiedOps };
 }

@@ -162,7 +162,7 @@ export function opsVerifyFailedOf(
 }
 
 /** OP が含む PA・WMP の発行者 */
-const issuersOf = (op: DecodedOp): string[] =>
+export const issuersOf = (op: DecodedOp): string[] =>
   [...(op.annotations ?? []), ...(op.media ?? [])].map((vc) => vc.doc.issuer);
 
 /**
