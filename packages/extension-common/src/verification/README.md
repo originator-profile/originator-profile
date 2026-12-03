@@ -90,6 +90,21 @@ Site Profile を取得できなければ (設置されていない場合を含�
 発信者を用いずに検証する。Site Profile の検証に失敗していれば、トップレベル文書の
 検証も失敗にする。
 
+### 検証範囲の方針
+
+`setupBackground` の `verificationScope` で、拡張機能ごとに検証範囲の方針を決める。
+
+| 方針        | Site Profile                                                                             | 文書の OPS                                     |
+| ----------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `full`      | すべての発信者と Website Profile                                                         | すべて                                         |
+| `presented` | ユーザーの言語で選んだ Website Profile と、その発行者から PA・WMP の発行者をたどった範囲 | CA の発行者から PA・WMP の発行者をたどった範囲 |
+
+`presented` では、CA の発行者などがレジストリにも Site Profile の結果にも文書の
+OPS にもなければ (`unresolvedIssuersOf`)、トップレベル文書の検証で Site Profile を
+取り直し、その発信者から探して検証する。結果は文書の結果の `siteOriginators` に
+置く。取り直した Site Profile のダイジェストが Site Profile の結果のものと異なれば、
+取得し直したものとして Site Profile を検証し直してから文書を検証する。
+
 ## 文書とのやり取り
 
 [events.ts](./events.ts) の `verificationMessenger` で送る。
@@ -171,6 +186,10 @@ URL で評価し直す。
 - `settled` で、時刻の境界を過ぎておらず、検証を完了できなかった結果でない
 - CAS・OPS の取得経路ごとのダイジェストと、target の入力依存対象が一致する
 - allowedUrl の評価結果が、検証時の URL と現在の URL とで一致する
+
+Site Profile の結果は、`settled` で時刻の境界を過ぎていなければ再利用する。
+`presented` では、加えて Website Profile の選択に用いた言語が同じ場合に限る
+(`isSiteProfileReusable`)。
 
 次の契機で検証し直す。
 

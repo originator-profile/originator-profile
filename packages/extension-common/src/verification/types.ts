@@ -106,6 +106,12 @@ type SiteProfileSettled = {
   /** Site Profile を探索したオリジン */
   origin: string;
   result: WebsiteVerificationResult;
+  /**
+   * 検証に用いた Site Profile のダイジェスト。取得できなかった場合はない
+   *
+   * 文書の検証で取り直した Site Profile が、この結果の入力と同じか確かめる。
+   */
+  digest?: string;
 };
 
 /**
