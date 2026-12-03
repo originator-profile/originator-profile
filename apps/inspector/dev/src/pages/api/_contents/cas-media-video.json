@@ -1,0 +1,32 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://originator-profile.org/ns/credentials/v1",
+    "https://originator-profile.org/ns/cip/v1",
+    {
+      "@language": "ja-JP"
+    }
+  ],
+  "type": ["VerifiableCredential", "ContentAttestation"],
+  "issuer": "dns:localhost",
+  "credentialSubject": {
+    "type": "Video",
+    "name": "単体メディアのデモ - 動画",
+    "image": {
+      "id": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjwvc3ZnPg=="
+    },
+    "description": "動画CAのデモ",
+    "dateCreated": "2023-07-04T19:14:00Z",
+    "dateModified": "2023-07-05T19:14:00Z",
+    "creator": ["山田花子"],
+    "encodingFormat": "video/mp4"
+  },
+  "allowedUrl": "http://localhost:8080/*",
+  "target": [
+    {
+      "type": "ExternalResourceTargetIntegrity",
+      "cssSelector": "#video-content",
+      "content": "http://localhost:8080/media-video.mp4"
+    }
+  ]
+}

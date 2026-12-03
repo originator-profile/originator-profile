@@ -1,0 +1,25 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://originator-profile.org/ns/credentials/v1",
+    "https://originator-profile.org/ns/cip/v1",
+    {
+      "@language": "ja-JP"
+    }
+  ],
+  "type": ["VerifiableCredential", "ContentAttestation"],
+  "issuer": "dns:localhost",
+  "credentialSubject": {
+    "type": "Audio",
+    "name": "単体メディアのデモ - 音声",
+    "description": "音声CAのデモ（任意項目なし）"
+  },
+  "allowedUrl": "http://localhost:8080/*",
+  "target": [
+    {
+      "type": "ExternalResourceTargetIntegrity",
+      "cssSelector": "#audio-content",
+      "content": "http://localhost:8080/media-audio.mp3"
+    }
+  ]
+}
