@@ -46,19 +46,26 @@ type TestFixtures = {
     issuer: string,
     holder: string,
   ) => Promise<void>;
+  /** 運営者のほかに、指定した発信者の OP を originators の先頭に加えた Site Profile */
+  siteProfileWithOriginators: (
+    key: { publicKey: Jwk; privateKey: Jwk },
+    issuer: string,
+    holder: string,
+    others: { holder: string; expiredAt?: Date }[],
+  ) => Promise<void>;
 };
 
 type KeyPair = { publicKey: Jwk; privateKey: Jwk };
 
 const WELL_KKNOWN_SP_URL = "http://localhost:8080/.well-known/sp.json";
 
-async function createSiteProfile(
+async function createOriginatorProfile(
   key: KeyPair,
   issuer: string,
   holder: string,
   includeMedia: boolean = true,
   expiredAt: Date = addYears(new Date(), 1),
-): Promise<SiteProfile> {
+): Promise<OriginatorProfile> {
   const { publicKey, privateKey } = key;
   const issuedAt: Date = new Date(Date.now());
 
@@ -68,7 +75,6 @@ async function createSiteProfile(
     holder,
   );
   const certificate: Certificate = generateCertificateData(issuer, holder);
-  const websiteProfile: WebsiteProfile = generateWebsiteProfileData(holder);
   const signedCoreProfile = await signJwtVc(coreProfile, privateKey, {
     issuedAt,
     expiredAt,
@@ -93,8 +99,26 @@ async function createSiteProfile(
     });
     op.media = [signedMediaProfile];
   }
-  const signedWebsiteProfile = await signJwtVc(websiteProfile, privateKey, {
-    issuedAt,
+  return op;
+}
+
+async function createSiteProfile(
+  key: KeyPair,
+  issuer: string,
+  holder: string,
+  includeMedia: boolean = true,
+  expiredAt: Date = addYears(new Date(), 1),
+): Promise<SiteProfile> {
+  const op = await createOriginatorProfile(
+    key,
+    issuer,
+    holder,
+    includeMedia,
+    expiredAt,
+  );
+  const websiteProfile: WebsiteProfile = generateWebsiteProfileData(holder);
+  const signedWebsiteProfile = await signJwtVc(websiteProfile, key.privateKey, {
+    issuedAt: new Date(Date.now()),
     expiredAt,
   });
 
@@ -127,6 +151,29 @@ async function cleanupRoute(page: Page) {
 }
 
 export const test = base.extend<TestFixtures>({
+  siteProfileWithOriginators: async ({ page }: { page: Page }, use) => {
+    await use(async (key, issuer, holder, others) => {
+      const sp = await createSiteProfile(key, issuer, holder);
+      const extra = await Promise.all(
+        others.map((other) =>
+          createOriginatorProfile(
+            key,
+            issuer,
+            other.holder,
+            true,
+            other.expiredAt,
+          ),
+        ),
+      );
+      await setupRoute(
+        page,
+        { ...sp, originators: [...extra, ...sp.originators] },
+        200,
+      );
+    });
+
+    await cleanupRoute(page);
+  },
   validSiteProfile: async ({ page }: { page: Page }, use) => {
     await use(
       async (

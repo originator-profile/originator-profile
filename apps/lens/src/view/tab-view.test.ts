@@ -116,6 +116,48 @@ describe("tabViewOf", () => {
     expect(view.failed).toBe(false);
   });
 
+  test("Site Profile の発信者から探した提供者の組織を引く", () => {
+    const unverified = { core: null };
+    const view = tabViewOf(
+      1,
+      subscribed({
+        frames: [
+          {
+            frame: topFrame,
+            entry: settled(
+              topFrame,
+              success({
+                originators: [unverified],
+                siteOriginators: [
+                  unverified,
+                  originator(publisher, { name: "publisher" }),
+                ],
+                cas: [{ main: true, attestation: article }],
+              }),
+            ),
+          },
+        ],
+        siteProfile: success({
+          originators: [unverified, originator(operator, { name: "operator" })],
+          sites: [
+            null,
+            { issuer: operator, credentialSubject: { name: "Example Media" } },
+          ],
+        }),
+      }),
+    );
+    expect(view.state).toBe("ready");
+    if (view.state !== "ready") return;
+    expect(view.site).toMatchObject({
+      state: "present",
+      name: "Example Media",
+      operator: { id: operator },
+    });
+    expect(view.issuers.get(publisher)?.media?.credentialSubject.name).toBe(
+      "publisher",
+    );
+  });
+
   test("運営者がメインのコンテンツの提供者と同じなら、サイト名だけを提示する", () => {
     const view = tabViewOf(
       1,

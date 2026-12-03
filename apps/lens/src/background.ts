@@ -7,6 +7,9 @@ import { lensOverlayMessenger } from "./overlay/protocol";
 setupBackground({
   buildWarningUrl: (params) =>
     `${chrome.runtime.getURL("index.html")}#/warning?${params.toString()}`,
+  // NOTE: サイドパネルに提示する Website Profile と CA の検証に必要な発信者だけを
+  // 検証する。提示と関係のない発信者の不備で、提示するものまで失敗にしないため
+  verificationScope: "presented",
 });
 setupLauncher();
 

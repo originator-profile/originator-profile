@@ -123,15 +123,27 @@ function siteStateOf(
     : { state: "failed" };
 }
 
-/** 検証に成功した結果の発信者を集める */
+/**
+ * 検証に成功した結果の発信者を集める
+ *
+ * 文書の結果では、Site Profile の発信者から探した発信者 (siteOriginators) も含める
+ */
 function originatorsOf(
   results: (
-    | VerificationResult<{ originators: OriginatorPayload[] }>
+    | VerificationResult<{
+        originators: OriginatorPayload[];
+        siteOriginators?: OriginatorPayload[];
+      }>
     | undefined
   )[],
 ): OriginatorPayload[] {
   return results.flatMap((result) =>
-    result?.status ? result.outcome.originators : [],
+    result?.status
+      ? [
+          ...result.outcome.originators,
+          ...(result.outcome.siteOriginators ?? []),
+        ]
+      : [],
   );
 }
 
