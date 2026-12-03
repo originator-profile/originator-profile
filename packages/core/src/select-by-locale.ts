@@ -95,7 +95,8 @@ function selectOne<T>(items: T[], userLocale: string): T | undefined {
  */
 export function selectByLocale<T>(
   items: T[],
-  options?: { locale?: string },
+  // NOTE: group を禁じないと、group をもつ変数がこちらに当てはまり、戻り値が配列にならない
+  options?: { locale?: string; group?: undefined },
 ): T | undefined;
 export function selectByLocale<T>(
   items: T[],

@@ -314,4 +314,14 @@ describe("selectByLocale (group オプション)", () => {
     const result = selectByLocale([certAEn, certBJa], { group });
     expect(result).toEqual([certAEn, certBJa]);
   });
+
+  test("group と locale をもつ変数を渡しても、配列を返す型になる", () => {
+    const options = { group, locale: "en" };
+    // 戻り値が単一選択の型に推論されると、この代入が型検査で失敗する
+    const result: (typeof certAJa)[] = selectByLocale(
+      [certAEn, certAJa, certBEn, certBJa],
+      options,
+    );
+    expect(result).toEqual([certAEn, certBEn]);
+  });
 });
