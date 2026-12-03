@@ -48,24 +48,23 @@ type Options = {
 };
 
 /** 範囲を絞り込んで検証した OPS */
-type RangeVerification =
-  | {
-      payloads: OriginatorPayload[];
-      verified: { core: { doc: CoreProfile } }[];
-      indices: number[];
-    }
-  | { payloads: OriginatorPayload[]; error: Error };
+type RangeVerification = {
+  payloads: OriginatorPayload[];
+  /** 範囲内の要素のインデックス */
+  indices: number[];
+} & ({ verified: { core: { doc: CoreProfile } }[] } | { error: Error });
 
 const unverified = (ops: OriginatorProfileSet): OriginatorPayload[] =>
   ops.map(() => ({ core: null }));
 
 /**
- * 復号済みの OPS のうち、起点からたどれる範囲を検証する
+ * 復号済みの OPS のうち、範囲内の要素を検証する
+ * @param indices 範囲内の要素のインデックス ({@link opsClosureOf})
  * @param base 位置を指す JSONPath の基点のプロパティ
  */
 async function verifyRange(
   decoded: DecodedOps,
-  seeds: string[],
+  indices: number[],
   base: string,
   registry: Registry,
   trusted: OriginatorPayload[],
@@ -73,7 +72,6 @@ async function verifyRange(
   collect: Collector,
 ): Promise<RangeVerification> {
   const { logger } = options;
-  const indices = opsClosureOf(decoded, seeds);
   const results = await verifyOpsAt(
     decoded,
     indices,
@@ -86,7 +84,7 @@ async function verifyRange(
   if (!isVerifiedOps(results)) {
     const error = opsVerifyFailedOf(results, indices);
     collect.errors.push(toProblemDetails(error, pointer(base)));
-    return { payloads: payloads(), error };
+    return { payloads: payloads(), indices, error };
   }
   verifyAnnotationIssuerAccreditation(
     results,
@@ -117,11 +115,15 @@ async function verifySiteRange(
   const decoded = decodeOps(siteProfile.originators);
   if (decoded instanceof OpsInvalid) {
     collect.errors.push(toProblemDetails(decoded, pointer("siteOriginators")));
-    return { payloads: unverified(siteProfile.originators), error: decoded };
+    return {
+      payloads: unverified(siteProfile.originators),
+      indices: [],
+      error: decoded,
+    };
   }
   return await verifyRange(
     decoded,
-    unresolvedIssuersOf(target, shared),
+    opsClosureOf(decoded, unresolvedIssuersOf(target, shared)),
     "siteOriginators",
     registry,
     trusted,
@@ -131,9 +133,9 @@ async function verifySiteRange(
 }
 
 /** Site Profile を渡さなかったときの、その発信者の検証 */
-const noSite = { payloads: [], verified: [], indices: [] };
+const noSite = { payloads: [], verified: [] };
 
-const pointersOf = (base: string, { indices }: { indices: number[] }) =>
+const pointersOf = (base: string, indices: number[]) =>
   indices.map((index) => pointer(base, index));
 
 /**
@@ -168,6 +170,12 @@ export async function verifyPresentedOriginators(
     };
   }
 
+  const documentIndices = opsClosureOf(decoded, seeds);
+  range.pointers = pointersOf("originators", documentIndices);
+
+  // NOTE: Site Profile の発信者は、レジストリの OP と Site Profile 自身だけで
+  // 検証できる集合として扱う。文書の OPS は Site Profile の発信者に頼ってよいが、
+  // 逆は認めないため、Site Profile の側を文書の OPS なしに先に検証する
   const site =
     siteProfile &&
     (await verifySiteRange(
@@ -179,6 +187,9 @@ export async function verifyPresentedOriginators(
       options,
       collect,
     ));
+  if (site) {
+    range.pointers.push(...pointersOf("siteOriginators", site.indices));
+  }
   if (site && "error" in site) {
     return {
       originators: unverified(target.ops),
@@ -193,7 +204,7 @@ export async function verifyPresentedOriginators(
 
   const document = await verifyRange(
     decoded,
-    seeds,
+    documentIndices,
     "originators",
     registry,
     [...trusted, ...verifiedSite.payloads],
@@ -209,10 +220,6 @@ export async function verifyPresentedOriginators(
       range,
     };
   }
-  range.pointers = [
-    ...pointersOf("originators", document),
-    ...pointersOf("siteOriginators", verifiedSite),
-  ];
   return {
     originators: document.payloads,
     siteOriginators,

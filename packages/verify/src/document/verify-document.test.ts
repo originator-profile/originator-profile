@@ -326,18 +326,15 @@ describe("verifyDocument (提示対象による絞り込み)", async () => {
   const registry = prepareRegistry([authorityOp, certifierOp]);
   if (registry instanceof Error) throw registry;
   const originator = await generateKey();
+  const originatorCp = patch(cp, [
+    {
+      op: "add",
+      path: ["credentialSubject", "jwks", "keys", 0],
+      value: originator.publicKey,
+    },
+  ]);
   const originatorOp = {
-    core: await signCp(
-      patch(cp, [
-        {
-          op: "add",
-          path: ["credentialSubject", "jwks", "keys", 0],
-          value: originator.publicKey,
-        },
-      ]),
-      authority.privateKey,
-      signOptions,
-    ),
+    core: await signCp(originatorCp, authority.privateKey, signOptions),
     annotations: [
       await signJwtVc(certificate, certifier.privateKey, signOptions),
     ],
@@ -360,21 +357,25 @@ describe("verifyDocument (提示対象による絞り込み)", async () => {
       },
     ),
   };
+  const textTarget = {
+    op: "add" as const,
+    path: ["target", 0],
+    value: {
+      type: "TextTargetIntegrity",
+      content: "<!doctype html><html><body>ok</body></html>",
+      cssSelector: "body",
+    },
+  };
   const ca = await signCa(
-    patch(article, [
-      {
-        op: "add",
-        path: ["target", 0],
-        value: {
-          type: "TextTargetIntegrity",
-          content: "<!doctype html><html><body>ok</body></html>",
-          cssSelector: "body",
-        },
-      },
-    ]),
+    patch(article, [textTarget]),
     originator.privateKey,
     signOptions,
   );
+  /** レジストリの鍵ではなく、自分の鍵で署名した Core Profile をもつ発信者 */
+  const forgedOriginatorOp = {
+    ...originatorOp,
+    core: await signCp(originatorCp, originator.privateKey, signOptions),
+  };
   const url = "https://www.example.org/articles/example";
   /** 文書の内容が target と一致したものとする */
   const intact: VerifyIntegrity = async () => ({
@@ -464,6 +465,117 @@ describe("verifyDocument (提示対象による絞り込み)", async () => {
     expect(unresolvedIssuersOf(input, await sharedRegistry(registry))).toEqual(
       [],
     );
+  });
+
+  test("範囲内の発信者の検証に失敗しても、検証範囲を記録する", async () => {
+    const inDocument = await verifyDocument(
+      target({
+        ops: [staleOp, forgedOriginatorOp],
+        cas: [ca],
+        url,
+        frameType: "sub_frame",
+      }),
+      {
+        registry,
+        shared: await sharedRegistry(registry),
+        logger: silent,
+        presentation: {},
+      },
+    );
+    assert(!inDocument.status, "文書の発信者の検証は失敗するはず");
+    expect(inDocument.range?.pointers).toEqual(["$.originators[1]"]);
+
+    const inSiteProfile = await verifyDocument(target({ cas: [ca], url }), {
+      registry,
+      shared: await sharedSite(registry, []),
+      logger: silent,
+      presentation: {
+        siteProfile: { originators: [staleOp, forgedOriginatorOp], sites: [] },
+      },
+    });
+    assert(!inSiteProfile.status, "Site Profile の発信者の検証は失敗するはず");
+    expect(inSiteProfile.range?.pointers).toEqual(["$.siteOriginators[1]"]);
+  });
+
+  test("Site Profile の発信者の検証には、文書の OPS の発信者を用いない", async () => {
+    const withoutCertifier = prepareRegistry([authorityOp]);
+    if (withoutCertifier instanceof Error) throw withoutCertifier;
+    const partner = await generateKey();
+    const partnerId = "dns:partner.example.org";
+    const partnerOp = {
+      core: await signCp(
+        patch(cp, [
+          {
+            op: "replace",
+            path: ["credentialSubject", "id"],
+            value: partnerId,
+          },
+          {
+            op: "add",
+            path: ["credentialSubject", "jwks", "keys", 0],
+            value: partner.publicKey,
+          },
+        ]),
+        authority.privateKey,
+        signOptions,
+      ),
+      annotations: [
+        await signJwtVc(
+          patch(certificate, [
+            {
+              op: "replace",
+              path: ["credentialSubject", "id"],
+              value: partnerId,
+            },
+          ]),
+          certifier.privateKey,
+          signOptions,
+        ),
+      ],
+    };
+    const partnerCa = await signCa(
+      patch(article, [
+        { op: "replace", path: ["issuer"], value: partnerId },
+        {
+          op: "replace",
+          path: ["credentialSubject", "id"],
+          value: "urn:uuid:7a2c1f4e-3b8d-4c5a-9e6f-1d2b3c4a5e6f",
+        },
+        textTarget,
+      ]),
+      partner.privateKey,
+      signOptions,
+    );
+    // PA の発行者 (certifier) の OP は文書の OPS にだけあり、文書の範囲に入る
+    const input = target({
+      ops: [certifierOp, originatorOp],
+      cas: [ca, partnerCa],
+      url,
+      verifyIntegrity: intact,
+    });
+    const shared = await sharedSite(withoutCertifier, []);
+    expect(unresolvedIssuersOf(input, shared)).toEqual([partnerId]);
+
+    const result = await verifyDocument(input, {
+      registry: withoutCertifier,
+      shared,
+      logger: silent,
+      presentation: { siteProfile: { originators: [partnerOp], sites: [] } },
+    });
+    assert(!result.status, "Site Profile の発信者の PA は検証できないはず");
+    expect(result.errors.map(({ pointer }) => pointer)).toContain(
+      "$.siteOriginators",
+    );
+
+    const selfContained = await verifyDocument(input, {
+      registry: withoutCertifier,
+      shared,
+      logger: silent,
+      presentation: {
+        siteProfile: { originators: [partnerOp, certifierOp], sites: [] },
+      },
+    });
+    expect(selfContained.status).toBe(true);
   });
 
   test("Web サイトの検証結果なしに Site Profile を渡すと TypeError", async () => {
