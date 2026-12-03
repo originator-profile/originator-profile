@@ -48,7 +48,8 @@ function canonicalize(value: unknown): string {
   );
 }
 
-async function digest(value: unknown): Promise<string> {
+/** キーの順序によらない内容のダイジェスト (SHA-256、Base64) */
+export async function digestOf(value: unknown): Promise<string> {
   const data = new TextEncoder().encode(canonicalize(value));
   const hash = await crypto.subtle.digest("SHA-256", data);
   return btoa(String.fromCharCode(...new Uint8Array(hash)));
@@ -60,7 +61,7 @@ const identify = (
   Promise.all(
     credentials.map(async ({ source, credential }) => ({
       source,
-      digest: await digest(credential),
+      digest: await digestOf(credential),
     })),
   );
 
@@ -151,7 +152,8 @@ const isPastValidUntil = (
  * 保持している結果を再利用できるか
  *
  * 入力同一性が保たれ、現在時刻が時刻の境界より前の場合に限る。
- * 検証範囲は verifyDocument が常に同じ範囲を適用するため比べない。
+ * 検証範囲は比べない。拡張機能ごとに同じ方針で範囲を決め、文書の範囲はその
+ * 入力 (CAS・OPS と Site Profile) から定まるため。
  * @param entry 保持している検証の状態
  * @param current 現在の入力同一性の判定手段
  * @param now 現在時刻
@@ -240,9 +242,16 @@ export function resolveSiteProfileEntry(
   };
 }
 
-/** 再利用できる Site Profile の検証結果か。時刻の境界を過ぎていない確定した結果に限る */
+/**
+ * 再利用できる Site Profile の検証結果か。時刻の境界を過ぎていない確定した結果に限る
+ * @param language 提示対象を絞り込む検証で、Website Profile の選択に用いる言語。
+ * 指定すると、同じ言語で選んだ結果に限る (検証範囲の同一性)
+ */
 export const isSiteProfileReusable = (
   entry: SiteProfileEntry | undefined,
   now: Date,
+  language?: string,
 ): entry is Extract<SiteProfileEntry, { state: "settled" }> =>
-  entry?.state === "settled" && !isPastValidUntil(entry, now);
+  entry?.state === "settled" &&
+  !isPastValidUntil(entry, now) &&
+  (language === undefined || entry.result.range?.language === language);

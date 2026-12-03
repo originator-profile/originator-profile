@@ -18,7 +18,7 @@ import { getRegistry } from "../utils/registry-ops";
 /**
  * Site Profile を取得して Web サイトを検証する。
  * @param fetchSiteProfile Site Profile の取得
- * @param options レジストリの検証結果・ロガー
+ * @param options レジストリの検証結果・ロガー・提示対象による絞り込み
  * @returns 検証結果。取得に失敗した場合はその理由を errors に持つ
  */
 export async function verifyFetchedWebsite(
@@ -26,6 +26,7 @@ export async function verifyFetchedWebsite(
   options: {
     verifiedRegistry?: VerificationResult<OriginatorsOutcome>;
     logger?: Logger;
+    presentation?: { language: string };
   } = {},
 ): Promise<WebsiteVerificationResult> {
   const verifiedAt = new Date().toISOString();
@@ -43,6 +44,15 @@ export async function verifyFetchedWebsite(
       verifiedAt,
       scope: [],
       inputRange: [],
+      // NOTE: 取得できなかった結果も、同じ言語のうちは再利用する
+      ...(options.presentation && {
+        range: {
+          basis: "presentation",
+          opIds: [],
+          pointers: [],
+          language: options.presentation.language,
+        },
+      }),
     };
   }
 
