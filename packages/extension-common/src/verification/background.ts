@@ -340,9 +340,25 @@ export function setupVerificationPipeline(
   };
 
   /**
+   * 再利用できる保存済みの結果を得る
+   * @param prefetched 取得し直した Site Profile。渡すと、これを入力とする結果だけを再利用する
+   */
+  const reusableSiteProfileOf = async (
+    origin: string,
+    language: string | undefined,
+    prefetched?: FetchSiteProfileSuccess,
+  ): Promise<SettledSiteProfile | undefined> => {
+    const stored = await getSiteProfileEntry(origin);
+    if (!isSiteProfileReusable(stored, new Date(), language)) return undefined;
+    if (!prefetched) return stored;
+    const digest = await digestOf(prefetched.result);
+    return stored.digest === digest ? stored : undefined;
+  };
+
+  /**
    * オリジンの Site Profile を検証する。同じオリジンの結果があれば再利用する
    * @param destination Site Profile を取得するトップレベル文書
-   * @param prefetched 取得し直した Site Profile。渡すと、結果を再利用せずにこれを検証する
+   * @param prefetched 取得し直した Site Profile。渡すと、これを入力とする結果だけを再利用する
    */
   const verifySiteProfile = (
     destination: Destination,
@@ -353,14 +369,16 @@ export function setupVerificationPipeline(
     if (pending && !prefetched) return pending;
 
     const verifying = (async (): Promise<SettledSiteProfile> => {
+      // NOTE: 取得し直した Site Profile も、同じオリジンの検証の後に検証する。
+      // 並行させると、先に取得した古い Site Profile の結果が後から保存されうる
+      await pending?.catch(() => undefined);
       const presentation = presentationOf();
-      const stored = await getSiteProfileEntry(origin);
-      if (
-        !prefetched &&
-        isSiteProfileReusable(stored, new Date(), presentation?.language)
-      ) {
-        return stored;
-      }
+      const reusable = await reusableSiteProfileOf(
+        origin,
+        presentation?.language,
+        prefetched,
+      );
+      if (reusable) return reusable;
 
       // NOTE: 取得し直すあいだは、無効を経ずに検証中とする
       await setSiteProfileEntry({
@@ -397,7 +415,9 @@ export function setupVerificationPipeline(
         await removeSiteProfileEntry(origin);
         throw error;
       })
-      .finally(() => siteProfiles.delete(origin));
+      .finally(() => {
+        if (siteProfiles.get(origin) === verifying) siteProfiles.delete(origin);
+      });
     siteProfiles.set(origin, verifying);
     return verifying;
   };
