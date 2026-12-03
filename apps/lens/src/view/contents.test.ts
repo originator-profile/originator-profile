@@ -17,6 +17,10 @@ const ad = (id: string) => ({
   main: false,
   attestation: ca(advertiser, id, { type: "OnlineAd", title: "Ad" }) as never,
 });
+const media = (id: string, type: string) => ({
+  main: false,
+  attestation: ca(publisher, id, { type, title: type }) as never,
+});
 
 describe("contentsOf", () => {
   test("メインを先頭に、広告を最後に並べる", () => {
@@ -61,6 +65,20 @@ describe("contentsOf", () => {
       image: "ad/thumbnail.png",
     });
   });
+
+  test.each(["Image", "Video", "Audio", "Document"])(
+    "%s CA を単体メディアに分類し、name をタイトルにする",
+    (type) => {
+      const [content] = contentsOf([
+        { frame: topFrame, cas: [media("media", type)] },
+      ]);
+      expect(content).toMatchObject({
+        category: "media",
+        title: type,
+        image: "media/thumbnail.png",
+      });
+    },
+  );
 });
 
 describe("sectionsOf", () => {

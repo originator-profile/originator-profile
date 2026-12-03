@@ -5,6 +5,7 @@ export * from "./dialog";
 export { default as Header } from "./Header";
 export { default as Image } from "./Image";
 export * from "./link";
+export { default as MediaObjectTable } from "./MediaObjectTable";
 export * from "./profileAnnotation";
 export { default as ProjectSummary } from "./ProjectSummary";
 export { default as ProjectTitle } from "./ProjectTitle";

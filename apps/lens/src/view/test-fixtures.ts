@@ -79,7 +79,9 @@ export const ca = (
   credentialSubject: {
     id,
     type,
-    ...(type === "OnlineAd" ? { name: title } : { headline: title }),
+    ...(["Article", "Advertorial"].includes(type)
+      ? { headline: title }
+      : { name: title }),
     image: { id: `${id}/thumbnail.png` },
   },
 });
