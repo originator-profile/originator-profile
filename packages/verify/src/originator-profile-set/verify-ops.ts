@@ -1,59 +1,13 @@
 import { Keys } from "@originator-profile/cryptography";
-import { CoreProfile, OriginatorProfileSet } from "@originator-profile/model";
-import {
-  JwtVcVerifier,
-  type VcValidatorFactory,
-} from "@originator-profile/securing-mechanism";
-import { getMappedKeys } from "../keys";
+import { OriginatorProfileSet } from "@originator-profile/model";
+import { type VcValidatorFactory } from "@originator-profile/securing-mechanism";
 import type { Logger } from "../logger";
-import { coreProfilesOf, type OriginatorPayload } from "../result/convert";
-import { pointer } from "../result/pointer";
-import { verifyAnnotations } from "./annotations";
+import { type OriginatorPayload } from "../result/convert";
 import { decodeOps } from "./decode-ops";
-import { OpsInvalid, OpsVerifyFailed, OpVerifyFailed } from "./errors";
+import { OpsInvalid } from "./errors";
 import { verifyAnnotationIssuerAccreditation } from "./issuer-accreditation";
-import { verifyMedia } from "./media";
-import type {
-  OpsVerificationResult,
-  OpVerificationResult,
-  VerifiedOp,
-  VerifiedOps,
-} from "./types";
-
-type CredentialMetadata = {
-  doc: {
-    issuer: string;
-    credentialSubject: {
-      id: string;
-    };
-  };
-};
-/** 詳細なエラーメッセージを生成する関数 */
-function generateErrorDetails<T extends CredentialMetadata>(
-  items: (T | Error)[] | undefined,
-  opIndex: number,
-  prefix: string,
-  sources: T[] | undefined,
-): string[] {
-  if (!items) return [];
-
-  return items
-    .map((item, index) => {
-      if (!(item instanceof Error)) return null;
-
-      const src = sources?.[index];
-      const info = src
-        ? ` issuer: ${src.doc.issuer}, subject: ${src.doc.credentialSubject.id}`
-        : "";
-
-      return `OP[${opIndex}].${prefix}[${index}]${info}`;
-    })
-    .filter((d): d is string => d !== null);
-}
-
-/** 検証済み OPS か否か */
-const isVerifiedOps = (ops: OpVerificationResult[]): ops is VerifiedOps =>
-  ops.every((op) => !(op instanceof OpVerifyFailed));
+import type { OpsVerificationResult } from "./types";
+import { isVerifiedOps, opsVerifyFailedOf, verifyOpsAt } from "./verify-ops-at";
 
 /**
  * Originator Profile Set の検証者の作成
@@ -91,11 +45,6 @@ export function OpsVerifier(
 ) {
   const { validator, logger = console, trusted = [] } = options;
   const decoded = decodeOps(ops);
-  const verifyCp = JwtVcVerifier<CoreProfile>(
-    keys,
-    issuer,
-    validator?.(CoreProfile),
-  );
 
   /**
    * Originator Profile Set の検証
@@ -105,73 +54,14 @@ export function OpsVerifier(
     if (decoded instanceof OpsInvalid) {
       return decoded;
     }
-    const cores = await Promise.all(
-      decoded.map((op) => verifyCp(op.core.source)),
-    );
-    // NOTE: PA・WMP の検証鍵は、検証済みの CP からのみ取得する。未検証の CP を
-    // 混ぜると、他者の OP ID と自分の鍵をもつ CP で、その鍵で署名した PA が通りうる
-    const paOrWmpIssuerKeys = getMappedKeys([
-      ...coreProfilesOf(trusted),
-      ...cores.flatMap((core) => (core instanceof Error ? [] : [{ core }])),
-    ]);
-    const resultOps = await Promise.all(
-      decoded.map(async (op, opIndex): Promise<OpVerificationResult> => {
-        const at = pointer("originators", opIndex);
-        const core = cores[opIndex];
-        const annotations = await verifyAnnotations(
-          paOrWmpIssuerKeys,
-          op.annotations,
-          { validator, logger, at },
-        );
-        const media = await verifyMedia(paOrWmpIssuerKeys, op.media, {
-          validator,
-          logger,
-          at,
-        });
-        const resultOp = { core, annotations, media };
-
-        if (core instanceof Error) {
-          return new OpVerifyFailed(
-            `Core Profile verify failed (OP[${opIndex}])`,
-            resultOp,
-          );
-        }
-        if (
-          annotations &&
-          annotations.some((annotation) => annotation instanceof Error)
-        ) {
-          const details = generateErrorDetails(
-            annotations,
-            opIndex,
-            "PA",
-            op.annotations,
-          );
-          return new OpVerifyFailed(
-            `Profile Annotation verify failed (${details.join(", ")})`,
-            resultOp,
-          );
-        }
-        if (media && media.some((m) => m instanceof Error)) {
-          const details = generateErrorDetails(media, opIndex, "WMP", op.media);
-          return new OpVerifyFailed(
-            `Web Media Profile verify failed (${details.join(", ")})`,
-            resultOp,
-          );
-        }
-        return resultOp as VerifiedOp;
-      }),
-    );
+    const indices = [...decoded.keys()];
+    const resultOps = await verifyOpsAt(decoded, indices, keys, issuer, {
+      validator,
+      logger,
+      trusted,
+    });
     if (!isVerifiedOps(resultOps)) {
-      const verifyFailedIndexes = resultOps
-        .map((op, index) => (op instanceof OpVerifyFailed ? index : null))
-        .filter((i): i is number => i !== null);
-
-      const msg =
-        verifyFailedIndexes.length > 0
-          ? `Originator Profile Set verify failed (${verifyFailedIndexes.map((i) => `OP[${i}]`).join(", ")})`
-          : "Originator Profile Set verify failed";
-
-      return new OpsVerifyFailed(msg, resultOps);
+      return opsVerifyFailedOf(resultOps, indices);
     }
 
     return verifyAnnotationIssuerAccreditation(

@@ -1,6 +1,13 @@
+import { generateKey } from "@originator-profile/cryptography";
+import type {
+  OriginatorProfileSet,
+  WebsiteProfile,
+} from "@originator-profile/model";
 import { signJwtVc } from "@originator-profile/securing-mechanism";
+import { signCp } from "@originator-profile/sign";
+import { subYears } from "date-fns";
 import { assert, describe, expect, test } from "vitest";
-import { opId, wsp } from "../helper";
+import { certificate, cp, opId, patch, wmp, wsp } from "../helper";
 import { buildOpsFixture, signOptions } from "../originator-profile-set/helper";
 import { prepareRegistry, verifyRegistry } from "../registry";
 import { problemType } from "../result/problem-types";
@@ -152,5 +159,169 @@ describe("verifyWebsite", () => {
       { pointer: "$.sites[0]", status: false },
       { pointer: "$.sites[1]", status: false },
     ]);
+  });
+});
+
+describe("verifyWebsite (提示対象による絞り込み)", async () => {
+  const { authority, certifier, authorityOp, certifierOp } =
+    await buildOpsFixture();
+  const registry = prepareRegistry([authorityOp, certifierOp]);
+  if (registry instanceof Error) throw registry;
+  const origin = "https://originator.example.org";
+  const originator = await generateKey();
+  const originatorOp = {
+    core: await signCp(
+      patch(cp, [
+        {
+          op: "add",
+          path: ["credentialSubject", "jwks", "keys", 0],
+          value: originator.publicKey,
+        },
+      ]),
+      authority.privateKey,
+      signOptions,
+    ),
+    annotations: [
+      await signJwtVc(certificate, certifier.privateKey, signOptions),
+    ],
+    media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
+  };
+  /** 提示と関係のない、Core Profile の期限が切れた発信者 */
+  const staleOp = {
+    core: await signCp(
+      patch(cp, [
+        {
+          op: "replace",
+          path: ["credentialSubject", "id"],
+          value: opId.invalid,
+        },
+      ]),
+      authority.privateKey,
+      {
+        issuedAt: subYears(signOptions.issuedAt, 2),
+        expiredAt: subYears(signOptions.issuedAt, 1),
+      },
+    ),
+  };
+  const wspEn: WebsiteProfile = patch(wsp, [
+    { op: "replace", path: ["@context", 3, "@language"], value: "en" },
+    { op: "replace", path: ["credentialSubject", "name"], value: "English" },
+  ]);
+  const signWsp = (profile: WebsiteProfile) =>
+    signJwtVc(profile, originator.privateKey, signOptions);
+  const sites = [await signWsp(wsp), await signWsp(wspEn)];
+
+  test("提示する WSP とその発行者だけを検証し、範囲外の発信者は検証しない", async () => {
+    const siteProfile = { originators: [staleOp, originatorOp], sites };
+
+    const full = await verifyWebsite(origin, {
+      siteProfile,
+      registry,
+      logger: silent,
+    });
+    // 全件を検証すると、期限の切れた Core Profile で失敗する
+    assert(!full.status, "全件の検証は失敗するはず");
+    expect(full.errors.map(({ pointer }) => pointer)).toContain(
+      "$.originators[0].core",
+    );
+
+    const result = await verifyWebsite(origin, {
+      siteProfile,
+      registry,
+      logger: silent,
+      presentation: { language: "en-US" },
+    });
+
+    assert(result.status, "検証は成功するはず");
+    expect(
+      result.outcome.sites.map((site) => site?.credentialSubject.name),
+    ).toEqual([undefined, "English"]);
+    expect(result.outcome.originators[0]).toEqual({ core: null });
+    expect(result.outcome.originators[1]?.core?.credentialSubject.id).toBe(
+      opId.originator,
+    );
+    expect(result.range).toEqual({
+      basis: "presentation",
+      opIds: [opId.originator],
+      pointers: ["$.originators[1]", "$.sites[1]"],
+      language: "en-US",
+    });
+    expect(
+      result.securingResults.filter(({ pointer }) =>
+        pointer.startsWith("$.originators[0]"),
+      ),
+    ).toEqual([]);
+  });
+
+  test("選ばなかった WSP の allowedOrigin は検証しない", async () => {
+    const otherOrigin: WebsiteProfile = patch(wsp, [
+      {
+        op: "replace",
+        path: ["credentialSubject", "allowedOrigin"],
+        value: ["https://other.example.org"],
+      },
+    ]);
+    const siteProfile = {
+      originators: [originatorOp],
+      sites: [await signWsp(otherOrigin), sites[1]],
+    };
+
+    const en = await verifyWebsite(origin, {
+      siteProfile,
+      registry,
+      logger: silent,
+      presentation: { language: "en" },
+    });
+    expect(en.status).toBe(true);
+
+    const ja = await verifyWebsite(origin, {
+      siteProfile,
+      registry,
+      logger: silent,
+      presentation: { language: "ja" },
+    });
+    assert(!ja.status, "検証は失敗するはず");
+    expect(ja.errors[0]).toEqual({
+      type: problemType(SiteProfileVerifyFailed.code),
+      title: "Website Profile verify failed",
+    });
+  });
+
+  test("範囲内の発信者の検証に失敗すれば検証に失敗する", async () => {
+    // Profile Annotation 発行者の Core Profile がない
+    const withoutCertifier = prepareRegistry([authorityOp]);
+    if (withoutCertifier instanceof Error) throw withoutCertifier;
+
+    const result = await verifyWebsite(origin, {
+      siteProfile: { originators: [staleOp, originatorOp], sites },
+      registry: withoutCertifier,
+      logger: silent,
+      presentation: { language: "ja" },
+    });
+
+    assert(!result.status, "検証は失敗するはず");
+    expect(result.errors[0]?.type).toBe(
+      problemType(SiteProfileVerifyFailed.code),
+    );
+    expect(result.errors.map(({ pointer }) => pointer)).toContain(
+      "$.originators[1].annotations[0]",
+    );
+  });
+
+  test("範囲外の発信者も復号できなければ検証に失敗する", async () => {
+    const originators: OriginatorProfileSet = [
+      { core: "invalid-jwt" },
+      originatorOp,
+    ];
+
+    const result = await verifyWebsite(origin, {
+      siteProfile: { originators, sites },
+      registry,
+      logger: silent,
+      presentation: { language: "ja" },
+    });
+
+    assert(!result.status, "検証は失敗するはず");
+    expect(result.errors[0]?.type).toBe(problemType(SiteProfileInvalid.code));
   });
 });

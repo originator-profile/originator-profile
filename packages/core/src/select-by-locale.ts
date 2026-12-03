@@ -48,16 +48,18 @@ function findBestMatch(
   return exact ?? filtered[0];
 }
 
+/** 実行環境のユーザーロケール */
+const environmentLocale = () =>
+  typeof navigator !== "undefined" ? navigator.language : "en";
+
 /**
  * 単一グループからユーザーロケールに合致する 1 件を選択
  */
-function selectOne<T>(items: T[]): T | undefined {
+function selectOne<T>(items: T[], userLocale: string): T | undefined {
   if (items.length === 0) return undefined;
   if (items.length === 1) return items[0];
 
   const { tagToItem, tags } = buildTagMap(items);
-  const userLocale =
-    typeof navigator !== "undefined" ? navigator.language : "en";
 
   // 1. basicFilter: タグがユーザーロケールのサブタグか (例: ja → ja-JP)
   const filtered = basicFilter(tags, userLocale);
@@ -91,10 +93,13 @@ function selectOne<T>(items: T[]): T | undefined {
  * @param options 選択オプション
  * @returns `group` なしの場合は選択された 1 件 (または undefined)、`group` ありの場合は配列
  */
-export function selectByLocale<T>(items: T[]): T | undefined;
 export function selectByLocale<T>(
   items: T[],
-  options: { group: (item: T) => string },
+  options?: { locale?: string },
+): T | undefined;
+export function selectByLocale<T>(
+  items: T[],
+  options: { group: (item: T) => string; locale?: string },
 ): T[];
 export function selectByLocale<T>(
   items: T[],
@@ -108,17 +113,20 @@ export function selectByLocale<T>(
      * 同一の認証種別など、複数言語版が存在しうる VC 群を扱う場合に利用します
      */
     group?: (item: T) => string;
+    /** ユーザーロケール (デフォルト: `navigator.language`) */
+    locale?: string;
   } = {},
 ): T | T[] | undefined {
+  const locale = options.locale ?? environmentLocale();
   if (options.group) {
     return Map.groupBy(items, options.group)
       .values()
       .flatMap((group) => {
-        const selected = selectOne(group);
+        const selected = selectOne(group, locale);
         return selected ? [selected] : [];
       })
       .toArray();
   }
 
-  return selectOne(items);
+  return selectOne(items, locale);
 }

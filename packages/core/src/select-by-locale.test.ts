@@ -65,6 +65,12 @@ describe("selectByLocale", () => {
     expect(result).toBe(vcJa);
   });
 
+  test("locale を指定すると、実行環境のロケールより優先する", () => {
+    vi.stubGlobal("navigator", { language: "ja-JP" });
+    const result = selectByLocale([vcJa, vcEn, vcFr], { locale: "en-US" });
+    expect(result).toBe(vcEn);
+  });
+
   test("ユーザーロケールに一致するVCを返す (en)", () => {
     vi.stubGlobal("navigator", { language: "en-US" });
     const result = selectByLocale([vcJa, vcEn, vcFr]);

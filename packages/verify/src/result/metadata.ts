@@ -7,6 +7,22 @@ export type InputSource =
   | { kind: "document"; url: string };
 
 /**
+ * 提示対象による検証範囲の絞り込み
+ *
+ * 利用者に提示する VC と、その検証に必要な VC だけを検証した。提示しない VC は
+ * 適用しうる検証に数えない。
+ */
+export type PresentationRange = {
+  basis: "presentation";
+  /** 範囲の起点とした OP ID */
+  opIds: string[];
+  /** 検証した要素の位置 (JSONPath) */
+  pointers: string[];
+  /** Website Profile の選択に用いた言語 */
+  language?: string;
+};
+
+/**
  * 検証結果が併せて持つ情報
  *
  * @see https://docs.originator-profile.org/ja/opb/verifier-processing-model/
@@ -24,6 +40,8 @@ export type VerificationMetadata<Category extends string> = {
   scope: Category[];
   /** 検証に用いた入力の出所 */
   inputRange: InputSource[];
+  /** 提示対象による絞り込み。省略した場合は入力全体を検証した */
+  range?: PresentationRange;
 };
 
 /**
