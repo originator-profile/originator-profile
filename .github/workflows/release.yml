@@ -76,9 +76,26 @@ jobs:
             --notes "For release notes, please refer to the [release documentation](https://docs.originator-profile.org/releases/v${version}/)." \
             "apps/inspector/web-ext-artifacts/op_inspector-chromium-${version}.zip" \
             "apps/inspector/web-ext-artifacts/op_inspector-firefox-desktop-${version}.zip" \
+            "apps/lens/web-ext-artifacts/oplens-chromium-${version}.zip" \
+            "apps/lens/web-ext-artifacts/oplens-firefox-desktop-${version}.zip" \
             packages/wordpress/dist/wordpress-ca-manager.zip
         env:
           GH_TOKEN: ${{ github.token }}
+      # NOTE: OPLENS の提出が失敗・停滞しても GitHub Release までは済ませる。
+      # Next Release より前に置くのは、presubmit が HEAD を AMO 向けの sources.zip にするため
+      - if: github.event.inputs.release_type == 'release'
+        name: Submit OPLENS
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --dir=apps/lens run submit
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.LENS_CHROME_EXTENSION_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          FIREFOX_EXTENSION_ID: ${{ secrets.LENS_FIREFOX_EXTENSION_ID }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
       - if: github.ref == 'refs/heads/main' && github.event.inputs.release_type == 'release' && github.event.inputs.version != 'prerelease'
         name: Next Release
         run: |
