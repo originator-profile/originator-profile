@@ -105,14 +105,19 @@ export function OpsVerifier(
     if (decoded instanceof OpsInvalid) {
       return decoded;
     }
+    const cores = await Promise.all(
+      decoded.map((op) => verifyCp(op.core.source)),
+    );
+    // NOTE: PA・WMP の検証鍵は、検証済みの CP からのみ取得する。未検証の CP を
+    // 混ぜると、他者の OP ID と自分の鍵をもつ CP で、その鍵で署名した PA が通りうる
     const paOrWmpIssuerKeys = getMappedKeys([
       ...coreProfilesOf(trusted),
-      ...decoded,
+      ...cores.flatMap((core) => (core instanceof Error ? [] : [{ core }])),
     ]);
     const resultOps = await Promise.all(
       decoded.map(async (op, opIndex): Promise<OpVerificationResult> => {
         const at = pointer("originators", opIndex);
-        const core = await verifyCp(op.core.source);
+        const core = cores[opIndex];
         const annotations = await verifyAnnotations(
           paOrWmpIssuerKeys,
           op.annotations,
