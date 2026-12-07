@@ -1,11 +1,11 @@
 import {
   FrameCasCoordinate,
   FramesCasCoordinate,
-  frameCasWindowMessenger,
 } from "@originator-profile/extension-common";
 import { startTransition, useEffect, useState } from "react";
 import { useMap } from "react-use";
 import { useFrameCasLocationConsumer } from "./use-frame-cas-location-consumer";
+import { frameCasWindowMessenger } from "./window-messenger";
 
 export function useLocatedCasCoordinate(): {
   framesCasCoordinate: FramesCasCoordinate;

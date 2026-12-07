@@ -2,7 +2,6 @@ import {
   type AncestorFrameCoordinate,
   type CasCoordinate,
   type FrameCasCoordinate,
-  frameCasWindowMessenger,
   FrameLocation,
   FrameResponse,
 } from "@originator-profile/extension-common";
@@ -13,6 +12,7 @@ import {
 } from "@originator-profile/extension-common/content-script";
 import { TargetIntegrityAlgorithm } from "@originator-profile/verify";
 import { isFrameVisible } from "./components/frameCas";
+import { frameCasWindowMessenger } from "./components/frameCas/window-messenger";
 import { lensOverlayMessenger } from "./overlay/protocol";
 
 const updateAncestor = (

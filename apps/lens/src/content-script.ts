@@ -1,8 +1,6 @@
-import {
-  frameCasWindowMessenger,
-  overlayExtensionMessenger,
-} from "@originator-profile/extension-common";
+import { overlayExtensionMessenger } from "@originator-profile/extension-common";
 import { setupOnce } from "@originator-profile/extension-common/content-script";
+import { frameCasWindowMessenger } from "./components/frameCas/window-messenger";
 import { Overlay } from "./components/overlay";
 import { lensOverlayMessenger, type Highlight } from "./overlay/protocol";
 import { lensOverlayWindowMessenger } from "./overlay/window-protocol";
