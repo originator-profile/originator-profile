@@ -58,6 +58,12 @@ describe("getOrgNameFromOp", () => {
     expect(getOrgNameFromOp(op("dns:example", ["組織名"]))).toBe("組織名");
   });
 
+  test("組織名は表示用に正規化する", () => {
+    expect(getOrgNameFromOp(op("dns:example", ["株式会社ＡＢＣ"]))).toBe(
+      "株式会社ABC",
+    );
+  });
+
   test("復号できなかった WMP は使わない", () => {
     expect(getOrgNameFromOp(op("dns:example", [undefined, "組織名"]))).toBe(
       "組織名",

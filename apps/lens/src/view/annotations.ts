@@ -1,3 +1,4 @@
+import { orgNameOf } from "@originator-profile/extension-common/utils/org-name";
 import {
   getAnnotationPolicy,
   isIssuerAccreditation,
@@ -66,8 +67,12 @@ function issuerOf(
   id: string,
   originators: OriginatorPayload[],
 ): AnnotationIssuer {
-  const subject = organizationOf(id, originators)?.media?.credentialSubject;
-  return { id, name: subject?.name, logo: subject?.logo?.id };
+  const media = organizationOf(id, originators)?.media;
+  return {
+    id,
+    name: media && orgNameOf(media),
+    logo: media?.credentialSubject.logo?.id,
+  };
 }
 
 /**

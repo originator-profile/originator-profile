@@ -1,5 +1,6 @@
 import { Image } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
+import { orgNameOf } from "@originator-profile/extension-common/utils/org-name";
 import { WebMediaProfile } from "@originator-profile/model";
 import { twMerge } from "tailwind-merge";
 
@@ -17,6 +18,7 @@ export function CaMarker(props: {
   const tailWidth = 30;
   const tailHeight = 12;
   const isTopOverflow = props.rect.top < height + border + tailHeight;
+  const name = props.wmp && orgNameOf(props.wmp);
 
   const renderPolygon = () => {
     return (
@@ -56,14 +58,14 @@ export function CaMarker(props: {
           "relative rounded-sm",
           props.active ? "bg-blue-500" : "bg-white",
         )}
-        title={props.wmp?.credentialSubject.name}
+        title={name}
         onClick={props.onClick}
       >
         <Image
           className="border box-content rounded-sm border-gray-100 bg-white m-1"
           src={props.wmp?.credentialSubject.logo?.id}
           placeholderSrc={placeholderLogoMainUrl}
-          alt={props.wmp?.credentialSubject.name ?? ""}
+          alt={name ?? ""}
           width={width}
           height={height}
         />

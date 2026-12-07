@@ -5,6 +5,7 @@ import {
   VerifiedOps,
 } from "@originator-profile/verify";
 import { twMerge } from "tailwind-merge";
+import { orgNameOf } from "../../../utils/org-name";
 import placeholderLogoMainUrl from "../../assets/placeholder-logo-main.png";
 import { _ } from "../../utils";
 import Image from "../Image";
@@ -65,7 +66,7 @@ function CertificateDetailContent({
           <p className="text-xs text-gray-600">
             {_(
               "CertificateDetail_IssuedBy",
-              paWmp?.credentialSubject.name ?? certificate.issuer,
+              paWmp ? orgNameOf(paWmp) : certificate.issuer,
             )}
           </p>
         </div>

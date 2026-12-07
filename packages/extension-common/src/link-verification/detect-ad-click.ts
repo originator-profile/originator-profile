@@ -14,6 +14,7 @@ import {
 } from "@originator-profile/presentation";
 import { JwtVcDecoder } from "@originator-profile/securing-mechanism";
 import { decodeOps, normalizeCasItem } from "@originator-profile/verify";
+import { orgNameOf } from "../utils/org-name";
 import { linkVerificationMessenger } from "./events";
 import type { OrgRef, VerificationContext } from "./types";
 
@@ -98,11 +99,10 @@ const selectWebMediaProfiles = (
  * @param wmps OP ごとに選ばれた Web Media Profile
  * @param id OP ID
  */
-const toOrgRef = (wmps: WebMediaProfile[], id: string): OrgRef => ({
-  id,
-  name: wmps.find((wmp) => wmp.credentialSubject.id === id)?.credentialSubject
-    .name,
-});
+const toOrgRef = (wmps: WebMediaProfile[], id: string): OrgRef => {
+  const wmp = wmps.find((wmp) => wmp.credentialSubject.id === id);
+  return { id, name: wmp && orgNameOf(wmp) };
+};
 
 /**
  * 広告リンクのクリックを検知して Service Worker へ通知する

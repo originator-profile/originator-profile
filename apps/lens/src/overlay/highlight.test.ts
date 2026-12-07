@@ -3,7 +3,7 @@ import type { TabView } from "../view";
 import { contentsOf } from "../view/contents";
 import { organizationOf } from "../view/organization";
 import { ca, existencePa, originator, subFrame } from "../view/test-fixtures";
-import { highlightOf } from "./highlight";
+import { highlightOf, labelOf } from "./highlight";
 
 const operator = "dns:operator.example";
 const publisher = "dns:publisher.example";
@@ -74,5 +74,15 @@ describe("highlightOf", () => {
 
   test("何も開いていなければ強調しない", () => {
     expect(highlightOf(view({ state: "absent" }), undefined)).toBe(undefined);
+  });
+});
+
+describe("labelOf", () => {
+  test("組織名は表示用に正規化する", () => {
+    const id = "dns:fullwidth.example";
+    expect(
+      labelOf(organizationOf(id, [originator(id, { name: "株式会社ＡＢＣ" })]))
+        ?.name,
+    ).toBe("株式会社ABC");
   });
 });

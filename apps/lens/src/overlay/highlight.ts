@@ -1,3 +1,4 @@
+import { orgNameOf } from "@originator-profile/extension-common/utils/org-name";
 import type { Organization, TabView } from "../view";
 import type { Highlight, HighlightLabel } from "./protocol";
 
@@ -7,11 +8,11 @@ type Ready = Extract<TabView, { state: "ready" }>;
 export function labelOf(
   organization?: Organization,
 ): HighlightLabel | undefined {
-  const subject = organization?.media?.credentialSubject;
-  if (!subject) return undefined;
+  const media = organization?.media;
+  if (!media) return undefined;
   return {
-    name: subject.name,
-    logo: subject.logo?.id,
+    name: orgNameOf(media),
+    logo: media.credentialSubject.logo?.id,
     country: organization.country,
   };
 }
