@@ -5,7 +5,10 @@ import { setupLinkVerification } from "./link-verification/background";
 import type { WarningUrlBuilder } from "./link-verification/types";
 import { overlayExtensionMessenger } from "./overlay/extension-events";
 import { setupTabBadge } from "./tab-badge/background";
-import { setupVerificationPipeline } from "./verification/background";
+import {
+  setupVerificationPipeline,
+  type VerificationScope,
+} from "./verification/background";
 import type { TabVerification } from "./verification/types";
 
 /** Firefox のサイドバーの開閉を検知するポーリング間隔（ミリ秒） */
@@ -17,6 +20,8 @@ export type BackgroundConfig = {
   buildWarningUrl: WarningUrlBuilder;
   /** タブのバッジに表示するクレデンシャルの件数を数える。未指定ならバッジを出さない */
   countCredentials?: (verification: TabVerification) => number;
+  /** 検証範囲の方針 (デフォルト: `full`) */
+  verificationScope?: VerificationScope;
 };
 
 /**
@@ -27,7 +32,7 @@ export type BackgroundConfig = {
  * @param config アプリ固有の設定
  */
 export function setupBackground(config: BackgroundConfig) {
-  setupVerificationPipeline();
+  setupVerificationPipeline({ scope: config.verificationScope });
   setupLinkVerification(config.buildWarningUrl);
   if (config.countCredentials) setupTabBadge(config.countCredentials);
 

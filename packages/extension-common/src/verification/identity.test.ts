@@ -1,7 +1,8 @@
 import type { ContentAttestation } from "@originator-profile/model";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import {
   dependsOnRenderedResult,
+  digestOf,
   earliestExpiration,
   InvalidationType,
   isAllowedUrlConsistent,
@@ -290,6 +291,28 @@ describe("Site Profile の検証の状態", () => {
     expect(isSiteProfileReusable(entry, now)).toBe(true);
   });
 
+  test("提示対象を絞り込んだ結果は、同じ言語で選んだときだけ再利用する", () => {
+    const entry = settledAt("2026-10-09T00:00:00.000Z");
+    assert(entry.state === "settled");
+    const presented: SiteProfileEntry = {
+      ...entry,
+      result: {
+        ...entry.result,
+        range: {
+          basis: "presentation",
+          opIds: [],
+          pointers: [],
+          language: "ja",
+        },
+      },
+    };
+
+    expect(isSiteProfileReusable(presented, now, "ja")).toBe(true);
+    expect(isSiteProfileReusable(presented, now, "en-US")).toBe(false);
+    // 言語を指定しなければ範囲を比べない
+    expect(isSiteProfileReusable(presented, now)).toBe(true);
+  });
+
   test("検証中の結果は再利用しない", () => {
     expect(
       isSiteProfileReusable(
@@ -301,5 +324,16 @@ describe("Site Profile の検証の状態", () => {
         now,
       ),
     ).toBe(false);
+  });
+});
+
+describe("digestOf", () => {
+  test("キーの順序によらず同じダイジェストになる", async () => {
+    expect(await digestOf({ originators: [], sites: ["eyJ"] })).toBe(
+      await digestOf({ sites: ["eyJ"], originators: [] }),
+    );
+    expect(await digestOf({ originators: [], sites: ["eyJ"] })).not.toBe(
+      await digestOf({ originators: [], sites: ["eyK"] }),
+    );
   });
 });

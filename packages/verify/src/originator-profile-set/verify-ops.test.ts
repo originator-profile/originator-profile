@@ -474,4 +474,28 @@ describe("OPSの検証", async () => {
     );
     expect(resultOp[1].result.media[0]).instanceOf(CoreProfileNotFound);
   });
+
+  test("検証に失敗したCPの鍵ではPAを検証しない", async () => {
+    const evil = await generateKey();
+    const evilOps: OriginatorProfileSet = patch(ops, [
+      {
+        op: "replace",
+        path: [1, "core"],
+        value: await signCp(certifierCp, evil.privateKey, signOptions),
+      },
+    ]);
+    const verify = OpsVerifier(
+      evilOps,
+      LocalKeys({ keys: [authority.publicKey] }),
+      opId.authority,
+    );
+    const resultOps = await verify();
+
+    expect(resultOps).instanceOf(OpsVerifyFailed);
+    // @ts-expect-error verify failed Ops
+    const { result: resultOp } = resultOps;
+    expect(resultOp[1].result.core).instanceOf(VcVerifyFailed);
+    expect(resultOp[2]).instanceOf(OpVerifyFailed);
+    expect(resultOp[2].result.annotations[0]).instanceOf(CoreProfileNotFound);
+  });
 });

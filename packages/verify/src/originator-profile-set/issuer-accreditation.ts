@@ -91,6 +91,7 @@ function reportUnauthorizedAnnotation({
   annotation,
   opIndex,
   paIndex,
+  base,
   policy,
   logger,
 }: {
@@ -100,6 +101,8 @@ function reportUnauthorizedAnnotation({
   opIndex: number;
   /** PA のインデックス */
   paIndex: number;
+  /** 位置を指す JSONPath の基点のプロパティ */
+  base: string;
   /** 認可された Profile Annotation Policy の集合 */
   policy: ProfileAnnotationPolicyMap;
   /** ロガー */
@@ -108,7 +111,7 @@ function reportUnauthorizedAnnotation({
   const { doc } = annotation;
   const { issuer: profileAnnotationIssuer } = doc;
   const location = `OP[${opIndex}].PA[${paIndex}]`;
-  const at = pointer("originators", opIndex, "annotations", paIndex);
+  const at = pointer(base, opIndex, "annotations", paIndex);
 
   if (!isProfileAnnotation(doc)) {
     const message = `Certificate is deprecated (${location})`;
@@ -135,6 +138,19 @@ function reportUnauthorizedAnnotation({
   }
 }
 
+/** 検証済みの OP の、入力の中での位置 */
+type OpsLocation = {
+  /** 各要素の入力でのインデックス (デフォルト: 配列の位置) */
+  indices?: number[];
+  /** 位置を指す JSONPath の基点のプロパティ (デフォルト: `originators`) */
+  base?: string;
+};
+
+const locate = (
+  { indices, base = "originators" }: OpsLocation,
+  position: number,
+) => ({ opIndex: indices?.[position] ?? position, base });
+
 /**
  * Profile Annotation Issuer 認定証 PA に基づく発行者の認可を確認
  *
@@ -144,6 +160,7 @@ function reportUnauthorizedAnnotation({
  * @param paIssuerAccreditationIssuer 基底となる Profile Annotation Issuer 認定証 PA Issuer の OP ID
  * @param logger ロガー (デフォルト: `console`)
  * @param trusted 検証済みの共有の OP。認定証 PA の引き先に加える
+ * @param location 検証済みの OP の、入力の中での位置
  *
  * @see https://docs.originator-profile.org/opb/pa-model/issuer-accreditation/
  */
@@ -152,6 +169,7 @@ export function verifyAnnotationIssuerAccreditation(
   paIssuerAccreditationIssuer: string | string[],
   logger: Logger = console,
   trusted: OriginatorPayload[] = [],
+  location: OpsLocation = {},
 ): VerifiedOps {
   const paIssuerAccreditationIssuers = new Set(
     [paIssuerAccreditationIssuer].flat(),
@@ -167,11 +185,11 @@ export function verifyAnnotationIssuerAccreditation(
     ],
     paIssuerAccreditationIssuers,
   );
-  for (const [opIndex, op] of verifiedOps.entries()) {
+  for (const [position, op] of verifiedOps.entries()) {
     for (const [paIndex, annotation] of op.annotations?.entries() ?? []) {
       reportUnauthorizedAnnotation({
         annotation,
-        opIndex,
+        ...locate(location, position),
         paIndex,
         policy,
         logger,

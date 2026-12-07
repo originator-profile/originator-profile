@@ -1,18 +1,12 @@
-import { Keys, LocalKeys } from "@originator-profile/cryptography";
-import {
-  AllowedOrigin,
-  SiteProfile,
-  WebsiteProfile,
-} from "@originator-profile/model";
+import { Keys } from "@originator-profile/cryptography";
+import { SiteProfile, WebsiteProfile } from "@originator-profile/model";
 import {
   JwtVcDecoder,
   type JwtVcDecodingResult,
   JwtVcVerificationResult,
-  JwtVcVerifier,
   type VcValidatorFactory,
   type VerifiedJwtVc,
 } from "@originator-profile/securing-mechanism";
-import { verifyImageDigestSri } from "../integrity";
 import type { Logger } from "../logger";
 import {
   CoreProfileNotFound,
@@ -22,18 +16,19 @@ import {
 import { VerifiedOps } from "../originator-profile-set/types";
 import { OpsVerifier } from "../originator-profile-set/verify-ops";
 import { coreProfilesOf, type OriginatorPayload } from "../result/convert";
-import { pointer } from "../result/pointer";
-import { verifyAllowedOrigin } from "../verify-allowed-origin";
 import { SpVerificationFailure, SpVerificationResult } from "./types";
 import { SiteProfileInvalid, SiteProfileVerifyFailed } from "./verify-errors";
+import {
+  verifyWebsiteProfile,
+  websiteProfileSourcesOf,
+} from "./verify-website-profile";
 
 /** WSPソースの取得と初期デコード */
 const decodeWebsiteProfiles = (
   sp: SiteProfile,
   opsVerified: VerifiedOps,
 ): JwtVcDecodingResult<WebsiteProfile>[] | SiteProfileInvalid => {
-  // NOTE: 2026-11-01 まで後方互換性のため、sitesが存在しない場合はcredentialを使用
-  const wspSources = sp.sites || (sp.credential ? [sp.credential] : []);
+  const wspSources = websiteProfileSourcesOf(sp);
   if (wspSources.length === 0) {
     return new SiteProfileInvalid("No Website Profile found", {
       originators: opsVerified,
@@ -113,45 +108,13 @@ export function SpVerifier(
           return decodedWsp;
         }
 
-        const wspIssuer = decodedWsp.doc.issuer;
-        const cp = [...coreProfilesOf(trusted), ...opsVerified].find(
-          (op) => op.core.doc.credentialSubject.id === wspIssuer,
+        return await verifyWebsiteProfile(
+          decodedWsp,
+          index,
+          [...coreProfilesOf(trusted), ...opsVerified],
+          origin,
+          { verifyOrigin, validator, logger },
         );
-        if (!cp) {
-          return new CoreProfileNotFound<WebsiteProfile>(
-            `Missing Core Profile (${wspIssuer})`,
-            decodedWsp,
-          );
-        }
-
-        const verifyWsp = JwtVcVerifier<WebsiteProfile>(
-          LocalKeys(cp.core.doc.credentialSubject.jwks),
-          cp.core.doc.credentialSubject.id,
-          validator?.(WebsiteProfile),
-        );
-
-        const verified = await verifyWsp(decodedWsp.source);
-        if (verified instanceof Error) {
-          return verified;
-        }
-
-        if (verifyOrigin) {
-          const allowedOrigin =
-            "allowedOrigin" in verified.doc.credentialSubject
-              ? (verified.doc.credentialSubject.allowedOrigin as AllowedOrigin)
-              : verified.doc.credentialSubject.url; // NOTE: 後方互換性のため 2026-10-01 まで url プロパティを許容
-
-          if (!verifyAllowedOrigin(origin, allowedOrigin)) {
-            return new Error("Origin not allowed");
-          }
-        }
-
-        await verifyImageDigestSri(verified.doc.credentialSubject.image, {
-          logger,
-          at: pointer("sites", index),
-        });
-
-        return verified;
       }),
     );
 

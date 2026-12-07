@@ -1,7 +1,12 @@
 import { deserializeIfError } from "@originator-profile/core";
-import type { ContentAttestationSet } from "@originator-profile/model";
+import type {
+  ContentAttestationSet,
+  SiteProfile,
+} from "@originator-profile/model";
+import type { FetchSiteProfileSuccess } from "@originator-profile/presentation";
 import {
   listInputDependencies,
+  unresolvedIssuersOf,
   verifyDocument,
   verifyRegistry,
   type FetchIntegrityResult,
@@ -23,6 +28,7 @@ import { toDocumentCredentials } from "./credentials";
 import { verificationMessenger } from "./events";
 import {
   dependsOnRenderedResult,
+  digestOf,
   invalidate,
   InvalidationType,
   isAllowedUrlConsistent,
@@ -60,6 +66,15 @@ type SettledSiteProfile = Extract<SiteProfileEntry, { state: "settled" }>;
 type SettledEntry = Extract<VerificationEntry, { state: "settled" }>;
 
 type Destination = { tabId: number; frameId: number; documentId: string };
+
+/**
+ * 検証範囲の方針
+ *
+ * - `full`: Site Profile と文書の OPS をすべて検証する
+ * - `presented`: 利用者に提示する Website Profile と CA の検証に必要な発信者だけを
+ *   検証する。Website Profile はユーザーの言語で選ぶ
+ */
+export type VerificationScope = "full" | "presented";
 
 /** 検証を始めた契機 */
 type Trigger = {
@@ -219,13 +234,39 @@ const sharedOriginatorsOf = (
     ? { registry, site: site.result }
     : { registry };
 
+/** 文書のオリジンの Site Profile を、その文書から取得する */
+async function fetchSiteProfileOf({
+  tabId,
+  frameId,
+  documentId,
+}: Destination): Promise<FetchSiteProfileSuccess> {
+  const result = deserializeIfError(
+    await verificationMessenger.sendMessage(
+      "fetchDocumentSiteProfile",
+      { documentId },
+      { tabId, frameId },
+    ),
+  );
+  if (result instanceof Error) throw result;
+  return result;
+}
+
 /**
  * Service Worker の検証パイプラインを登録する
  *
  * 文書ごとに独立して、クレデンシャルの取得・入力依存対象の待ち合わせ・検証を
  * おこない、結果を検証結果ストアに書き込む。
  */
-export function setupVerificationPipeline() {
+export function setupVerificationPipeline(
+  options: {
+    /** 検証範囲の方針 (デフォルト: `full`) */
+    scope?: VerificationScope;
+  } = {},
+) {
+  const presented = options.scope === "presented";
+  /** 提示対象を絞り込むときの、Website Profile の選択に用いる言語 */
+  const presentationOf = () =>
+    presented ? { language: navigator.language } : undefined;
   /** 文書ごとの検証の世代。新しい検証が始まったら古い検証の結果は書き込まない */
   const generations = new Map<string, number>();
   let lastGeneration = 0;
@@ -299,17 +340,45 @@ export function setupVerificationPipeline() {
   };
 
   /**
+   * 再利用できる保存済みの結果を得る
+   * @param prefetched 取得し直した Site Profile。渡すと、これを入力とする結果だけを再利用する
+   */
+  const reusableSiteProfileOf = async (
+    origin: string,
+    language: string | undefined,
+    prefetched?: FetchSiteProfileSuccess,
+  ): Promise<SettledSiteProfile | undefined> => {
+    const stored = await getSiteProfileEntry(origin);
+    if (!isSiteProfileReusable(stored, new Date(), language)) return undefined;
+    if (!prefetched) return stored;
+    const digest = await digestOf(prefetched.result);
+    return stored.digest === digest ? stored : undefined;
+  };
+
+  /**
    * オリジンの Site Profile を検証する。同じオリジンの結果があれば再利用する
    * @param destination Site Profile を取得するトップレベル文書
+   * @param prefetched 取得し直した Site Profile。渡すと、これを入力とする結果だけを再利用する
    */
-  const verifySiteProfile = (destination: Destination, origin: string) => {
-    const { tabId, frameId, documentId } = destination;
+  const verifySiteProfile = (
+    destination: Destination,
+    origin: string,
+    prefetched?: FetchSiteProfileSuccess,
+  ) => {
     const pending = siteProfiles.get(origin);
-    if (pending) return pending;
+    if (pending && !prefetched) return pending;
 
     const verifying = (async (): Promise<SettledSiteProfile> => {
-      const stored = await getSiteProfileEntry(origin);
-      if (isSiteProfileReusable(stored, new Date())) return stored;
+      // NOTE: 取得し直した Site Profile も、同じオリジンの検証の後に検証する。
+      // 並行させると、先に取得した古い Site Profile の結果が後から保存されうる
+      await pending?.catch(() => undefined);
+      const presentation = presentationOf();
+      const reusable = await reusableSiteProfileOf(
+        origin,
+        presentation?.language,
+        prefetched,
+      );
+      if (reusable) return reusable;
 
       // NOTE: 取得し直すあいだは、無効を経ずに検証中とする
       await setSiteProfileEntry({
@@ -318,24 +387,19 @@ export function setupVerificationPipeline() {
         startedAt: new Date().toISOString(),
       });
       const registry = await verifiedRegistry();
+      let fetched = prefetched;
       const verification = await verifyFetchedWebsite(
         async () => {
-          const result = deserializeIfError(
-            await verificationMessenger.sendMessage(
-              "fetchDocumentSiteProfile",
-              { documentId },
-              { tabId, frameId },
-            ),
-          );
-          if (result instanceof Error) throw result;
-          return result;
+          fetched ??= await fetchSiteProfileOf(destination);
+          return fetched;
         },
-        { verifiedRegistry: registry },
+        { verifiedRegistry: registry, presentation },
       );
       const entry: SettledSiteProfile = {
         state: "settled",
         origin,
         result: withoutSources(verification),
+        ...(fetched && { digest: await digestOf(fetched.result) }),
       };
       await setSiteProfileEntry(entry);
       invalidateSiteProfileUsers(origin).catch((error: unknown) => {
@@ -351,9 +415,50 @@ export function setupVerificationPipeline() {
         await removeSiteProfileEntry(origin);
         throw error;
       })
-      .finally(() => siteProfiles.delete(origin));
+      .finally(() => {
+        if (siteProfiles.get(origin) === verifying) siteProfiles.delete(origin);
+      });
     siteProfiles.set(origin, verifying);
     return verifying;
+  };
+
+  /**
+   * 文書の側で見つからない発行者を探す Site Profile を得る
+   *
+   * 提示対象を絞り込むと、Site Profile の検証結果には Website Profile の検証に
+   * 必要な発信者しか含まれない。CA の発行者などがそこにも文書にもなければ、
+   * Site Profile を取り直して文書の検証で探す。取り直した Site Profile が検証結果の
+   * 入力と異なれば、取得し直したものとして Site Profile を検証し直す。
+   * @returns 文書の検証に用いる Site Profile の検証結果と、提示対象による絞り込み
+   */
+  const siteProfileForDocument = async (
+    destination: Destination,
+    origin: string,
+    credentials: Pick<VerificationTarget, "ops" | "cas">,
+    registry: RegistryEntry,
+    site: SettledSiteProfile | undefined,
+  ): Promise<{
+    site?: SettledSiteProfile;
+    presentation?: { siteProfile?: SiteProfile };
+  }> => {
+    if (!presented) return { site };
+    const unchanged = { site, presentation: {} };
+    if (!site?.result.status) return unchanged;
+    const shared = sharedOriginatorsOf(registry, site);
+    if (unresolvedIssuersOf(credentials, shared).length === 0) return unchanged;
+
+    // NOTE: 取得できなければ、見つからない発行者の CA は検証に失敗する
+    const fetched = await fetchSiteProfileOf(destination).catch(() => null);
+    if (!fetched) return unchanged;
+    const siteProfile = fetched.result;
+    if ((await digestOf(siteProfile)) === site.digest) {
+      return { site, presentation: { siteProfile } };
+    }
+    const updated = await verifySiteProfile(destination, origin, fetched);
+    return {
+      site: updated,
+      presentation: updated.result.status ? { siteProfile } : {},
+    };
   };
 
   /** same-document navigation で allowedUrl の評価結果が変われば結果を無効にする */
@@ -478,11 +583,18 @@ export function setupVerificationPipeline() {
     });
     if (!started) return;
 
-    const [registry, registryResult, site] = await Promise.all([
+    const [registry, registryResult, verifiedSite] = await Promise.all([
       getRegistry(),
       verifiedRegistry(),
       isTopLevel ? verifySiteProfile(destination, subject.origin) : undefined,
     ]);
+    const { site, presentation } = await siteProfileForDocument(
+      destination,
+      subject.origin,
+      credentials,
+      registryResult,
+      verifiedSite,
+    );
     // NOTE: allowedUrl は、入力スナップショットを取る検証の開始時点の
     // document's URL で評価する。取得した後の same-document navigation で変わりうる
     const startUrl = await verificationMessenger.sendMessage(
@@ -498,7 +610,11 @@ export function setupVerificationPipeline() {
         frameType: subject.frameType,
         verifyIntegrity: DocumentIntegrityVerifier(destination),
       },
-      { registry, shared: sharedOriginatorsOf(registryResult, site) },
+      {
+        registry,
+        shared: sharedOriginatorsOf(registryResult, site),
+        presentation,
+      },
     );
 
     if (!isCurrent()) return;

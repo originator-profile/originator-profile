@@ -1,4 +1,5 @@
 import { mergeTests } from "@playwright/test";
+import { subDays } from "date-fns";
 import privateKey from "./account-key.example.priv.json" with { type: "json" };
 import publicKey from "./account-key.example.pub.json" with { type: "json" };
 import { test as credentialsTest } from "./credentials-fixtures";
@@ -73,6 +74,92 @@ test("運営者がメインのコンテンツの提供者と同じなら、サ�
   await expect(card.getByText("提供者", { exact: true })).toBeVisible();
   await expect(
     card.locator("summary", { hasText: organizationName }),
+  ).toBeVisible();
+});
+
+test("提示と関係のない発信者の Core Profile が期限切れでも、運営者とコンテンツを示す", async ({
+  context,
+  page,
+  siteProfileWithOriginators,
+  validCredentials,
+  credentialsPage,
+}) => {
+  await siteProfileWithOriginators(
+    { privateKey, publicKey },
+    credentialsPage.issuer,
+    credentialsPage.holder,
+    [{ holder: "dns:stale.example.com", expiredAt: subDays(new Date(), 1) }],
+  );
+  await validCredentials(
+    { privateKey, publicKey },
+    credentialsPage.contents,
+    credentialsPage.issuer,
+    credentialsPage.holder,
+  );
+  await page.goto(credentialsPage.endpoint);
+  const ext = await sidepanel(context);
+
+  const header = ext.getByTestId("site-header");
+  await expect(header.getByRole("heading", { name: siteName })).toBeVisible();
+  const card = ext.getByTestId("content-card");
+  await expect(
+    card.getByRole("heading", { name: "<Webページのタイトル>" }),
+  ).toBeVisible();
+  await expect(
+    card.locator("summary", { hasText: organizationName }),
+  ).toBeVisible();
+});
+
+test("提供者の OP が Site Profile にしかなくても、提供者を示す", async ({
+  context,
+  page,
+  siteProfileWithOriginators,
+  validCas,
+  missingOps: _,
+  credentialsPage,
+}) => {
+  const publisher = "dns:publisher.example.com";
+  await siteProfileWithOriginators(
+    { privateKey, publicKey },
+    credentialsPage.issuer,
+    credentialsPage.holder,
+    [{ holder: publisher }],
+  );
+  await validCas({ privateKey }, credentialsPage.contents, publisher);
+  await page.goto(credentialsPage.endpoint);
+  const ext = await sidepanel(context);
+
+  const header = ext.getByTestId("site-header");
+  await expect(header.getByRole("heading", { name: siteName })).toBeVisible();
+  // 提供者と異なる運営者も示す
+  await expect(
+    header.locator("summary", { hasText: organizationName }),
+  ).toBeVisible();
+  const card = ext.getByTestId("content-card");
+  await expect(
+    card.getByRole("heading", { name: "<Webページのタイトル>" }),
+  ).toBeVisible();
+  await expect(
+    card.locator("summary", { hasText: organizationName }),
+  ).toBeVisible();
+});
+
+test("Website Profile はユーザーの言語のものを示す", async ({
+  context,
+  page,
+  multiLocaleSiteProfile,
+  credentialsMissingPage,
+}) => {
+  await multiLocaleSiteProfile(
+    { privateKey, publicKey },
+    credentialsMissingPage.issuer,
+    credentialsMissingPage.holder,
+  );
+  await page.goto(credentialsMissingPage.endpoint);
+  const ext = await sidepanel(context);
+
+  await expect(
+    ext.getByTestId("site-header").getByRole("heading", { name: siteName }),
   ).toBeVisible();
 });
 
