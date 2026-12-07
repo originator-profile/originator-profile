@@ -14,7 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 届いたメッセージを集める。postMessage は非同期に届くので、送ったあとで待つ */
+/** 届いたメッセージを集める */
 function collect(
   messenger: ReturnType<typeof defineWindowMessaging<ProtocolMap>>,
 ) {
@@ -23,6 +23,7 @@ function collect(
   return received;
 }
 
+/** postMessage は非同期に届くので、送ったあとで待つ */
 const flush = () =>
   new Promise<void>((resolve) => {
     window.setTimeout(resolve, 10);

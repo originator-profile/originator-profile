@@ -58,12 +58,9 @@ export function defineWindowMessaging<T extends Record<string, unknown>>(
 /**
  * 実行中の拡張機能のベース URL (`chrome-extension://<id>/` など)
  *
- * content script・拡張機能のページ・Service Worker では拡張機能の API から、
- * オーバーレイの iframe のようにページの文脈で動くスクリプトでは自身の URL から求める。
- * Firefox の runtime.id は URL のホストと一致しないため、URL で揃える。
- *
- * NOTE: document.currentScript はスクリプトの評価中しか参照できない。ページの文脈では
- * モジュールの初期化時に呼ぶこと
+ * NOTE: Firefox の runtime.id は URL のホストと一致しないため、ID ではなく URL で揃える
+ * NOTE: ページの文脈 (オーバーレイの iframe) では document.currentScript から求めるので、
+ * スクリプトの評価中 (モジュールの初期化時) に呼ぶこと
  */
 export function extensionBaseUrl(): string {
   if (typeof chrome !== "undefined" && chrome.runtime?.id) {
