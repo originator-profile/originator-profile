@@ -5,12 +5,11 @@ import {
   VerifiedOps,
 } from "@originator-profile/verify";
 import { twMerge } from "tailwind-merge";
-import { orgNameOf } from "../../../utils/org-name";
 import placeholderLogoMainUrl from "../../assets/placeholder-logo-main.png";
 import { _ } from "../../utils";
 import Image from "../Image";
 import Spinner from "../Spinner";
-import { useProfileAnnotatorWmp } from "./use-profile-annotator-wmp";
+import { useProfileAnnotatorName } from "./use-profile-annotator-name";
 
 type Props = {
   className?: string;
@@ -48,7 +47,7 @@ function CertificateDetailContent({
   certificate,
   ops,
 }: Props & Required<Pick<Props, "certificate">>) {
-  const paWmp = useProfileAnnotatorWmp(ops ?? [], certificate.issuer);
+  const issuerName = useProfileAnnotatorName(ops ?? [], certificate.issuer);
   const policy = getAnnotationPolicy(certificate);
   return (
     <>
@@ -64,10 +63,7 @@ function CertificateDetailContent({
           {/* oxlint-disable-next-line react/refs */}
           <h2 className="text-sm text-black">{policy.name}</h2>
           <p className="text-xs text-gray-600">
-            {_(
-              "CertificateDetail_IssuedBy",
-              paWmp ? orgNameOf(paWmp) : certificate.issuer,
-            )}
+            {_("CertificateDetail_IssuedBy", issuerName ?? certificate.issuer)}
           </p>
         </div>
       </header>

@@ -7,6 +7,7 @@ import {
 } from "../components/credentials";
 import { useFrameCasLocationProvider } from "../components/frameCas";
 import Loading from "../components/Loading";
+import { opOrgNameOf } from "../utils/org-name";
 import { routes } from "../utils/routes";
 
 export default function Credentials() {
@@ -59,6 +60,7 @@ export default function Credentials() {
       ops={ops}
       orgPath={getOrgPath()}
       wmp={selectedWmp}
+      orgName={opOrgNameOf(op, selectedWmp)}
       framesCas={framesCas}
     />
   );

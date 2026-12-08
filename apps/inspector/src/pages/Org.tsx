@@ -7,6 +7,7 @@ import Loading from "../components/Loading";
 import { useCredentials } from "../components/credentials";
 import { useSiteProfile } from "../components/siteProfile";
 import Template from "../templates/Org";
+import { opOrgNameOf } from "../utils/org-name";
 
 type Props = { back: string };
 
@@ -69,6 +70,7 @@ function Org(props: Props) {
       ops={ops}
       wsp={selectedWsp}
       wmp={selectedWmp}
+      orgName={opOrgNameOf(op, selectedWmp)}
     />
   );
 }

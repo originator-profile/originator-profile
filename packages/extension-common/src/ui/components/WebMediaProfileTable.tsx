@@ -1,5 +1,4 @@
 import { WebMediaProfile } from "@originator-profile/model";
-import { orgNameOf } from "../../utils/org-name";
 import { _ } from "../utils";
 import Table from "./Table";
 import TableRow from "./TableRow";
@@ -15,7 +14,7 @@ function WebMediaProfileTable({ className, wmp }: Props) {
     <Table className={className}>
       <TableRow
         header={_("WebMediaProfileTable_Holder")}
-        data={orgNameOf(wmp)}
+        data={wmp.credentialSubject.name}
       />
       {/* TODO: 実在性確認証明から住所を表示して
       <TableRow

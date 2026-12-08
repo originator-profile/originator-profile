@@ -24,7 +24,7 @@ type Props = {
 };
 
 function Summary({
-  organization: { id, media, country },
+  organization: { id, media, annotations, country },
   roleLabel,
 }: {
   organization: Organization;
@@ -43,7 +43,7 @@ function Summary({
         />
         <span className="min-w-0 text-sm leading-[1.3] font-medium wrap-anywhere text-black">
           <span className="sr-only">{roleLabel}</span>
-          {media ? orgNameOf(media) : id}
+          {media ? orgNameOf(media, annotations) : id}
         </span>
         {/* NOTE: 閉じている間は国名を併記していないため、国旗に国名を読ませる */}
         {country && (

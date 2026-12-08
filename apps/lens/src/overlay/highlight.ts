@@ -11,7 +11,7 @@ export function labelOf(
   const media = organization?.media;
   if (!media) return undefined;
   return {
-    name: orgNameOf(media),
+    name: orgNameOf(media, organization.annotations),
     logo: media.credentialSubject.logo?.id,
     country: organization.country,
   };

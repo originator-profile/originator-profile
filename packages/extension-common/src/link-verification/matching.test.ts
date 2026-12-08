@@ -12,16 +12,21 @@ import {
  * テスト用の発信者ペイロード (照合に必要なプロパティのみ)
  *
  * mediaNames の undefined は復号できなかった WMP を表す。
+ * annotationTypes は PA の credentialSubject.type を表す。
  */
 function op(
   id: string,
   mediaNames?: (string | undefined)[],
+  annotationTypes?: string[],
 ): OriginatorPayload {
   return {
     core: { credentialSubject: { id } },
     media: mediaNames?.map((name) =>
       name === undefined ? null : { credentialSubject: { name } },
     ),
+    annotations: annotationTypes?.map((type) => ({
+      credentialSubject: { type },
+    })),
   } as unknown as OriginatorPayload;
 }
 
@@ -58,10 +63,24 @@ describe("getOrgNameFromOp", () => {
     expect(getOrgNameFromOp(op("dns:example", ["組織名"]))).toBe("組織名");
   });
 
-  test("組織名は表示用に正規化する", () => {
-    expect(getOrgNameFromOp(op("dns:example", ["株式会社ＡＢＣ"]))).toBe(
-      "株式会社ABC",
-    );
+  test("日本の組織実在証を持つ OP の組織名は正規化する", () => {
+    expect(
+      getOrgNameFromOp(
+        op(
+          "dns:example",
+          ["株式会社＃ＯＰテスト"],
+          ["JP-OrganizationExistenceCertificate"],
+        ),
+      ),
+    ).toBe("株式会社#OPテスト");
+  });
+
+  test("日本の組織実在証を持たない OP の組織名はそのまま", () => {
+    expect(
+      getOrgNameFromOp(
+        op("dns:example", ["株式会社＃ＯＰテスト"], ["Membership"]),
+      ),
+    ).toBe("株式会社＃ＯＰテスト");
   });
 
   test("復号できなかった WMP は使わない", () => {

@@ -1,4 +1,3 @@
-import { WebMediaProfile } from "@originator-profile/model";
 import { listCas } from "../credentials/cas";
 import type {
   FramesVerifiedCas,
@@ -8,12 +7,22 @@ import { defineWindowMessaging } from "../window-messaging";
 
 export type CaFilterType = Parameters<typeof listCas>[1];
 
+/** マーカーに添える CA の発行者 */
+export type OverlayIssuer = {
+  /** OP ID */
+  id: string;
+  /** 組織名 */
+  name: string;
+  /** ロゴの URL */
+  logo?: string;
+};
+
 export type OverlayProtocolMap = {
   /** オーバーレイの開始・更新 */
   enter(message: {
     framesCas: FramesVerifiedCas;
     activeCa: SupportedVerifiedCa | null;
-    wmps: WebMediaProfile[];
+    issuers: OverlayIssuer[];
     filterType?: CaFilterType;
   }): void;
   /** オーバーレイの終了 */

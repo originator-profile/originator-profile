@@ -7,9 +7,11 @@ type Props = {
   className?: string;
   to: LinkProps["to"];
   wmp: WebMediaProfile;
+  /** 表示する組織名 */
+  name: string;
 };
 
-function WebMediaProfileSummaryCard({ className, to, wmp }: Props) {
+function WebMediaProfileSummaryCard({ className, to, wmp, name }: Props) {
   return (
     <Link
       className={twMerge(
@@ -18,7 +20,7 @@ function WebMediaProfileSummaryCard({ className, to, wmp }: Props) {
       )}
       to={to}
     >
-      <WebMediaProfileSummary wmp={wmp} />
+      <WebMediaProfileSummary wmp={wmp} name={name} />
     </Link>
   );
 }

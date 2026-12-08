@@ -78,11 +78,20 @@ describe("highlightOf", () => {
 });
 
 describe("labelOf", () => {
-  test("組織名は表示用に正規化する", () => {
-    const id = "dns:fullwidth.example";
+  const id = "dns:fullwidth.example";
+  const name = "株式会社＃ＯＰテスト";
+
+  test("日本の組織実在証を持つ組織の名前は正規化する", () => {
+    const annotations = [existencePa(id, "JP")];
     expect(
-      labelOf(organizationOf(id, [originator(id, { name: "株式会社ＡＢＣ" })]))
+      labelOf(organizationOf(id, [originator(id, { name, annotations })]))
         ?.name,
-    ).toBe("株式会社ABC");
+    ).toBe("株式会社#OPテスト");
+  });
+
+  test("日本の組織実在証を持たない組織の名前はそのまま", () => {
+    expect(labelOf(organizationOf(id, [originator(id, { name })]))?.name).toBe(
+      name,
+    );
   });
 });

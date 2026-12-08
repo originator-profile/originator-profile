@@ -86,7 +86,9 @@ type Props = {
 export function OrganizationDetail({ detail, onBack }: Props) {
   const { organization, groups } = detail;
   const { media } = organization;
-  const name = media ? orgNameOf(media) : organization.id;
+  const name = media
+    ? orgNameOf(media, organization.annotations)
+    : organization.id;
   const links = policyLinksOf(detail);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);

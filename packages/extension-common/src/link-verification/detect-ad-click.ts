@@ -4,7 +4,6 @@ import {
   ContentAttestationSetItem,
   OpMeta,
   OriginatorProfileSet,
-  WebMediaProfile,
 } from "@originator-profile/model";
 import {
   CredentialsFetchFailed,
@@ -75,10 +74,10 @@ const getAdCaIssuer = (
   return undefined;
 };
 
-/** OP ごとに、閲覧者のロケールに合う Web Media Profile を選ぶ */
-const selectWebMediaProfiles = (
+/** OP ごとに、閲覧者のロケールに合う Web Media Profile から組織名を得る */
+const selectOrgRefs = (
   ops: SourcedCredential<OriginatorProfileSet[number]>[],
-): WebMediaProfile[] => {
+): OrgRef[] => {
   const decoded = decodeOps(ops.map(({ credential }) => credential));
   if (decoded instanceof Error) {
     console.error(
@@ -89,20 +88,24 @@ const selectWebMediaProfiles = (
   }
   return decoded.flatMap((op) => {
     const wmp = op.media && selectByLocale(op.media.map(({ doc }) => doc));
-    return wmp ? [wmp] : [];
+    if (!wmp) return [];
+    const annotations = op.annotations?.map(({ doc }) => doc);
+    return [
+      { id: wmp.credentialSubject.id, name: orgNameOf(wmp, annotations) },
+    ];
   });
 };
 
 /**
  * OP ID に組織名を添える
  *
- * @param wmps OP ごとに選ばれた Web Media Profile
+ * @param orgs OP ごとの組織名
  * @param id OP ID
  */
-const toOrgRef = (wmps: WebMediaProfile[], id: string): OrgRef => {
-  const wmp = wmps.find((wmp) => wmp.credentialSubject.id === id);
-  return { id, name: wmp && orgNameOf(wmp) };
-};
+const toOrgRef = (orgs: OrgRef[], id: string): OrgRef => ({
+  id,
+  name: orgs.find((org) => org.id === id)?.name,
+});
 
 /**
  * 広告リンクのクリックを検知して Service Worker へ通知する
@@ -119,14 +122,14 @@ export function setupAdClickDetection() {
     void fetchCredentials(document)
       .then(({ ops, cas }) => {
         if (ops instanceof CredentialsFetchFailed) return;
-        const wmps = selectWebMediaProfiles(ops);
+        const orgs = selectOrgRefs(ops);
         const adCaIssuer =
           cas instanceof CredentialsFetchFailed
             ? undefined
             : getAdCaIssuer(cas);
         cachedContext = {
-          source: adCaIssuer ? toOrgRef(wmps, adCaIssuer) : undefined,
-          expectedOperator: toOrgRef(wmps, opMeta.targetopid),
+          source: adCaIssuer ? toOrgRef(orgs, adCaIssuer) : undefined,
+          expectedOperator: toOrgRef(orgs, opMeta.targetopid),
         };
       })
       .catch((e) => {

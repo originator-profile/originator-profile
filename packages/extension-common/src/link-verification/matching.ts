@@ -15,7 +15,7 @@ import type { OrgRef } from "./types";
 export const getOrgNameFromOp = (op: OriginatorPayload): string | undefined => {
   const media = op.media?.filter((wmp) => wmp !== null) ?? [];
   const wmp = selectByLocale(media);
-  return wmp && orgNameOf(wmp);
+  return wmp && orgNameOf(wmp, op.annotations);
 };
 
 /** Website Profile を発行した組織の名前を得る */

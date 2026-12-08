@@ -67,10 +67,11 @@ function issuerOf(
   id: string,
   originators: OriginatorPayload[],
 ): AnnotationIssuer {
-  const media = organizationOf(id, originators)?.media;
+  const organization = organizationOf(id, originators);
+  const media = organization?.media;
   return {
     id,
-    name: media && orgNameOf(media),
+    name: media && orgNameOf(media, organization.annotations),
     logo: media?.credentialSubject.logo?.id,
   };
 }
