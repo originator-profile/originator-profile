@@ -39,6 +39,9 @@ $attachment_id   = 0;
 $document_id     = 0;
 $parent_id       = 0;
 $fixture_post_id = 0;
+$video_id        = 0;
+$unused_video_id = 0;
+$video_post_id   = 0;
 $request_body    = null;
 $filters         = array();
 $options         = array(
@@ -148,7 +151,7 @@ try {
 		true
 	);
 	profile_integrity_assert( ! is_wp_error( $fixture_post_id ), 'Could not create the post.' );
-	profile_integrity_assert( in_array( $attachment_id, \Profile\Issue\collect_image_attachment_ids( get_post( $fixture_post_id ) ), true ), 'The reused image was not collected.' );
+	profile_integrity_assert( in_array( $attachment_id, \Profile\Issue\collect_media_attachment_ids( get_post( $fixture_post_id ) ), true ), 'The reused image was not collected.' );
 	$result = \Profile\Issue\issue_post( get_post( $fixture_post_id ) );
 	profile_integrity_assert( 'success' === $result['status'], 'CA issuance failed: ' . ( $result['message'] ?? '' ) );
 	profile_integrity_assert( get_post_meta( $attachment_id, '_profile_attachment_integrity', true ) === $integrity, 'Integrity metadata was not recomputed during CA issuance.' );
@@ -177,7 +180,7 @@ try {
 	\Profile\Issue\update_attachment_integrity_metadata( wp_get_attachment_metadata( $attachment_id ), $attachment_id );
 	profile_integrity_assert( '' === get_post_meta( $attachment_id, '_profile_attachment_integrity', true ), 'Integrity metadata was kept for missing files.' );
 
-	// 画像以外の添付ファイルは対象外とする.
+	// 画像と動画以外の添付ファイルは対象外とする.
 	$document_file = $uploads['path'] . '/profile-integrity.txt';
 	file_put_contents( $document_file, 'not an image' );
 	$document_id = wp_insert_attachment(
@@ -194,6 +197,96 @@ try {
 	\Profile\Issue\update_attachment_integrity_metadata( array(), $document_id );
 	profile_integrity_assert( '' === get_post_meta( $document_id, '_profile_attachment_integrity', true ), 'Integrity metadata was saved for a non-image attachment.' );
 
+	// 動画はサイズ違いを持たないため、オリジナルのファイルだけを計算する.
+	$video_file = $uploads['path'] . '/profile-integrity.mp4';
+	file_put_contents( $video_file, str_repeat( 'profile video fixture ', 1024 ) );
+	$video_id = wp_insert_attachment(
+		array(
+			'post_mime_type' => 'video/mp4',
+			'post_title'     => 'Integrity video fixture',
+			'post_status'    => 'inherit',
+		),
+		$video_file,
+		$parent_id,
+		true
+	);
+	profile_integrity_assert( ! is_wp_error( $video_id ), 'Could not create the video attachment.' );
+	wp_update_attachment_metadata( $video_id, wp_generate_attachment_metadata( $video_id, $video_file ) );
+	$video_integrity = array( 'full' => \Profile\Issue\create_integrity( $video_file ) );
+	profile_integrity_assert( null !== $video_integrity['full'], 'The video fixture integrity could not be computed.' );
+	profile_integrity_assert( get_post_meta( $video_id, '_profile_attachment_integrity', true ) === $video_integrity, 'Only the original video file integrity should be saved.' );
+
+	// 動画ブロックの video 要素に integrity 属性と wp-video-{添付ID} クラスを付与する.
+	$video_block = array(
+		'blockName' => 'core/video',
+		'attrs'     => array( 'id' => $video_id ),
+	);
+	$video_html  = \Profile\Post\block_video( '<figure class="wp-block-video"><video class="is-test" controls src="x.mp4"></video></figure>', $video_block );
+	$processor   = new WP_HTML_Tag_Processor( $video_html );
+	profile_integrity_assert( $processor->next_tag( 'video' ), 'The video element was removed.' );
+	profile_integrity_assert( $video_integrity['full'] === $processor->get_attribute( 'integrity' ), 'The video integrity was not rendered.' );
+	profile_integrity_assert( true === $processor->has_class( 'is-test' ) && true === $processor->has_class( "wp-video-{$video_id}" ), 'The video attachment class was not added.' );
+	$no_id_html     = '<figure class="wp-block-video"><video controls src="https://example.test/external.mp4"></video></figure>';
+	$no_id_rendered = \Profile\Post\block_video(
+		$no_id_html,
+		array(
+			'blockName' => 'core/video',
+			'attrs'     => array(),
+		)
+	);
+	profile_integrity_assert( $no_id_html === $no_id_rendered, 'A video block without an attachment ID was changed.' );
+
+	// CA 発行時に、本文の動画ブロックが参照する他の投稿の添付動画の integrity を再計算し、CA の target に含める.
+	$video_post_id = wp_insert_post(
+		array(
+			'post_title'   => 'Integrity video post fixture',
+			'post_status'  => 'publish',
+			'post_content' => '<!-- wp:video {"id":' . $video_id . '} --><figure class="wp-block-video"><video controls src="' . esc_url( wp_get_attachment_url( $video_id ) ) . '"></video></figure><!-- /wp:video -->',
+		),
+		true
+	);
+	profile_integrity_assert( ! is_wp_error( $video_post_id ), 'Could not create the video post.' );
+
+	// 本文で使っていない添付動画は、ハッシュ計算の対象にしない.
+	$unused_video_file = $uploads['path'] . '/profile-integrity-unused.mp4';
+	file_put_contents( $unused_video_file, 'unused video fixture' );
+	$unused_video_id = wp_insert_attachment(
+		array(
+			'post_mime_type' => 'video/mp4',
+			'post_title'     => 'Unused video fixture',
+			'post_status'    => 'inherit',
+		),
+		$unused_video_file,
+		$video_post_id,
+		true
+	);
+	profile_integrity_assert( ! is_wp_error( $unused_video_id ), 'Could not create the unused video attachment.' );
+	profile_integrity_assert( array( $video_id ) === \Profile\Issue\collect_media_attachment_ids( get_post( $video_post_id ) ), 'Only the video referenced by the video block should be collected.' );
+
+	update_post_meta( $video_id, '_profile_attachment_integrity', array( 'full' => 'sha256-' ) );
+	$request_body = null;
+	$result       = \Profile\Issue\issue_post( get_post( $video_post_id ) );
+	profile_integrity_assert( 'success' === $result['status'], 'CA issuance for the video post failed: ' . ( $result['message'] ?? '' ) );
+	profile_integrity_assert( get_post_meta( $video_id, '_profile_attachment_integrity', true ) === $video_integrity, 'Video integrity metadata was not recomputed during CA issuance.' );
+	profile_integrity_assert( '' === get_post_meta( $unused_video_id, '_profile_attachment_integrity', true ), 'Integrity metadata was computed for an unused video.' );
+	$request   = is_string( $request_body ) ? json_decode( $request_body, true ) : null;
+	$resources = array_values(
+		array_filter(
+			$request['target'] ?? array(),
+			static fn ( $target ) => 'ExternalResourceTargetIntegrity' === ( $target['type'] ?? null )
+		)
+	);
+	profile_integrity_assert(
+		array(
+			array(
+				'type'        => 'ExternalResourceTargetIntegrity',
+				'integrity'   => $video_integrity['full'],
+				'cssSelector' => "video.wp-video-{$video_id}",
+			),
+		) === $resources,
+		'The CA request does not contain the video as an external resource.'
+	);
+
 	WP_CLI::success( 'Attachment integrity checks passed.' );
 } finally {
 	if ( $fixture_post_id && ! is_wp_error( $fixture_post_id ) ) {
@@ -204,6 +297,15 @@ try {
 	}
 	if ( $document_id && ! is_wp_error( $document_id ) ) {
 		wp_delete_attachment( $document_id, true );
+	}
+	if ( $unused_video_id && ! is_wp_error( $unused_video_id ) ) {
+		wp_delete_attachment( $unused_video_id, true );
+	}
+	if ( $video_post_id && ! is_wp_error( $video_post_id ) ) {
+		wp_delete_post( $video_post_id, true );
+	}
+	if ( $video_id && ! is_wp_error( $video_id ) ) {
+		wp_delete_attachment( $video_id, true );
 	}
 	if ( $parent_id && ! is_wp_error( $parent_id ) ) {
 		wp_delete_post( $parent_id, true );
