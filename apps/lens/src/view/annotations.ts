@@ -54,9 +54,9 @@ function toView(annotation: Certificate): AnnotationView {
         ? subject.name
         : undefined) ?? policy.name,
     description:
-      "description" in subject && typeof subject.description === "string"
+      ("description" in subject && typeof subject.description === "string"
         ? subject.description
-        : undefined,
+        : undefined) ?? policy.description,
     image: subject.image?.id,
     policyUrl: "ref" in policy ? policy.ref : undefined,
   };

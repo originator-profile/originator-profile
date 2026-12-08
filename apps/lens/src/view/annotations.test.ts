@@ -53,4 +53,47 @@ describe("detailOf", () => {
   test("認定証 PA は含めない", () => {
     expect(detail([accreditation]).groups).toEqual([]);
   });
+
+  describe("説明", () => {
+    const describedPa = ({
+      subject,
+      policy,
+    }: {
+      subject?: string;
+      policy?: string;
+    }) => {
+      const pa = membershipPa(id, "urn:uuid:policy");
+      return {
+        ...pa,
+        credentialSubject: {
+          ...pa.credentialSubject,
+          ...(subject && { description: subject }),
+          annotation: {
+            ...pa.credentialSubject.annotation,
+            ...(policy && { description: policy }),
+          },
+        },
+      };
+    };
+    const descriptionOf = (pa: unknown) =>
+      detail([pa]).groups[0]?.annotations[0]?.description;
+
+    test("PA に説明がなければポリシーの説明を用いる", () => {
+      expect(descriptionOf(describedPa({ policy: "ポリシーの説明" }))).toBe(
+        "ポリシーの説明",
+      );
+    });
+
+    test("PA の説明をポリシーの説明より優先する", () => {
+      expect(
+        descriptionOf(
+          describedPa({ subject: "個別の説明", policy: "ポリシーの説明" }),
+        ),
+      ).toBe("個別の説明");
+    });
+
+    test("どちらにも説明がなければ説明はない", () => {
+      expect(descriptionOf(describedPa({}))).toBeUndefined();
+    });
+  });
 });
