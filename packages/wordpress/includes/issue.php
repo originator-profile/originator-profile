@@ -29,6 +29,9 @@ const ATTACHMENT_CLASS_PREFIXES = array(
 require_once __DIR__ . '/class-uca.php';
 use Profile\Uca\Uca;
 
+require_once __DIR__ . '/class-mediauca.php';
+use Profile\Uca\MediaUca;
+
 require_once __DIR__ . '/config.php';
 use const Profile\Config\PROFILE_DEFAULT_CA_SERVER_HOSTNAME;
 use const Profile\Config\PROFILE_DEFAULT_CA_SERVER_REQUEST_TIMEOUT;
@@ -63,6 +66,9 @@ require_once __DIR__ . '/delivery.php';
 use function Profile\Delivery\suspend;
 use function Profile\Delivery\is_post_excluded;
 use const Profile\Delivery\BLOCKED_META;
+
+require_once __DIR__ . '/media-ca.php';
+use function Profile\MediaCa\issue_post_media_cas;
 
 /** 投稿への署名処理の初期化
  * transition_post_status について
@@ -331,12 +337,28 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 			\delete_post_meta( $post->ID, BLOCKED_META, $blocked_token );
 		}
 
+		$warning = '';
+
+		// 画像・動画の単体の CA の失敗では、発行・配信を始めた記事の CA を失敗扱いにしない.
+		try {
+			$media_failed = issue_post_media_cas( $uca_list, $post_cas );
+		} catch ( \Throwable $error ) {
+			debug( "Post ID {$post->ID}: media CA issuance failed with an unexpected error: " . $error->getMessage() );
+			$media_failed = -1;
+		}
+		if ( 0 !== $media_failed ) {
+			$warning .= '画像・動画の単体のCAの一部を発行できませんでした。';
+		}
+		if ( $oversized_videos ) {
+			$warning .= 'サイズの上限を超えた動画を、署名の対象に含めていません：' . implode( '、', array_map( '\Profile\Issue\describe_oversized_video', $oversized_videos ) );
+		}
+
 		$result = array(
 			'status'  => 'success',
 			'message' => 'CAを発行しました。',
 		);
-		if ( $oversized_videos ) {
-			$result['warning'] = 'サイズの上限を超えた動画を、署名の対象に含めていません：' . implode( '、', array_map( '\Profile\Issue\describe_oversized_video', $oversized_videos ) );
+		if ( '' !== $warning ) {
+			$result['warning'] = $warning;
 		}
 		return $result;
 	} catch ( \Throwable $error ) {
@@ -583,21 +605,22 @@ function attachment_original_file( array $metadata, int $attachment_id ): ?strin
 }
 
 /**
- * JWTを受け取り、CA ID を返す関数。
+ * JWT のペイロードを取り出す。署名は検証しない。
  *
  * @param string $jwt JWT
- * @return string CA ID
+ * @param string $caller ログに出す呼び出し元の名前
+ * @return ?array ペイロード (取り出せなければ null)
  */
-function extract_uuid_from_jwt( string $jwt ) {
+function jwt_payload( string $jwt, string $caller = 'jwt_payload' ): ?array {
 	if ( '' === $jwt ) {
-		debug( 'extract_uuid_from_jwt: empty JWT string' );
-		return false;
+		debug( "{$caller}: empty JWT string" );
+		return null;
 	}
 
 	$parts = explode( '.', $jwt );
 	if ( count( $parts ) !== 3 ) {
-		debug( 'extract_uuid_from_jwt: invalid JWT format (expected 3 parts)' );
-		return false;
+		debug( "{$caller}: invalid JWT format (expected 3 parts)" );
+		return null;
 	}
 
 	$payload_encoded = $parts[1];
@@ -610,13 +633,28 @@ function extract_uuid_from_jwt( string $jwt ) {
 	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
 	$payload_json = \base64_decode( $base64, true );
 	if ( false === $payload_json ) {
-		debug( 'extract_uuid_from_jwt: base64_decode failed' );
-		return false;
+		debug( "{$caller}: base64_decode failed" );
+		return null;
 	}
 
 	$payload = json_decode( $payload_json, true );
 	if ( ! is_array( $payload ) ) {
-		debug( 'extract_uuid_from_jwt: json_decode failed (not an array)' );
+		debug( "{$caller}: json_decode failed (not an array)" );
+		return null;
+	}
+
+	return $payload;
+}
+
+/**
+ * JWTを受け取り、CA ID を返す関数。
+ *
+ * @param string $jwt JWT
+ * @return string CA ID
+ */
+function extract_uuid_from_jwt( string $jwt ) {
+	$payload = jwt_payload( $jwt, 'extract_uuid_from_jwt' );
+	if ( null === $payload ) {
 		return false;
 	}
 
@@ -1055,11 +1093,11 @@ function build_ca_endpoint( string $endpoint_path ): string {
  * CA ID を指定せずに新規登録し直す。CA サーバー側でデータが削除された場合や
  * CA サーバーを切り替えた場合に、記事の更新で CA を発行できなくなるのを防ぐ。
  *
- * @param Uca    $uca 未署名 Content Attestation オブジェクト
- * @param string $admin_secret Content Attestation サーバー認証情報
+ * @param Uca|MediaUca $uca 未署名 Content Attestation オブジェクト
+ * @param string       $admin_secret Content Attestation サーバー認証情報
  * @return mixed 成功した場合は Content Attestation Set、失敗した場合は false
  */
-function issue_ca( Uca $uca, string $admin_secret ): mixed {
+function issue_ca( Uca|MediaUca $uca, string $admin_secret ): mixed {
 	$endpoint = build_ca_endpoint( '/ca' );
 	$cas      = request_ca( $endpoint, $admin_secret, 'POST', $uca->to_json() );
 	if ( ! \is_wp_error( $cas ) ) {
