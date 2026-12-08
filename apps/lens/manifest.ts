@@ -17,11 +17,16 @@ const base = {
   version: pkg.version.split("-")[0],
   homepage_url: "https://originator-profile.org/",
   icons: {
-    48: "icons/48x48.png",
-    128: "icons/128x128.png",
+    48: "icons/level-2-48x48.png",
+    128: "icons/level-2-128x128.png",
   },
   default_locale: "en",
-  action: {},
+  action: {
+    default_icon: {
+      48: "icons/level-1-48x48.png",
+      128: "icons/level-1-128x128.png",
+    },
+  },
   content_scripts: [
     {
       match_about_blank: true,
@@ -81,7 +86,10 @@ const firefox = {
   sidebar_action: {
     default_panel: "index.html",
     default_title: "__MSG_extensionName__",
-    default_icon: { 48: "icons/48x48.png", 128: "icons/128x128.png" },
+    default_icon: {
+      48: "icons/level-1-48x48.png",
+      128: "icons/level-1-128x128.png",
+    },
     open_at_install: false,
   },
 };

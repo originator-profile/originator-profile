@@ -2,14 +2,12 @@ import type { TabView } from "./tab-view";
 
 type Ready = Extract<TabView, { state: "ready" }>;
 
-/** ランチャーアイコンの種類 */
+/** ランチャーアイコンの種類。画像のファイル名 `icons/<icon>-<size>.png` に用いる */
 export type LauncherIcon =
-  /** Site Profile とメインのコンテンツの両方を確認できた */
-  | "verified"
-  /** Site Profile、メインのコンテンツ、ページ本体のそれ以外のコンテンツのどれかを確認できた */
-  | "partial"
-  /** 出どころが無いか、埋め込みのコンテンツにだけあるか、確認できなかった */
-  | "none";
+  /** Site Profile かページ本体のコンテンツを確認でき、無効なものが無い */
+  | "level-2"
+  /** 出どころが無いか、埋め込みのコンテンツにだけあるか、無効なものがある */
+  | "level-1";
 
 /** ランチャーアイコンとツールチップ */
 export type Launcher = {
@@ -21,8 +19,8 @@ export type Launcher = {
 /**
  * ランチャーアイコンとツールチップを決める
  *
- * トップレベル文書を対象に、アイコンを上から順に判定して決める。ツールチップは、
- * 決まったアイコンのなかで何を確認できたかで選ぶ。
+ * トップレベル文書を対象に、上から順に判定して決める。Site Profile かトップレベル
+ * 文書の検証に失敗していれば、ほかに確認できたものがあってもレベル1にする。
  * @param view タブの表示
  */
 export function launcherOf({ site, contents, failed }: Ready): Launcher {
@@ -32,17 +30,17 @@ export function launcherOf({ site, contents, failed }: Ready): Launcher {
     frames.some(({ frameType }) => frameType === "outermost_frame"),
   );
 
+  if (failed) return { icon: "level-1", tooltip: "Launcher_Failed" };
   if (hasSite && hasMain) {
-    return { icon: "verified", tooltip: "Launcher_SiteAndMain" };
+    return { icon: "level-2", tooltip: "Launcher_SiteAndMain" };
   }
-  if (hasSite) return { icon: "partial", tooltip: "Launcher_SiteOnly" };
-  if (hasMain) return { icon: "partial", tooltip: "Launcher_MainOnly" };
+  if (hasSite) return { icon: "level-2", tooltip: "Launcher_SiteOnly" };
+  if (hasMain) return { icon: "level-2", tooltip: "Launcher_MainOnly" };
   if (hasPageContent) {
-    return { icon: "partial", tooltip: "Launcher_PageContentOnly" };
+    return { icon: "level-2", tooltip: "Launcher_PageContentOnly" };
   }
-  if (failed) return { icon: "none", tooltip: "Launcher_Failed" };
   if (contents.length > 0) {
-    return { icon: "none", tooltip: "Launcher_EmbeddedOnly" };
+    return { icon: "level-1", tooltip: "Launcher_EmbeddedOnly" };
   }
-  return { icon: "none", tooltip: "Launcher_NoOrigin" };
+  return { icon: "level-1", tooltip: "Launcher_NoOrigin" };
 }

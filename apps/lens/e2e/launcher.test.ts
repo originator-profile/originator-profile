@@ -75,6 +75,26 @@ test("メインのコンテンツだけを確認できれば、サイト運営�
     .toBe("ページ本体の出どころを確認できます。サイト運営者は確認できません");
 });
 
+test("Site Profile が無効なら、コンテンツが有効でも確認できなかったことを示す", async ({
+  context,
+  page,
+  invalidSiteProfile: _,
+  validCredentials,
+  credentialsPage,
+}) => {
+  await validCredentials(
+    { privateKey, publicKey },
+    credentialsPage.contents,
+    credentialsPage.issuer,
+    credentialsPage.holder,
+  );
+  await page.goto(credentialsPage.endpoint);
+
+  await expect
+    .poll(() => launcherTitleOf(context))
+    .toBe("出どころを確認できませんでした");
+});
+
 test("出どころの情報が無ければ、そのことを示す", async ({
   context,
   page,
