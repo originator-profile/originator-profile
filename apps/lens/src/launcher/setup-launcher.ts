@@ -97,8 +97,8 @@ async function affectedTabIds(
 }
 
 /**
- * 検証結果ストアの変化を受けて、ランチャーアイコンとツールチップを更新する
- * (Service Worker で呼ぶ)
+ * 検証結果ストアの変化とページの遷移を受けて、ランチャーアイコンとツールチップを
+ * 更新する (Service Worker で呼ぶ)
  */
 export function setupLauncher() {
   chrome.storage.onChanged.addListener(async (changes, area) => {
