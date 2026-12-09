@@ -1007,10 +1007,16 @@ test("inject: picture・srcset・video・audio・track を処理し、非対象�
   const written = readFileSync(file, "utf-8");
   const ab = [hash("a"), hash("b")].sort().join(" ");
   expect(written).toContain(`<picture class="res" integrity="${ab}">`);
-  expect(written).toContain(`<img class="res" srcset="a.png 1x, b.png 2x" integrity="${ab}">`);
-  expect(written).toContain(`<video class="res" poster="a.png" integrity="${hash("v")}">`);
+  expect(written).toContain(
+    `<img class="res" srcset="a.png 1x, b.png 2x" integrity="${ab}">`,
+  );
+  expect(written).toContain(
+    `<video class="res" poster="a.png" integrity="${hash("v")}">`,
+  );
   expect(written).toContain(`<audio class="res" integrity="${hash("au")}">`);
-  expect(written).toContain(`<track class="res" src="sub.vtt" integrity="${hash("sub")}">`);
+  expect(written).toContain(
+    `<track class="res" src="sub.vtt" integrity="${hash("sub")}">`,
+  );
   expect(written).toContain('<script class="res" src="missing.js"></script>');
   expect(written).toContain('<img id="by-sel" src="sel.png">');
 });
@@ -1058,7 +1064,9 @@ test("sync: externalResources の match・by 切替・ルール追加削除で d
   });
   await sync(removedRule, { check: false, signer: honestSigner(signed) });
   expect(
-    signed[1].target.filter((t) => t.type === "ExternalResourceTargetIntegrity"),
+    signed[1].target.filter(
+      (t) => t.type === "ExternalResourceTargetIntegrity",
+    ),
   ).toEqual([
     {
       type: "ExternalResourceTargetIntegrity",

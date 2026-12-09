@@ -223,8 +223,7 @@ const driftOfPage = async (
   }
   const { status } = await compareTargets({ ...comparison, jwt: cas.jwt });
   return [
-    ...(status === "ok" &&
-    (uca === undefined || externalTargetsMatch(uca, cas))
+    ...(status === "ok" && (uca === undefined || externalTargetsMatch(uca, cas))
       ? []
       : ["target" as const]),
     ...(uca ? metadataDiff(uca, cas.payload) : []),

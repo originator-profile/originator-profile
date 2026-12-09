@@ -29,7 +29,9 @@ const DIRECT_EXTERNAL_TAGS = new Set([
   "track",
 ]);
 
-const isHtmlElement = (element: Element | null | undefined): element is Element =>
+const isHtmlElement = (
+  element: Element | null | undefined,
+): element is Element =>
   element !== null &&
   element !== undefined &&
   element.namespaceURI === HTML_NAMESPACE;

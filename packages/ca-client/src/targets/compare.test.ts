@@ -252,12 +252,16 @@ test("compareTargets: verifies img srcset (commas, w/x descriptors, srcset-only)
         {
           type: "ExternalResourceTargetIntegrity",
           cssSelector: "#srcset-only",
-          integrity: ["/a,1.png", "/b,2.png", "/c.png"].map((p) => sri(p)).join(" "),
+          integrity: ["/a,1.png", "/b,2.png", "/c.png"]
+            .map((p) => sri(p))
+            .join(" "),
         },
         {
           type: "ExternalResourceTargetIntegrity",
           cssSelector: "#pic-img",
-          integrity: ["/pic.jpg", "/pic-1.webp", "/pic-2.webp"].map((p) => sri(p)).join(" "),
+          integrity: ["/pic.jpg", "/pic-1.webp", "/pic-2.webp"]
+            .map((p) => sri(p))
+            .join(" "),
         },
       ]),
     }),
