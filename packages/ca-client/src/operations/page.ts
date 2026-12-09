@@ -6,10 +6,11 @@ import type { JSDOM } from "jsdom";
 import { dirname, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Recorded } from "../cas/source.ts";
+import { isExternalTargetElement } from "../targets/external.ts";
 import { DEFAULT_EXTERNAL_SELECTOR } from "../targets/html.ts";
 import { readText } from "../utils/file.ts";
 import { parseHtml } from "../utils/html.ts";
-import type { CaConfig } from "./config.ts";
+import type { CaConfig, ExternalResourceRule } from "./config.ts";
 
 export type Page = { file: string; html: string; dom: JSDOM };
 
@@ -111,6 +112,25 @@ export const selectorFor = (
     (rule) => rule.matchRe === undefined || rule.matchRe.test(pathname),
   )?.selector;
 
+export const externalResourcesFor = (
+  config: CaConfig,
+  pathname: string,
+  recorded?: Recorded,
+): ExternalResourceRule[] => {
+  if (config.externalResources !== undefined) {
+    return config.externalResources.filter(
+      (rule) => rule.matchRe === undefined || rule.matchRe.test(pathname),
+    );
+  }
+  return [
+    { selector: DEFAULT_EXTERNAL_SELECTOR, by: "integrity" },
+    ...(recorded?.externalSelectors ?? []).map((selector) => ({
+      selector,
+      by: "selector" as const,
+    })),
+  ];
+};
+
 const escapePattern = (value: string) => value.replace(/[:*?+(){}\\]/g, "\\$&");
 
 const allowedUrlOf = (
@@ -137,17 +157,36 @@ const allowedUrlOf = (
   );
 };
 
-const externalTargets = (config: CaConfig, document: Document) =>
-  Array.from(
-    document.querySelectorAll(
-      config.externalSelector ?? DEFAULT_EXTERNAL_SELECTOR,
-    ),
-  ).flatMap((element) => {
-    const integrity = element.getAttribute("integrity");
-    return integrity
-      ? [{ type: "ExternalResourceTargetIntegrity" as const, integrity }]
-      : [];
-  });
+const queryExternalElements = (document: Document, selector: string) => {
+  try {
+    return Array.from(document.documentElement.querySelectorAll(selector));
+  } catch (error) {
+    throw new UnissuableError(
+      `invalid externalResources selector "${selector}": ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+};
+
+const externalTargets = (
+  config: CaConfig,
+  document: Document,
+  pathname: string,
+) => {
+  const integrities = new Set(
+    externalResourcesFor(config, pathname)
+      .filter((rule) => rule.by === "integrity")
+      .flatMap((rule) => queryExternalElements(document, rule.selector))
+      .filter(isExternalTargetElement)
+      .flatMap((element) => {
+        const integrity = element.getAttribute("integrity");
+        return integrity ? [integrity] : [];
+      }),
+  );
+  return [...integrities].map((integrity) => ({
+    type: "ExternalResourceTargetIntegrity" as const,
+    integrity,
+  }));
+};
 
 const SUBJECT_KEYS = [
   "type",
@@ -291,7 +330,7 @@ export const buildUnsignedCa = (input: {
         cssSelector: selector,
         content: contentPath,
       },
-      ...externalTargets(config, document),
+      ...externalTargets(config, document, pathname),
     ],
   };
 };

@@ -15,6 +15,7 @@ export {
   loadCaConfig,
   parseCaConfig,
   type CaConfig,
+  type ExternalResourceRule,
   type SelectorRule,
 } from "./operations/config.ts";
 export {

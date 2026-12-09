@@ -10,6 +10,14 @@ export type SelectorRule = {
   selector: string;
 };
 
+export type ExternalResourceRule = {
+  match?: string;
+  /** `parseCaConfig` が `match` から作る。 */
+  matchRe?: RegExp;
+  selector: string;
+  by: "selector" | "integrity";
+};
+
 export type CaConfig = {
   issuer: string;
   distDir: string;
@@ -19,7 +27,7 @@ export type CaConfig = {
   exclude?: string[];
   /** `parseCaConfig` が `exclude` のパス glob から作る。 */
   excludeRe: RegExp[];
-  externalSelector?: string;
+  externalResources?: ExternalResourceRule[];
   defaults: { author?: string[]; editor?: string[]; genre?: string };
   cas: { path: string };
 };
@@ -150,6 +158,49 @@ const parseSelectors = (value: unknown): SelectorRule[] => {
   });
 };
 
+const parseExternalResources = (
+  value: unknown,
+): ExternalResourceRule[] | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (rule) =>
+        typeof rule !== "object" ||
+        rule === null ||
+        typeof rule.selector !== "string" ||
+        rule.selector === "" ||
+        (rule.match !== undefined && typeof rule.match !== "string") ||
+        (rule.by !== undefined &&
+          rule.by !== "selector" &&
+          rule.by !== "integrity"),
+    )
+  ) {
+    fail(
+      'externalResources must be an array of { match?, selector, by?: "selector" | "integrity" }',
+    );
+  }
+  return (
+    value as {
+      match?: string;
+      selector: string;
+      by?: "selector" | "integrity";
+    }[]
+  ).map((rule) => {
+    const match =
+      rule.match !== undefined
+        ? parsePattern(rule.match, "externalResources.match")
+        : undefined;
+    return {
+      selector: rule.selector,
+      by: rule.by ?? "selector",
+      ...(match !== undefined ? { match, matchRe: new RegExp(match) } : {}),
+    };
+  });
+};
+
 const parseCas = (value: unknown): CaConfig["cas"] => {
   const cas = (value ?? {}) as Record<string, unknown>;
   if (cas.mode !== undefined && cas.mode !== "file") {
@@ -195,10 +246,7 @@ export const parseCaConfig = (raw: unknown, baseDir: string): CaConfig => {
     selectors,
     exclude,
     excludeRe: (exclude ?? []).map(pathPatternToRegExp),
-    externalSelector:
-      typeof value.externalSelector === "string"
-        ? value.externalSelector
-        : undefined,
+    externalResources: parseExternalResources(value.externalResources),
     defaults: {
       author: strings(defaults.author, "defaults.author"),
       editor: strings(defaults.editor, "defaults.editor"),

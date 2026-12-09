@@ -79,16 +79,10 @@ const extractDomTargets = async (
   return extracted.filter((target) => target !== undefined);
 };
 
-/**
- * Extract target integrity from HTML. Selectors come from the caller
- * (CA-recorded values or `CompareTargetsOptions`); there is no site-specific default.
- */
-export const extractTargetsFromHtml = async (
-  htmlContent: string,
-  options: ExtractTargetsOptions = {},
+export const extractTargetsFromDocument = async (
+  document: Document,
+  options: ExtractTargetsOptions,
 ): Promise<ExtractedTarget[]> => {
-  const document = new JSDOM(htmlContent).window.document;
-
   const [textTargets, htmlTargets, visibleTextTargets] = await Promise.all([
     extractDomTargets(document, "TextTargetIntegrity", options.textSelectors),
     extractDomTargets(document, "HtmlTargetIntegrity", options.htmlSelectors),
@@ -105,4 +99,20 @@ export const extractTargetsFromHtml = async (
     ...visibleTextTargets,
     ...extractExternalTargetIntegrities(document, options.externalSelectors),
   ];
+};
+
+/**
+ * Extract target integrity from HTML. Selectors come from the caller
+ * (CA-recorded values or `CompareTargetsOptions`); there is no site-specific default.
+ */
+export const extractTargetsFromHtml = async (
+  htmlContent: string,
+  options: ExtractTargetsOptions = {},
+): Promise<ExtractedTarget[]> => {
+  const { window } = new JSDOM(htmlContent);
+  try {
+    return await extractTargetsFromDocument(window.document, options);
+  } finally {
+    window.close();
+  }
 };

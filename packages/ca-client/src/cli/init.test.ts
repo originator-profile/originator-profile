@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
+import { parseCaConfig } from "../operations/config.ts";
 import { inject } from "../operations/inject.ts";
 import { sync } from "../operations/sync.ts";
 import {
@@ -149,6 +150,7 @@ test("init: 端末では全項目を推定値を既定にして順に聞き、�
     ["サイトの URL", "https://example.com"],
     ["サイトの URL", "https://example.com"],
     ["証明する要素の CSS セレクタ", SELECTOR],
+    ["証明する外部リソースの CSS セレクタ", ""],
     ["author が無いページの著者", ""],
     ["編集者", "Example Inc., Jane Doe"],
     ["article:section が無いページのジャンル", ""],
@@ -196,6 +198,7 @@ test("init: フラグで渡した項目は聞かず、端末でなければ issu
       distDir: "dist",
       origins: ["https://example.com"],
       selector: "main",
+      externalResources: [],
       author: ["Example Inc."],
       editor: [],
       genre: "",
@@ -229,6 +232,7 @@ test("init: HTML に author と article:section があれば、聞くのは HTML
       distDir: "dist",
       origins: [],
       selector: SELECTOR,
+      externalResources: [],
       exclude: [],
     },
     ask,
@@ -241,4 +245,63 @@ test("init: HTML に author と article:section があれば、聞くのは HTML
   expect(JSON.parse(readFileSync(configFile, "utf-8")).defaults).toBe(
     undefined,
   );
+});
+
+test("init: 対話でカンマ区切りの外部リソースセレクタを入力すると ca.config.json に書かれ parseCaConfig で読める", async () => {
+  const { root, configFile } = fresh();
+  const { ask } = scripted([
+    [/発行者/, ISSUER],
+    [/外部リソース/, "#hero-image, article img, #hero-image"],
+  ]);
+
+  await init({
+    configFile,
+    answers: {},
+    ask,
+    log: silent,
+  });
+
+  const written = JSON.parse(readFileSync(configFile, "utf-8"));
+  expect(written.externalResources).toStrictEqual([
+    { selector: "#hero-image" },
+    { selector: "article img" },
+  ]);
+  expect(parseCaConfig(written, root).externalResources).toStrictEqual([
+    { selector: "#hero-image", by: "selector" },
+    { selector: "article img", by: "selector" },
+  ]);
+});
+
+test("init: フラグで externalResources を渡すと対話で聞かず ca.config.json に書く", async () => {
+  const { root, configFile } = fresh();
+  const { ask, asked } = scripted([]);
+
+  await init({
+    configFile,
+    answers: {
+      issuer: ISSUER,
+      distDir: "dist",
+      origins: ["https://example.com"],
+      selector: SELECTOR,
+      externalResources: ["#hero-image", "article img"],
+      author: [],
+      editor: [],
+      genre: "",
+      exclude: [],
+      publicDir: join(root, "public"),
+    },
+    ask,
+    log: silent,
+  });
+
+  expect(asked).toStrictEqual([]);
+  const written = JSON.parse(readFileSync(configFile, "utf-8"));
+  expect(written.externalResources).toStrictEqual([
+    { selector: "#hero-image" },
+    { selector: "article img" },
+  ]);
+  expect(parseCaConfig(written, root).externalResources).toStrictEqual([
+    { selector: "#hero-image", by: "selector" },
+    { selector: "article img", by: "selector" },
+  ]);
 });

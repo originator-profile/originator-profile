@@ -1,18 +1,18 @@
 import type { JSDOM } from "jsdom";
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { CAS_SCRIPT_TYPE, localCasSourcesOf } from "../cas/source.ts";
 import {
-  CAS_SCRIPT_TYPE,
-  localCasSourcesOf,
-  localPathOf,
-} from "../cas/source.ts";
-import { DEFAULT_EXTERNAL_SELECTOR } from "../targets/html.ts";
+  computeExternalIntegrity,
+  externalElementUrls,
+  isExternalTargetElement,
+  type ReadResource,
+} from "../targets/external.ts";
 import { writeText } from "../utils/file.ts";
 import { elementLocation } from "../utils/html.ts";
-import { isInside, listFiles } from "../utils/paths.ts";
+import { listFiles } from "../utils/paths.ts";
 import type { CaConfig } from "./config.ts";
+import { builtPageUrl, readBuiltResource } from "./external.ts";
 import {
+  externalResourcesFor,
   forEachPage,
   isExcluded,
   pathnameOf,
@@ -47,22 +47,7 @@ const insertionOffset = (dom: JSDOM): number | undefined => {
   );
 };
 
-const sha256 = async (file: string) =>
-  `sha256-${createHash("sha256")
-    .update(await readFile(file))
-    .digest("base64")}`;
-
 type StartTag = NonNullable<ReturnType<typeof elementLocation>>["startTag"];
-
-const localFileOf = (
-  config: CaConfig,
-  baseDir: string,
-  src: string | undefined,
-): string | undefined => {
-  const path = src && localPathOf(src, config.origins, baseDir);
-  const file = path && join(config.distDir, decodeURIComponent(path));
-  return file && isInside(config.distDir, file) ? file : undefined;
-};
 
 const integrityAttrEdit = (
   startTag: NonNullable<StartTag>,
@@ -80,25 +65,40 @@ const integrityAttrEdit = (
 };
 
 const integrityEditOf = async (
-  config: CaConfig,
-  page: { dom: JSDOM; html: string; baseDir: string },
+  page: { dom: JSDOM; html: string },
   element: Element,
+  readResource: ReadResource,
 ): Promise<{ edit: HtmlEdit } | { problem: string } | undefined> => {
-  const src = element.getAttribute("src")?.trim();
-  const file = localFileOf(config, page.baseDir, src);
-  if (file === undefined) {
-    return { problem: `cannot compute integrity for src: ${src ?? "(none)"}` };
+  if (!isExternalTargetElement(element)) {
+    return undefined;
   }
-  const integrity = await sha256(file).catch(() => undefined);
-  if (integrity === undefined) {
-    return { problem: `cannot compute integrity for src: ${src}` };
+  let urls: string[];
+  try {
+    urls = externalElementUrls(element);
+  } catch (error) {
+    return {
+      problem: `cannot compute integrity for <${element.localName}>: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  if (urls.length === 0) {
+    return {
+      problem: `cannot compute integrity for <${element.localName}>: no resource URL`,
+    };
+  }
+  let integrity: string;
+  try {
+    integrity = await computeExternalIntegrity(urls, readResource);
+  } catch (error) {
+    return {
+      problem: `cannot compute integrity for <${element.localName}>: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
   if (element.getAttribute("integrity") === integrity) {
     return undefined;
   }
   const startTag = elementLocation(page.dom, element)?.startTag;
   if (!startTag) {
-    return { problem: `cannot locate the element: ${src}` };
+    return { problem: `cannot locate the element: <${element.localName}>` };
   }
   return { edit: integrityAttrEdit(startTag, page.html, integrity) };
 };
@@ -108,24 +108,51 @@ const integrityEdits = async (
   dom: JSDOM,
   html: string,
   htmlFile: string,
+  pathname: string,
 ): Promise<{ edits: HtmlEdit[]; problems: string[] }> => {
-  const pageDir = relative(config.distDir, dirname(htmlFile));
-  const baseDir = `/${pageDir.split(sep).join("/")}`;
+  const rules = externalResourcesFor(config, pathname).filter(
+    (rule) => rule.by === "integrity",
+  );
+  if (rules.length === 0) {
+    return { edits: [], problems: [] };
+  }
+  dom.reconfigure({ url: builtPageUrl(config, htmlFile) });
+  const cache = new Map<string, Promise<ArrayBuffer>>();
+  const read = readBuiltResource(config);
+  const readResource: ReadResource = (url) => {
+    const bytes = cache.get(url) ?? read(url);
+    cache.set(url, bytes);
+    return bytes;
+  };
+  const elements = new Set<Element>();
+  const problems: string[] = [];
+  for (const rule of rules) {
+    try {
+      const matched = dom.window.document.documentElement.querySelectorAll(
+        rule.selector,
+      );
+      matched.forEach((element) => elements.add(element));
+    } catch (error) {
+      problems.push(
+        `invalid externalResources selector "${rule.selector}": ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
   const results = await Promise.all(
-    Array.from(
-      dom.window.document.querySelectorAll(
-        config.externalSelector ?? DEFAULT_EXTERNAL_SELECTOR,
-      ),
-      (element) => integrityEditOf(config, { dom, html, baseDir }, element),
+    [...elements].map((element) =>
+      integrityEditOf({ dom, html }, element, readResource),
     ),
   );
   return {
     edits: results.flatMap((result) =>
       result && "edit" in result ? [result.edit] : [],
     ),
-    problems: results.flatMap((result) =>
-      result && "problem" in result ? [result.problem] : [],
-    ),
+    problems: [
+      ...problems,
+      ...results.flatMap((result) =>
+        result && "problem" in result ? [result.problem] : [],
+      ),
+    ],
   };
 };
 
@@ -169,7 +196,7 @@ const injectPage = async (
       report.injected.push(pathname);
     }
   }
-  const external = await integrityEdits(config, dom, html, htmlFile);
+  const external = await integrityEdits(config, dom, html, htmlFile, pathname);
   report.problems.push(
     ...external.problems.map((problem) => ({ pathname, problem })),
   );

@@ -3,7 +3,10 @@ import { resolve } from "node:path";
 import type { CaClient } from "../ca-server/create-ca-client.ts";
 import { writeCasFile } from "../cas/file.ts";
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
-import { compareTargets } from "../targets/compare.ts";
+import {
+  compareTargets,
+  type CompareTargetsOptions,
+} from "../targets/compare.ts";
 import { readText } from "../utils/file.ts";
 
 const DOM_TARGET_TYPES = new Set([
@@ -67,7 +70,10 @@ const loadUnsignedCa = async (
   return resolveTargetContent(parsed, root);
 };
 
-export type SignCaFileOptions = {
+export type SignCaFileOptions = Pick<
+  CompareTargetsOptions,
+  "pageUrl" | "readResource"
+> & {
   /** 未署名の CA の JSON ファイル。 */
   input: string;
   /** 署名した CA を書く CAS ファイル。省略すると書かない。 */
@@ -83,11 +89,15 @@ export const signCaFile = async (input: SignCaFileOptions): Promise<string> => {
   if (input.out === undefined) {
     return jwt;
   }
-  await writeCasFile({ filePath: resolve(input.out), jwt });
   // compareTargets は HTML 1 本前提。複数 target が別ファイルを指す場合は検証を省略する
   if (htmls.size === 1) {
     const [html] = htmls;
-    const { status } = await compareTargets({ html, jwt });
+    const { status } = await compareTargets({
+      html,
+      jwt,
+      pageUrl: input.pageUrl,
+      readResource: input.readResource,
+    });
     if (status !== "ok") {
       throw new CaClientError(
         `Inline verification failed: ${input.out} does not match the input HTML (${status})`,
@@ -95,5 +105,6 @@ export const signCaFile = async (input: SignCaFileOptions): Promise<string> => {
       );
     }
   }
+  await writeCasFile({ filePath: resolve(input.out), jwt });
   return jwt;
 };

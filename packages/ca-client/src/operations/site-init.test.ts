@@ -158,3 +158,54 @@ test("proposeConfig: issuer / selector が無ければ落とす", () => {
     "--issuer と --selector が必要です",
   );
 });
+
+test("proposeConfig: externalResources をトリム・重複排除して出力し、空なら省略する", () => {
+  const scan = scanOf({
+    distDir: "/repo/dist",
+    pages: 1,
+    selectors: [
+      { selector: SELECTOR, pages: 1 },
+      { selector: "article", pages: 0 },
+      { selector: "main", pages: 0 },
+    ],
+    publicDir: "/repo/public",
+  });
+
+  expect(
+    proposeConfig(
+      scan,
+      {
+        issuer: ISSUER,
+        externalResources: [
+          " #hero-image ",
+          "",
+          "   ",
+          "article img",
+          "#hero-image",
+        ],
+      },
+      "/repo",
+    ).raw,
+  ).toStrictEqual({
+    issuer: ISSUER,
+    distDir: "dist",
+    publicDir: "public",
+    selectors: [{ selector: SELECTOR }],
+    externalResources: [
+      { selector: "#hero-image" },
+      { selector: "article img" },
+    ],
+    exclude: [],
+  });
+
+  expect(
+    proposeConfig(
+      scan,
+      {
+        issuer: ISSUER,
+        externalResources: ["", "   "],
+      },
+      "/repo",
+    ).raw,
+  ).not.toHaveProperty("externalResources");
+});

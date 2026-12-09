@@ -2,11 +2,10 @@ import type { UnsignedContentAttestation } from "@originator-profile/model";
 import { glob, readFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
 import type { CaClient } from "../ca-server/create-ca-client.ts";
-import type { DecodedCa } from "../ca/decode.ts";
+import { decodeCa, type DecodedCa } from "../ca/decode.ts";
 import { isExpired } from "../ca/expiry.ts";
 import {
   distCopyOf,
-  driftOf,
   localCasSourcesOf,
   locationOf,
   ownCaSourceOf,
@@ -18,11 +17,22 @@ import {
   type CasSource,
 } from "../cas/source.ts";
 import { CaClientError, CaClientErrorCode, withContext } from "../errors.ts";
+import {
+  compareTargets,
+  type CompareTargetsOptions,
+} from "../targets/compare.ts";
+import {
+  computeExternalTarget,
+  EXTERNAL_RESOURCE_TARGET,
+  externalResourceUrls,
+} from "../targets/external.ts";
 import { readText, writeText } from "../utils/file.ts";
 import { listFiles } from "../utils/paths.ts";
 import type { CaConfig } from "./config.ts";
+import { builtPageUrl, readBuiltResource } from "./external.ts";
 import {
   buildUnsignedCa,
+  externalResourcesFor,
   forEachPage,
   isExcluded,
   metadataDiff,
@@ -82,7 +92,7 @@ export type SyncOptions = {
 type Pending = {
   report: PageReport;
   source: CasSource;
-  html: string;
+  comparison: Omit<CompareTargetsOptions, "jwt">;
   uca: UnsignedContentAttestation;
   existed: boolean;
 };
@@ -111,11 +121,43 @@ const staleCopyOf = async (
   return deployed === published ? undefined : { from: source.path, to: copy };
 };
 
-const unsignedCaOf = (
+const unsignedCaOf = async (
   input: Parameters<typeof buildUnsignedCa>[0],
-): { uca?: UnsignedContentAttestation; problem?: string } => {
+  comparison: Omit<CompareTargetsOptions, "jwt"> & {
+    readResource: NonNullable<CompareTargetsOptions["readResource"]>;
+  },
+): Promise<{ uca?: UnsignedContentAttestation; problem?: string }> => {
   try {
-    return { uca: buildUnsignedCa(input) };
+    const uca = buildUnsignedCa(input);
+    const selectors = externalResourcesFor(
+      input.config,
+      input.pathname,
+      input.recorded,
+    )
+      .filter((rule) => rule.by === "selector")
+      .map((rule) => rule.selector);
+    const targets = await Promise.all(
+      [...new Set(selectors)].map(async (selector) => {
+        try {
+          const urls = externalResourceUrls(input.document, selector);
+          return urls.length === 0
+            ? []
+            : [
+                await computeExternalTarget(
+                  selector,
+                  urls,
+                  comparison.readResource,
+                ),
+              ];
+        } catch (error) {
+          throw new UnissuableError(
+            `cannot compute integrity for ${selector}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }),
+    );
+    uca.target.push(...targets.flat());
+    return { uca };
   } catch (error) {
     if (!(error instanceof UnissuableError)) {
       throw error;
@@ -124,17 +166,67 @@ const unsignedCaOf = (
   }
 };
 
+const setsEqual = (left: Set<string>, right: Set<string>): boolean =>
+  left.size === right.size && [...left].every((value) => right.has(value));
+
+const externalTargetsMatch = (
+  uca: UnsignedContentAttestation,
+  cas: DecodedCa,
+): boolean => {
+  const expectedSelectors = new Set(
+    uca.target.flatMap((target) =>
+      target.type === EXTERNAL_RESOURCE_TARGET &&
+      target.cssSelector !== undefined
+        ? [target.cssSelector]
+        : [],
+    ),
+  );
+  const actualSelectors = new Set(recordedOf(cas.payload).externalSelectors);
+  const expectedIntegrities = new Set(
+    uca.target.flatMap((target) =>
+      target.type === EXTERNAL_RESOURCE_TARGET &&
+      target.cssSelector === undefined &&
+      typeof target.integrity === "string"
+        ? [target.integrity]
+        : [],
+    ),
+  );
+  const casTargets = Array.isArray(cas.payload.target)
+    ? (cas.payload.target as Array<{
+        type?: string;
+        cssSelector?: unknown;
+        integrity?: unknown;
+      }>)
+    : [];
+  const actualIntegrities = new Set(
+    casTargets.flatMap((target) =>
+      target.type === EXTERNAL_RESOURCE_TARGET &&
+      target.cssSelector === undefined &&
+      typeof target.integrity === "string"
+        ? [target.integrity]
+        : [],
+    ),
+  );
+  return (
+    setsEqual(expectedSelectors, actualSelectors) &&
+    setsEqual(expectedIntegrities, actualIntegrities)
+  );
+};
+
 const driftOfPage = async (
-  page: { source: CasSource; html: string; issuer: string },
+  comparison: Omit<CompareTargetsOptions, "jwt">,
   cas: DecodedCa | undefined,
   uca: UnsignedContentAttestation | undefined,
 ): Promise<Drift> => {
   if (cas === undefined) {
     return [];
   }
-  const { status } = await driftOf(page.source, page.html, page.issuer);
+  const { status } = await compareTargets({ ...comparison, jwt: cas.jwt });
   return [
-    ...(status === "ok" ? [] : ["target" as const]),
+    ...(status === "ok" &&
+    (uca === undefined || externalTargetsMatch(uca, cas))
+      ? []
+      : ["target" as const]),
     ...(uca ? metadataDiff(uca, cas.payload) : []),
   ];
 };
@@ -187,18 +279,30 @@ const scanPage = async (
   if (staleCopy) {
     state.staleCopies.push(staleCopy);
   }
-  const { uca, problem } = unsignedCaOf({
-    config,
-    document: dom.window.document,
-    pathname,
-    recorded: cas && recordedOf(cas.payload),
-    contentPath: relative(process.cwd(), htmlFile),
-  });
-  const drift = await driftOfPage(
-    { source, html, issuer: config.issuer },
-    cas,
-    uca,
+  const pageUrl = builtPageUrl(config, htmlFile);
+  dom.reconfigure({ url: pageUrl });
+  const cache = new Map<string, Promise<ArrayBuffer>>();
+  const read = readBuiltResource(config);
+  const comparison = {
+    html,
+    pageUrl,
+    readResource: (url: string) => {
+      const bytes = cache.get(url) ?? read(url);
+      cache.set(url, bytes);
+      return bytes;
+    },
+  };
+  const { uca, problem } = await unsignedCaOf(
+    {
+      config,
+      document: dom.window.document,
+      pathname,
+      recorded: cas && recordedOf(cas.payload),
+      contentPath: relative(process.cwd(), htmlFile),
+    },
+    comparison,
   );
+  const drift = await driftOfPage(comparison, cas, uca);
   const status = statusOf(cas, drift);
   const report = pageReportOf({
     pathname,
@@ -214,7 +318,7 @@ const scanPage = async (
     state.pending.push({
       report,
       source,
-      html,
+      comparison: { ...comparison, readResource: read },
       uca,
       existed: cas !== undefined,
     });
@@ -278,27 +382,24 @@ type SignOptions = Extract<SyncOptions, { check: false }>;
 
 const signPage = async (
   config: CaConfig,
-  { report: page, source, html, uca, existed }: Pending,
+  { report: page, source, comparison, uca, existed }: Pending,
   options: SignOptions,
 ): Promise<IssuedPage> => {
-  let written: CasSource;
+  let jwt: string;
   try {
     const { uca: resolved } = await resolveTargetContent(uca, process.cwd());
-    written = await upsertOwnCa(
-      source,
-      await options.signer.sign(resolved),
-      config,
-    );
+    jwt = await options.signer.sign(resolved);
   } catch (error) {
     throw withContext(`sign ${page.pathname}`, error);
   }
-  const { status } = await driftOf(written, html, config.issuer);
-  if (status !== "ok") {
+  const { status } = await compareTargets({ ...comparison, jwt });
+  if (status !== "ok" || !externalTargetsMatch(uca, decodeCa(jwt))) {
     throw new CaClientError(
-      `Verification failed: the CAS for ${page.pathname} does not match the built page (${status})`,
+      `Verification failed: the CAS for ${page.pathname} does not match the built page`,
       { code: CaClientErrorCode.Verification },
     );
   }
+  await upsertOwnCa(source, jwt, config);
   const issued: IssuedPage = {
     pathname: page.pathname,
     cas: page.cas,
