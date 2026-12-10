@@ -69,10 +69,12 @@ test("createRetryFetch: ネットワークエラーは maxRetries 回リトラ�
 
 test("createRetryFetch: デフォルトでタイムアウト用 AbortSignal を渡す", async () => {
   let receivedSignal: AbortSignal | undefined;
-  const fetchImpl = vi.fn(async (_url: string, options?: { signal?: AbortSignal }) => {
-    receivedSignal = options?.signal;
-    return new Response("ok", { status: 200 });
-  });
+  const fetchImpl = vi.fn(
+    async (_url: string, options?: { signal?: AbortSignal }) => {
+      receivedSignal = options?.signal;
+      return new Response("ok", { status: 200 });
+    },
+  );
   const retryFetch = createRetryFetch({
     fetchImpl,
     timeoutMs: 5000,
