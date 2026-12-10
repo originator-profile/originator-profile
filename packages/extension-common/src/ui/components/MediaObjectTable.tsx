@@ -32,7 +32,7 @@ function MediaObjectTable({ className, mediaObject }: Props) {
       )}
       {subject.dateModified && (
         <TableRow
-          header={_("ArticleTable_LastModified")}
+          header={_("MediaObjectTable_DateModified")}
           data={formatLocaleDate(new Date(subject.dateModified))}
         />
       )}
@@ -49,7 +49,7 @@ function MediaObjectTable({ className, mediaObject }: Props) {
         />
       )}
       {subject.genre && (
-        <TableRow header={_("ArticleTable_Category")} data={subject.genre} />
+        <TableRow header={_("MediaObjectTable_Genre")} data={subject.genre} />
       )}
     </Table>
   );

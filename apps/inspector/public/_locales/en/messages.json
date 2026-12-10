@@ -272,11 +272,17 @@
   "MediaObjectTable_DateCreated": {
     "message": "Date Created"
   },
+  "MediaObjectTable_DateModified": {
+    "message": "Last Modified"
+  },
   "MediaObjectTable_Creator": {
     "message": "Creator"
   },
   "MediaObjectTable_EncodingFormat": {
     "message": "Format"
+  },
+  "MediaObjectTable_Genre": {
+    "message": "Genre"
   },
   "BackHeader_Back": {
     "message": "Back"

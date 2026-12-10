@@ -272,11 +272,17 @@
   "MediaObjectTable_DateCreated": {
     "message": "作成日"
   },
+  "MediaObjectTable_DateModified": {
+    "message": "最終更新日"
+  },
   "MediaObjectTable_Creator": {
     "message": "作成者"
   },
   "MediaObjectTable_EncodingFormat": {
     "message": "ファイル形式"
+  },
+  "MediaObjectTable_Genre": {
+    "message": "ジャンル"
   },
   "BackHeader_Back": {
     "message": "戻る"
