@@ -51,6 +51,11 @@ export async function createDigestSri(
   const meta = await Promise.all(
     [resource.content ?? resource.id].flat().map(async (content) => {
       const res = await fetcher(content);
+      if (!res.ok) {
+        throw new Error(
+          `Failed to fetch ${content}: ${res.status} ${res.statusText}`,
+        );
+      }
       const data = await res.arrayBuffer();
       return await createIntegrityMetadata(alg, data);
     }),

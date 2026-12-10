@@ -899,3 +899,49 @@ test("sync: distDir 側のコピーが publicDir と違うか無ければ、--ch
   expect(refreshed.issued).toStrictEqual([]);
   expect((await sync(s.config, { check: true })).staleCopies).toStrictEqual([]);
 });
+
+test("sync: 自サイトの og:image は distDir から digestSRI を計算し、内容変更も drift として検知する", async () => {
+  const s = site();
+  const imgDir = join(s.config.distDir, "images");
+  mkdirSync(imgDir, { recursive: true });
+  const imgPath = join(imgDir, "ogp.png");
+  writeFileSync(imgPath, "image-v1");
+  s.writeHtml(
+    "news/a/index.html",
+    ARTICLE.replace(
+      "</head>",
+      `<meta property="og:image" content="https://example.com/images/ogp.png"></head>`,
+    ),
+  );
+
+  const signed: UnsignedContentAttestation[] = [];
+  await sync(s.config, { check: false, signer: honestSigner(signed) });
+  expect(signed[0].credentialSubject.image?.digestSRI).toMatch(/^sha256-/);
+
+  const ok = await sync(s.config, { check: true });
+  expect(ok.pages.map((p) => p.status)).toStrictEqual(["ok"]);
+
+  writeFileSync(imgPath, "image-v2");
+  const drifted = await sync(s.config, { check: true });
+  expect(drifted.pages.map((p) => [p.status, p.drift])).toStrictEqual([
+    ["drifted", ["image"]],
+  ]);
+});
+
+test("sync --check: 自サイトの og:image が distDir に無ければ UnissuablePagesError で失敗する", async () => {
+  const s = site();
+  s.writeHtml(
+    "news/a/index.html",
+    ARTICLE.replace(
+      "</head>",
+      `<meta property="og:image" content="https://example.com/images/missing.png"></head>`,
+    ),
+  );
+
+  const error = await sync(s.config, { check: true }).catch((e) => e);
+  expect(error).toBeInstanceOf(UnissuablePagesError);
+  expect(error).toMatchObject({
+    code: CaClientErrorCode.Validation,
+    pages: [expect.objectContaining({ pathname: "/news/a" })],
+  });
+});

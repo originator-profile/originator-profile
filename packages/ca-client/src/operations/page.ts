@@ -3,12 +3,15 @@ import {
   type UnsignedContentAttestation,
 } from "@originator-profile/model";
 import type { JSDOM } from "jsdom";
-import { dirname, relative, sep } from "node:path";
+import { createHash } from "node:crypto";
+import { readFile, realpath } from "node:fs/promises";
+import { dirname, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Recorded } from "../cas/source.ts";
 import { DEFAULT_EXTERNAL_SELECTOR } from "../targets/html.ts";
 import { readText } from "../utils/file.ts";
 import { parseHtml } from "../utils/html.ts";
+import { isInside } from "../utils/paths.ts";
 import type { CaConfig } from "./config.ts";
 
 export type Page = { file: string; html: string; dom: JSDOM };
@@ -165,24 +168,74 @@ export type MetadataField =
   | "image"
   | "allowedUrl";
 
-// image は CA Server が digestSRI を足すので id だけを比べる。
+// ローカルで digestSRI を計算できたときは id と digestSRI の両方を比べ、
+// 外部 URL など未計算のときは id だけを比べる。
 export const metadataDiff = (
   uca: UnsignedContentAttestation,
   payload: Record<string, unknown>,
 ): MetadataField[] => {
   const signed = (payload.credentialSubject ?? {}) as Record<string, unknown>;
   const built = uca.credentialSubject as Record<string, unknown>;
-  const imageId = (subject: Record<string, unknown>) =>
-    (subject.image as { id?: unknown } | undefined)?.id;
+  const builtImage = built.image as
+    | { id?: unknown; digestSRI?: unknown }
+    | undefined;
+  const signedImage = signed.image as
+    | { id?: unknown; digestSRI?: unknown }
+    | undefined;
+  const imageMatches =
+    builtImage?.id === signedImage?.id &&
+    (builtImage?.digestSRI === undefined ||
+      builtImage.digestSRI === signedImage?.digestSRI);
   return [
     ...SUBJECT_KEYS.filter(
       (key) => !isDeepStrictEqual(built[key], signed[key]),
     ),
-    ...(imageId(built) === imageId(signed) ? [] : ["image" as const]),
+    ...(imageMatches ? [] : ["image" as const]),
     ...(isDeepStrictEqual(uca.allowedUrl, payload.allowedUrl)
       ? []
       : ["allowedUrl" as const]),
   ];
+};
+
+/**
+ * og:image が自サイト（`config.origins` に一致）の画像なら、
+ * 本番へ fetch せず `config.distDir` のビルド済みファイルから `digestSRI` を計算する。
+ */
+export const localImageDigestSri = async (
+  config: CaConfig,
+  imageUrl: string,
+): Promise<string | undefined> => {
+  let url: URL;
+  try {
+    url = new URL(imageUrl);
+  } catch {
+    return undefined;
+  }
+  if (!config.origins?.includes(url.origin)) {
+    return undefined;
+  }
+  const path = resolve(config.distDir, `.${decodeURIComponent(url.pathname)}`);
+  if (!isInside(config.distDir, path)) {
+    throw new UnissuableError(`og:image is outside distDir: ${imageUrl}`);
+  }
+  try {
+    const [root, file] = await Promise.all([
+      realpath(config.distDir),
+      realpath(path),
+    ]);
+    if (!isInside(root, file)) {
+      throw new UnissuableError(`og:image is outside distDir: ${imageUrl}`);
+    }
+    const bytes = await readFile(file);
+    return `sha256-${createHash("sha256").update(bytes).digest("base64")}`;
+  } catch (error) {
+    if (error instanceof UnissuableError) {
+      throw error;
+    }
+    throw new UnissuableError(
+      `cannot read og:image from distDir (${imageUrl}): ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 };
 
 const withoutUndefined = <T extends object>(value: T): T =>

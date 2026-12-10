@@ -39,6 +39,16 @@ test("Fetch failure", async () => {
   ).rejects.toThrowError();
 });
 
+test("HTTP error response", async () => {
+  async function notFound(): Promise<Response> {
+    return new Response("Not Found", { status: 404, statusText: "Not Found" });
+  }
+
+  await expect(
+    createDigestSri("sha256", resource, notFound),
+  ).rejects.toThrowError(/404/);
+});
+
 test("Multiple content URLs - hashes are joined with space", async () => {
   const resourceWithMultipleContent = {
     id: "https://example.org/foo/bar",

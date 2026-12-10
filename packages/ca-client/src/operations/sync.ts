@@ -25,6 +25,7 @@ import {
   buildUnsignedCa,
   forEachPage,
   isExcluded,
+  localImageDigestSri,
   metadataDiff,
   pathnameOf,
   UnissuableError,
@@ -111,11 +112,19 @@ const staleCopyOf = async (
   return deployed === published ? undefined : { from: source.path, to: copy };
 };
 
-const unsignedCaOf = (
+const unsignedCaOf = async (
   input: Parameters<typeof buildUnsignedCa>[0],
-): { uca?: UnsignedContentAttestation; problem?: string } => {
+): Promise<{ uca?: UnsignedContentAttestation; problem?: string }> => {
   try {
-    return { uca: buildUnsignedCa(input) };
+    const uca = buildUnsignedCa(input);
+    const image = uca.credentialSubject.image;
+    if (image?.id) {
+      const digestSRI = await localImageDigestSri(input.config, image.id);
+      if (digestSRI !== undefined) {
+        image.digestSRI = digestSRI;
+      }
+    }
+    return { uca };
   } catch (error) {
     if (!(error instanceof UnissuableError)) {
       throw error;
@@ -187,7 +196,7 @@ const scanPage = async (
   if (staleCopy) {
     state.staleCopies.push(staleCopy);
   }
-  const { uca, problem } = unsignedCaOf({
+  const { uca, problem } = await unsignedCaOf({
     config,
     document: dom.window.document,
     pathname,
