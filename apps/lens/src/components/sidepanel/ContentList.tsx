@@ -18,7 +18,10 @@ import { SiteHeader } from "./SiteHeader";
 const categoryLabels: Record<ContentCategory, string> = {
   article: "ContentType_Article",
   advertorial: "ContentType_Advertorial",
-  media: "ContentType_Media",
+  image: "ContentType_Image",
+  video: "ContentType_Video",
+  audio: "ContentType_Audio",
+  document: "ContentType_Document",
   unknown: "ContentType_Unknown",
   advertisement: "ContentType_Advertisement",
 };

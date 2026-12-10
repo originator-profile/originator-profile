@@ -107,8 +107,17 @@
   "Verification_OpidMismatch": {
     "message": "OPID不一致"
   },
-  "ContentType_Media": {
-    "message": "単体メディア"
+  "ContentType_Image": {
+    "message": "画像"
+  },
+  "ContentType_Video": {
+    "message": "動画"
+  },
+  "ContentType_Audio": {
+    "message": "音声"
+  },
+  "ContentType_Document": {
+    "message": "ドキュメント"
   },
   "Sidepanel_SiteOperator": {
     "message": "サイト運営者"

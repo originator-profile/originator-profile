@@ -66,22 +66,46 @@ describe("contentsOf", () => {
     });
   });
 
-  test.each(["Image", "Video", "Audio", "Document"])(
-    "%s CA を単体メディアに分類し、name をタイトルにする",
-    (type) => {
-      const [content] = contentsOf([
-        { frame: topFrame, cas: [media("media", type)] },
-      ]);
-      expect(content).toMatchObject({
-        category: "media",
-        title: type,
-        image: "media/thumbnail.png",
-      });
-    },
-  );
+  test.each([
+    ["Image", "image"],
+    ["Video", "video"],
+    ["Audio", "audio"],
+    ["Document", "document"],
+  ])("%s CA を %s に分類し、name をタイトルにする", (type, category) => {
+    const [content] = contentsOf([
+      { frame: topFrame, cas: [media("media", type)] },
+    ]);
+    expect(content).toMatchObject({
+      category,
+      title: type,
+      image: "media/thumbnail.png",
+    });
+  });
 });
 
 describe("sectionsOf", () => {
+  test("メディアは種別ごとの区分に分け、画像・動画・音声・ドキュメントの順に並べる", () => {
+    const sections = sectionsOf(
+      contentsOf([
+        {
+          frame: topFrame,
+          cas: [
+            media("document", "Document"),
+            media("audio", "Audio"),
+            media("video", "Video"),
+            media("image", "Image"),
+          ],
+        },
+      ]),
+    );
+    expect(sections.map(({ category }) => category)).toEqual([
+      "image",
+      "video",
+      "audio",
+      "document",
+    ]);
+  });
+
   test("メインのコンテンツの区分を先頭にまとめる", () => {
     const sections = sectionsOf(
       contentsOf([

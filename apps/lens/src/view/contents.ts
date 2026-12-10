@@ -8,7 +8,10 @@ import type { ContentAttestation } from "@originator-profile/model";
 export type ContentCategory =
   | "article"
   | "advertorial"
-  | "media"
+  | "image"
+  | "video"
+  | "audio"
+  | "document"
   | "unknown"
   | "advertisement";
 
@@ -22,7 +25,10 @@ export type ContentCategory =
 export const categoryOrder: ContentCategory[] = [
   "article",
   "advertorial",
-  "media",
+  "image",
+  "video",
+  "audio",
+  "document",
   "unknown",
   "advertisement",
 ];
@@ -72,10 +78,13 @@ function categoryOf(type: string): ContentCategory {
     case "Advertorial":
       return "advertorial";
     case "Image":
+      return "image";
     case "Video":
+      return "video";
     case "Audio":
+      return "audio";
     case "Document":
-      return "media";
+      return "document";
     case "OnlineAd":
       return "advertisement";
     default:
