@@ -47,9 +47,6 @@
   "ContentType_Audio": {
     "message": "Audio"
   },
-  "ContentType_DocumentFile": {
-    "message": "Document"
-  },
   "ContentType_Site": {
     "message": "Website"
   },

@@ -47,9 +47,6 @@
   "ContentType_Audio": {
     "message": "音声"
   },
-  "ContentType_DocumentFile": {
-    "message": "ドキュメント"
-  },
   "ContentType_Site": {
     "message": "ウェブサイト"
   },

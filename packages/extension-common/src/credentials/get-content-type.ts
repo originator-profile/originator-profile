@@ -19,7 +19,7 @@ export const getContentType = (ca: SupportedVerifiedCa): string => {
     case "Audio":
       return "ContentType_Audio";
     case "Document":
-      return "ContentType_DocumentFile";
+      return "ContentType_Document";
     default:
       return "ContentType_Unknown";
   }
