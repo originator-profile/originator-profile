@@ -1,7 +1,7 @@
 import type { RawTarget } from "@originator-profile/model";
 import { JSDOM } from "jsdom";
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
-import type { FetchOperations } from "../utils/fetch.ts";
+import { defaultFetchOps, type FetchOperations } from "../utils/fetch.ts";
 
 async function fetchDocument(
   url: string,
@@ -29,7 +29,7 @@ async function fetchDocument(
 
 export async function documentProvider(
   { type, content = "" }: RawTarget,
-  fetchOps: FetchOperations = { fetch },
+  fetchOps: FetchOperations = defaultFetchOps,
 ): Promise<Document> {
   if (type === "ExternalResourceTargetIntegrity") {
     throw new CaClientError(

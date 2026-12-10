@@ -1,5 +1,5 @@
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
-import type { FetchOperations } from "../utils/fetch.ts";
+import { defaultFetchOps, type FetchOperations } from "../utils/fetch.ts";
 import { isRecord } from "../utils/is-record.ts";
 
 export interface CcspAuthConfig {
@@ -108,7 +108,7 @@ const parseTokenResponse = (data: unknown): CcspTokenResponse => {
 
 export const getCcspAccessToken = async (
   config: CcspAuthConfig,
-  fetchOps: FetchOperations = { fetch },
+  fetchOps: FetchOperations = defaultFetchOps,
 ): Promise<CcspTokenResponse> => {
   const formData = new URLSearchParams();
   formData.append("grant_type", "client_credentials");
