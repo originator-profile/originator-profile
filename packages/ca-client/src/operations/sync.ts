@@ -344,10 +344,8 @@ export const sync = async (
 ): Promise<SyncReport> => {
   const { report, pending } = await scan(config);
   options.onScanned?.(report);
+  const unissuable = report.pages.filter((page) => page.problem !== undefined);
   if (options.check) {
-    const unissuable = report.pages.filter(
-      (page) => page.problem !== undefined,
-    );
     if (unissuable.length > 0) {
       throw new UnissuablePagesError(unissuable);
     }
@@ -355,5 +353,8 @@ export const sync = async (
   }
   const issued = await signPending(config, pending, options);
   const copied = await refreshCopies(report.staleCopies);
+  if (unissuable.length > 0) {
+    throw new UnissuablePagesError(unissuable);
+  }
   return { ...report, issued, copied };
 };

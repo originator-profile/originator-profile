@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { inject } from "../operations/inject.ts";
-import { sync } from "../operations/sync.ts";
+import { sync, UnissuablePagesError } from "../operations/sync.ts";
 import {
   honestSigner,
   inRoot,
@@ -75,7 +75,9 @@ test("init: ビルド済み HTML から設定を作り、inject と sync でリ�
   ).toBeTruthy();
 
   await inject(config, { check: false });
-  await sync(config, { check: false, signer: honestSigner() });
+  await expect(
+    sync(config, { check: false, signer: honestSigner() }),
+  ).rejects.toThrow(UnissuablePagesError);
   for (const dir of ["public", "dist"]) {
     expect(existsSync(join(root, dir, "cas", "news.a.cas.json"))).toBeTruthy();
   }
