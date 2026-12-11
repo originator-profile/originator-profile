@@ -12,7 +12,7 @@ import type {
   OriginatorPayload,
   VerificationResult,
 } from "@originator-profile/verify";
-import { contentsOf, type Content } from "./contents";
+import { contentsOf, type Content, type DocumentCas } from "./contents";
 import { organizationOf, type Organization } from "./organization";
 
 /** Web サイトの運営者の提示のしかた */
@@ -192,6 +192,19 @@ const isLoading = (
   documents[0] === undefined ||
   (documents.some(Boolean) && registry === undefined);
 
+/**
+ * NOTE: main プロパティつきの設置が普及するまでの過渡期対応。CA が Article の
+ * 一つだけなら、それをメインとみなす
+ */
+function presumeMain(cas: DocumentCas["cas"]): DocumentCas["cas"] {
+  const [only, ...rest] = cas;
+  return only &&
+    rest.length === 0 &&
+    only.attestation?.credentialSubject.type === "Article"
+    ? [{ ...only, main: true }]
+    : cas;
+}
+
 /** 検証に成功した文書のコンテンツ。メインはトップレベル文書のものに限る */
 const contentsOfDocuments = (documents: Documents) =>
   contentsOf(
@@ -200,10 +213,13 @@ const contentsOfDocuments = (documents: Documents) =>
         ? [
             {
               frame: document.subject,
-              cas: document.result.outcome.cas.map(({ main, attestation }) => ({
-                main: index === 0 && main,
-                attestation,
-              })),
+              cas:
+                index === 0
+                  ? presumeMain(document.result.outcome.cas)
+                  : document.result.outcome.cas.map((ca) => ({
+                      ...ca,
+                      main: false,
+                    })),
             },
           ]
         : [],
@@ -241,6 +257,7 @@ function readyOf(
  * 文書ごとに、検証に成功した文書のコンテンツだけを提示する。失敗した文書や
  * 結果が無効になった文書は、無いものとして扱う。メインのコンテンツは
  * トップレベル文書のものに限り、サブフレームのメインは他のコンテンツと同じに扱う。
+ * トップレベル文書の CA が Article の一つだけなら、main プロパティが無くてもメインとみなす。
  * Site Profile も、検証に失敗したか結果が無効になれば無いものとして扱う。
  * @param tabId タブID
  * @param subscribed タブの検証の状態

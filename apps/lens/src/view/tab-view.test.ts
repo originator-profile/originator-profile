@@ -463,3 +463,99 @@ describe("tabViewOf", () => {
     expect(view.state === "ready" && view.contents).toHaveLength(1);
   });
 });
+
+describe("main プロパティの無い CA", () => {
+  const publisherOp = originator(publisher, { name: "publisher" });
+
+  /** トップレベル文書に main なしの CA を置いたときの、各コンテンツのメインかどうか */
+  const mainsOf = (attestations: unknown[]) => {
+    const view = tabViewOf(
+      1,
+      subscribed({
+        frames: [
+          {
+            frame: topFrame,
+            entry: settled(
+              topFrame,
+              document(
+                [publisherOp],
+                attestations.map((attestation) => ({
+                  main: false,
+                  attestation,
+                })),
+              ),
+            ),
+          },
+        ],
+        siteProfile: site(publisher),
+      }),
+    );
+    return view.state === "ready" ? view.contents.map(({ main }) => main) : [];
+  };
+
+  test("トップレベル文書の CA が Article の一つだけなら、メインとみなす", () => {
+    const view = tabViewOf(
+      1,
+      subscribed({
+        frames: [
+          {
+            frame: topFrame,
+            entry: settled(
+              topFrame,
+              document([publisherOp], [{ main: false, attestation: article }]),
+            ),
+          },
+        ],
+        siteProfile: site(publisher),
+      }),
+    );
+    expect(view).toMatchObject({
+      state: "ready",
+      contents: [{ main: true }],
+      site: { state: "same-as-main" },
+    });
+  });
+
+  test("Article がほかの CA と一緒にあれば、メインとみなさない", () => {
+    expect(
+      mainsOf([article, ca(advertiser, "urn:uuid:ad", { type: "OnlineAd" })]),
+    ).toEqual([false, false]);
+  });
+
+  test("Article が二つあれば、どちらもメインとみなさない", () => {
+    expect(mainsOf([article, ca(publisher, "urn:uuid:other")])).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  test("CA が Article 以外の一つだけなら、メインとみなさない", () => {
+    expect(
+      mainsOf([ca(publisher, "urn:uuid:advertorial", { type: "Advertorial" })]),
+    ).toEqual([false]);
+  });
+
+  test("サブフレームの CA が Article の一つだけでも、メインとみなさない", () => {
+    const view = tabViewOf(
+      1,
+      subscribed({
+        frames: [
+          { frame: topFrame, entry: settled(topFrame, document([], [])) },
+          {
+            frame: subFrame,
+            entry: settled(
+              subFrame,
+              document([publisherOp], [{ main: false, attestation: article }]),
+            ),
+          },
+        ],
+        siteProfile: site(publisher),
+      }),
+    );
+    expect(view).toMatchObject({
+      state: "ready",
+      contents: [{ main: false }],
+      site: { state: "present" },
+    });
+  });
+});
