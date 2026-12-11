@@ -5,6 +5,7 @@ import {
 } from "@originator-profile/extension-common";
 import { launcherOf, type LauncherIcon } from "../view/launcher";
 import { tabViewOf } from "../view/tab-view";
+import { launcherMessenger } from "./protocol";
 
 const DOCUMENT_PREFIX = "verification:document:";
 const TAB_PREFIX = "verification:tab:";
@@ -24,8 +25,11 @@ function tabIdOf(
 /**
  * タブごとに最後に確定したランチャーアイコン
  *
- * NOTE: ブラウザはページを遷移するとタブのアイコンを既定に戻す。検証の結果が
- * 確定するまでの間にアイコンがちらつかないよう、遷移の直後に設定し直す
+ * NOTE: ブラウザはページを遷移するとタブのアイコンを既定 (レベル1) に戻す。検証の
+ * 結果が確定するまでの間にちらつかないよう、検証される文書が表示されたと content
+ * script が知らせてきたときに設定し直す。遷移したときに設定し直してはならない。
+ * content script の動かないページ (エラーページやブラウザ内部のページ) には結果が
+ * 届かず、前のページのアイコンが残ってしまう
  */
 const lastIcons = new PersistentMap<LauncherIcon>("launcherIcons");
 
@@ -97,7 +101,7 @@ async function affectedTabIds(
 }
 
 /**
- * 検証結果ストアの変化とページの遷移を受けて、ランチャーアイコンとツールチップを
+ * 検証結果ストアの変化と文書の表示を受けて、ランチャーアイコンとツールチップを
  * 更新する (Service Worker で呼ぶ)
  */
 export function setupLauncher() {
@@ -109,14 +113,19 @@ export function setupLauncher() {
       });
     }
   });
-  chrome.webNavigation.onCommitted.addListener(({ tabId, frameId }) => {
-    if (frameId !== 0) return;
+  launcherMessenger.onMessage("documentShown", ({ sender }) => {
+    const tabId = sender.tab?.id;
+    if (tabId === undefined) return;
     void restoreIcon(tabId).catch((error: unknown) => {
       console.warn(`Failed to restore the launcher for tab ${tabId}:`, error);
     });
   });
-  chrome.tabs.onRemoved.addListener(async (tabId) => {
-    await lastIcons.load();
-    lastIcons.delete(tabId);
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    void lastIcons
+      .load()
+      .then(() => lastIcons.delete(tabId))
+      .catch((error: unknown) => {
+        console.warn(`Failed to forget the launcher for tab ${tabId}:`, error);
+      });
   });
 }
