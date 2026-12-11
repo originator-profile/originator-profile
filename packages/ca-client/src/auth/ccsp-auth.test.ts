@@ -114,7 +114,50 @@ describe("getCcspAccessToken", () => {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: "grant_type=client_credentials&client_id=test-client-id&client_secret=test-client-secret",
+      signal: expect.any(AbortSignal),
     });
+  });
+
+  test("retries a 503 and returns the token from the next attempt", async () => {
+    const expectedResponse = {
+      access_token: "retried-token",
+      token_type: "Bearer",
+      expires_in: 3600,
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(expectedResponse), { status: 200 }),
+      );
+
+    const result = await getCcspAccessToken(
+      validConfig,
+      { fetch: fetchMock },
+      { baseDelayMs: 0 },
+    );
+
+    expect(result).toEqual(expectedResponse);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test("does not retry a 401", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response("nope", { status: 401, statusText: "Unauthorized" }),
+    );
+
+    const error = await getCcspAccessToken(
+      validConfig,
+      { fetch: fetchMock },
+      { baseDelayMs: 0 },
+    ).then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+    expect(error).toMatchObject({ code: CaClientErrorCode.Http, status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   test("wraps HTTP errors as CA_HTTP with status", async () => {
