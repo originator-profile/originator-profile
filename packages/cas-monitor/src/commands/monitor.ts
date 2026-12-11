@@ -1,8 +1,30 @@
 import { Command, Flags } from "@oclif/core";
 import { serializeIfError } from "@originator-profile/core";
+import {
+  collectProblems,
+  type ProblemCollector,
+} from "@originator-profile/verify";
+import { diagnose } from "../check/error-check.js";
+import { exitCodeOf, statusOf, type Status } from "../check/summary.js";
+import type { Finding } from "../check/types.js";
 import { parseInput } from "../cli/parser.js";
+import { transformEndpoint } from "../fetch/fetch-html.js";
 import { CasMonitorVerificationResult } from "../types.js";
-import { runVerificationPipeline } from "../verify/fetch-and-verify-all.js";
+import {
+  runVerificationPipeline,
+  type VerificationStage,
+} from "../verify/fetch-and-verify-all.js";
+
+/** 検証中の通知は判定結果に含めるため、標準出力には出さない */
+const silent = { warn() {}, info() {} };
+
+/** allowedUrl の評価に用いられる URL (runCasVerification と同じ変換) */
+const evaluatedUrlOf = (url: string): string =>
+  URL.canParse(url) ? transformEndpoint(url) : url;
+
+function formatFinding(f: Finding) {
+  return { ...f, detail: serializeIfError(f.detail) };
+}
 
 function formatResult(result: CasMonitorVerificationResult, logAll: boolean) {
   const output: Record<string, unknown> = {};
@@ -14,7 +36,12 @@ function formatResult(result: CasMonitorVerificationResult, logAll: boolean) {
 
     //エラーなら常に詳細を表示
     if (value instanceof Error) {
-      output[key] = serializeIfError(value);
+      //  Finding を実装したため詳細表示を省略
+      if (logAll) {
+        output[key] = serializeIfError(value);
+      } else {
+        output[key] = "NG";
+      }
       continue;
     }
 
@@ -50,17 +77,52 @@ SP/OPS/CAS の検証を行います。`;
       summary: "すべての検証結果を表示する",
       default: false,
     }),
+    expiringWithinDays: Flags.integer({
+      summary: "期限が近いとみなす日数",
+      default: 30,
+      min: 0,
+    }),
   };
   async run(): Promise<void> {
     const { flags } = await this.parse(Monitor);
 
     const input = await parseInput(flags.input);
+    const statuses: Status[] = [];
 
     for (const url of input.urls) {
+      // 通知の発生箇所を判定に渡すため、段階ごとに収集する
+      const collectors = {
+        sp: collectProblems(silent),
+        ops: collectProblems(silent),
+        cas: collectProblems(silent),
+      };
       // oxlint-disable no-await-in-loop
-      const result = await runVerificationPipeline(url);
+      const result = await runVerificationPipeline(url, {
+        loggerOf: (stage) => collectors[stage].logger,
+      });
+      const problems = (
+        Object.entries(collectors) as [VerificationStage, ProblemCollector][]
+      ).flatMap(([stage, { warnings, info }]) =>
+        [...warnings, ...info].map((problem) => ({ ...problem, stage })),
+      );
+      const findings = await diagnose(result, {
+        url: evaluatedUrlOf(url),
+        problems,
+        expiringWithinDays: flags.expiringWithinDays,
+      });
+      // oxlint-enable no-await-in-loop
+      const status = statusOf(findings);
+      statuses.push(status);
       const output = formatResult(result, flags.logAll);
-      this.log(JSON.stringify({ url, ...output }, null, 2));
+      this.log(
+        JSON.stringify(
+          { url, status, findings: findings.map(formatFinding), ...output },
+          null,
+          2,
+        ),
+      );
     }
+
+    process.exitCode = exitCodeOf(statuses);
   }
 }

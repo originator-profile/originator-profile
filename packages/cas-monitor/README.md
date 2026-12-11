@@ -64,39 +64,47 @@ pnpm build
 ./bin/run.js monitor --input <入力ファイルのパス>
 ```
 
-※ `--logAll` フラグを指定すると、成功・失敗にかかわらずすべての検証結果を詳細に表示します。
+主なフラグ:
+
+- `--logAll`: 成功・失敗にかかわらず、各段階の検証結果を詳細に表示します。
+- `--expiringWithinDays <日数>`: 期限が近いとみなす日数です (デフォルト: 30)。
 
 ### 出力の見方
 
-- "OK"
-  REGISTRY_OPS の読み込み、HTML の取得、SP / OPS / CAS の各検証が正常に終了したことを示します。
-- Error オブジェクト
-  検証に失敗した場合、該当箇所の詳細なエラー情報が表示されます。
-- null
-  その処理に到達する前にエラーが発生したことを示します。
+URL ごとに次の JSON を出力します。
 
-出力例: 検証に成功した場合
+- `status`: 最も重い判定結果の重大度 (`critical` / `major` / `warning` / `deprecation`)。問題がなければ `ok`
+- `findings`: 判定結果の一覧 (重大度・発生箇所の順)。主な項目は次のとおりです。
+  - `checkId`: 問題の種類 ([Check ID](#check-id) を参照)
+  - `severity` / `stage`: 重大度と発生箇所 (`registry` / `html` / `sp` / `ops` / `cas`)
+  - `title` / `cause` / `remediation`: 問題の説明・原因 (元のエラーメッセージなど)・対処方法
+  - `caIndex` / `caId` / `targetIndex` / `cssSelector`: 問題のある CA と target
+  - `opId` / `opElement` / `elementIndex`: 問題のある OP とその要素 (`core` / `annotations` / `media`)
+  - `expiresAt` / `expiryKind`: 期限と、その種類 (`exp`: VC そのものの期限、`validUntil`: 証明の有効期間)
+  - `causedBy`: この問題の原因となった上流 (SP / OPS) の Check ID
+- `registryOpsResult` / `fetchHtmlResult` / `spResult` / `opsResult` / `casResult`: 各段階の検証結果
+  - `"OK"`: 正常に終了
+  - Error オブジェクト: 検証に失敗 (詳細なエラー情報)
+  - `null`: その処理に到達する前にエラーが発生
 
-```
-{
-  "url": "http://localhost:8080/examples/cas-1.html",
-  "registryOpsResult": "OK",
-  "fetchHtmlResult": "OK",
-  "spResult": "OK",
-  "opsResult": "OK",
-  "casResult": "OK"
-}
-```
+### 終了コード
 
-出力例: CAS の検証に失敗した場合
+| 終了コード | 条件                                        |
+| ---------- | ------------------------------------------- |
+| 2          | いずれかの URL が `critical`                |
+| 1          | いずれかの URL が `major`                   |
+| 0          | それ以外 (`warning` / `deprecation` を含む) |
 
-```
-{
-  "url": "http://localhost:8080/examples/cas-1.html",
-  "registryOpsResult": "OK",
-  "fetchHtmlResult": "OK",
-  "spResult": "OK",
-  "opsResult": "OK",
-  "casResult": {...}
-}
-```
+## Check ID
+
+検証結果の判定 (`src/check/error-check.ts` の `diagnose()`) は、検出した問題を Check ID と重大度に対応付けます。
+Check ID の一覧と対処方法は `src/check/catalog.ts` に定義しています。
+
+### 重大度
+
+| 重大度        | 基準                                                   |
+| ------------- | ------------------------------------------------------ |
+| `critical`    | 検証失敗が表示される状態                               |
+| `major`       | 表示上は成功のままだが、仕様上の検証項目が失敗している |
+| `warning`     | 現時点では正常だが、放置すると critical に遷移する     |
+| `deprecation` | 仕様変更への未対応                                     |

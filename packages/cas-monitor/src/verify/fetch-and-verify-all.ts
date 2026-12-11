@@ -2,18 +2,46 @@ import {
   fetchCredentials,
   fetchSiteProfile,
 } from "@originator-profile/presentation";
-import { VerifiedOps } from "@originator-profile/verify";
+import { VerifiedOps, type Logger } from "@originator-profile/verify";
 import dotenv from "dotenv";
 import { decodeRegistry } from "../decode/decode-registry.js";
 import { buildVerificationDocument, prepareHtml } from "../fetch/fetch-html.js";
-import { CasMonitorVerificationResult } from "../types.js";
+import {
+  CasMonitorVerificationResult,
+  CoreProfileIssuersDebugResult,
+} from "../types.js";
 import { runCasVerification } from "./cas-verification.js";
 import { runOpsVerification } from "./ops-verification.js";
 import { runSpVerification } from "./sp-verification.js";
 
 dotenv.config();
 
-export async function runVerificationPipeline(url: string) {
+/** 通知が発生しうる検証の段階 */
+export type VerificationStage = "sp" | "ops" | "cas";
+
+/** Site Profile の検証。取得に失敗していれば、そのエラーを返す */
+async function verifySiteProfile(
+  sp: Awaited<ReturnType<typeof fetchSiteProfile>>,
+  registryOps: CoreProfileIssuersDebugResult,
+  url: string,
+  logger?: Logger,
+) {
+  return sp instanceof Error
+    ? sp
+    : await runSpVerification(sp.result, registryOps, url, logger);
+}
+
+export async function runVerificationPipeline(
+  url: string,
+  options: {
+    /**
+     * 段階ごとの検証中の通知の出力先。collectProblems() のロガーを返すと、
+     * 通知を発生箇所ごとに収集できる
+     */
+    loggerOf?: (stage: VerificationStage) => Logger | undefined;
+  } = {},
+) {
+  const loggerOf = options.loggerOf ?? (() => undefined);
   const result: CasMonitorVerificationResult = {
     registryOpsResult: null,
     fetchHtmlResult: null,
@@ -41,20 +69,21 @@ export async function runVerificationPipeline(url: string) {
   const verifiedOps: VerifiedOps = [];
 
   // SP/OPS/CAS の検証
-  if (!(sp instanceof Error)) {
-    const spResult = await runSpVerification(sp.result, registryOps, url);
-    result.spResult = spResult;
-
-    if (!(spResult instanceof Error)) {
-      verifiedOps.push(...spResult.originators);
-    }
-  } else {
-    result.spResult = sp;
+  const spResult = await verifySiteProfile(
+    sp,
+    registryOps,
+    url,
+    loggerOf("sp"),
+  );
+  result.spResult = spResult;
+  if (!(spResult instanceof Error)) {
+    verifiedOps.push(...spResult.originators);
   }
   if (!(ops instanceof Error)) {
     const opsResult = await runOpsVerification(
       ops.map((ops) => ops.credential),
       registryOps,
+      loggerOf("ops"),
     );
     result.opsResult = opsResult;
 
@@ -71,6 +100,7 @@ export async function runVerificationPipeline(url: string) {
       verifiedOps,
       url,
       doc,
+      loggerOf("cas"),
     );
     result.casResult = casResult;
   } else {
