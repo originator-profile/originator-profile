@@ -1,4 +1,5 @@
 import { JSDOM } from "jsdom";
+import { HtmlFetchFailed, UrlInvalid } from "../errors.js";
 
 /** URL としてパースできないケースや URL path が "" や "/" のケースでの変換処理 */
 export function transformEndpoint(endpoint: string): string {
@@ -16,16 +17,23 @@ export function transformEndpoint(endpoint: string): string {
 }
 
 export async function prepareHtml(url: string) {
-  if (!URL.canParse(url)) return new Error("URL Invalid");
+  if (!URL.canParse(url)) return new UrlInvalid(url);
   const contentUrl = transformEndpoint(url);
   try {
     const res = await fetch(contentUrl);
     if (!res.ok) {
-      return new Error(`HTTP ${res.status}: ${res.statusText}`);
+      return new HtmlFetchFailed(
+        `HTTP ${res.status}: ${res.statusText}`,
+        res.status,
+      );
     }
     return await res.text();
   } catch (e) {
-    return e instanceof Error ? e : new Error(String(e));
+    return new HtmlFetchFailed(
+      e instanceof Error ? e.message : String(e),
+      undefined,
+      { cause: e },
+    );
   }
 }
 
