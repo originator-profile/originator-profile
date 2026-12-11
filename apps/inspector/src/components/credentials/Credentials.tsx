@@ -1,9 +1,11 @@
 import {
   FramesVerifiedCas,
+  MediaObjectCa,
   SupportedVerifiedCa,
   SupportedVerifiedCas,
   getContentType,
   isArticleLike,
+  isMediaObject,
   listCas,
   overlayExtensionMessenger,
 } from "@originator-profile/extension-common";
@@ -12,6 +14,7 @@ import {
   ArticleTable,
   Description,
   Image,
+  MediaObjectTable,
   _,
 } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
@@ -168,6 +171,12 @@ export function Credentials(props: CredentialsProps) {
                   advertisement={ca as AdvertisementCA}
                 />
               </>
+            )}
+            {isMediaObject(ca.credentialSubject) && (
+              <MediaObjectTable
+                className="mb-1 w-full"
+                mediaObject={ca as MediaObjectCa}
+              />
             )}
             {ca.credentialSubject.description && (
               <Description description={ca.credentialSubject.description} />

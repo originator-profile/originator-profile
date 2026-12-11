@@ -17,6 +17,10 @@ const ad = (id: string) => ({
   main: false,
   attestation: ca(advertiser, id, { type: "OnlineAd", title: "Ad" }) as never,
 });
+const media = (id: string, type: string) => ({
+  main: false,
+  attestation: ca(publisher, id, { type, title: type }) as never,
+});
 
 describe("contentsOf", () => {
   test("メインを先頭に、広告を最後に並べる", () => {
@@ -61,9 +65,47 @@ describe("contentsOf", () => {
       image: "ad/thumbnail.png",
     });
   });
+
+  test.each([
+    ["Image", "image"],
+    ["Video", "video"],
+    ["Audio", "audio"],
+    ["Document", "document"],
+  ])("%s CA を %s に分類し、name をタイトルにする", (type, category) => {
+    const [content] = contentsOf([
+      { frame: topFrame, cas: [media("media", type)] },
+    ]);
+    expect(content).toMatchObject({
+      category,
+      title: type,
+      image: "media/thumbnail.png",
+    });
+  });
 });
 
 describe("sectionsOf", () => {
+  test("メディアは種別ごとの区分に分け、画像・動画・音声・ドキュメントの順に並べる", () => {
+    const sections = sectionsOf(
+      contentsOf([
+        {
+          frame: topFrame,
+          cas: [
+            media("document", "Document"),
+            media("audio", "Audio"),
+            media("video", "Video"),
+            media("image", "Image"),
+          ],
+        },
+      ]),
+    );
+    expect(sections.map(({ category }) => category)).toEqual([
+      "image",
+      "video",
+      "audio",
+      "document",
+    ]);
+  });
+
   test("メインのコンテンツの区分を先頭にまとめる", () => {
     const sections = sectionsOf(
       contentsOf([

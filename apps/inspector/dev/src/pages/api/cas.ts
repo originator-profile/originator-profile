@@ -7,16 +7,21 @@ export const prerender = false;
 export async function POST(): Promise<Response> {
   const matches = globSync(path.join(import.meta.dirname, "_contents/*.json"));
 
-  // cas-mixed-*.json を結合するための配列
-  const mixedCas: string[] = [];
+  // <group>-*.json を <group>.json に結合するための配列
+  const groupedCas = new Map<string, string[]>(
+    ["cas-mixed", "cas-media"].map((group) => [group, []]),
+  );
 
   for (const contentPath of matches) {
     const basename = path.basename(contentPath);
 
-    // cas-mixed-*.json は結合用に収集
-    if (basename.startsWith("cas-mixed-")) {
+    // <group>-*.json は結合用に収集
+    const group = [...groupedCas.keys()].find((group) =>
+      basename.startsWith(`${group}-`),
+    );
+    if (group) {
       const content = await sign(contentPath, "ca");
-      mixedCas.push(content);
+      groupedCas.get(group)?.push(content);
       continue;
     }
 
@@ -25,9 +30,11 @@ export async function POST(): Promise<Response> {
     await writeJson(targetPath, [content]);
   }
 
-  // 結合したcas-mixed.jsonを出力
-  if (mixedCas.length > 0) {
-    await writeJson("../../../public/examples/cas-mixed.json", mixedCas);
+  // 結合した <group>.json を出力
+  for (const [group, cas] of groupedCas) {
+    if (cas.length > 0) {
+      await writeJson(`../../../public/examples/${group}.json`, cas);
+    }
   }
 
   return new Response("ok");

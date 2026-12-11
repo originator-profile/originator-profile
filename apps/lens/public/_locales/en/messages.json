@@ -107,8 +107,17 @@
   "Verification_OpidMismatch": {
     "message": "OPID mismatch"
   },
-  "ContentType_Media": {
-    "message": "Media"
+  "ContentType_Image": {
+    "message": "Image"
+  },
+  "ContentType_Video": {
+    "message": "Video"
+  },
+  "ContentType_Audio": {
+    "message": "Audio"
+  },
+  "ContentType_Document": {
+    "message": "Document"
   },
   "Sidepanel_SiteOperator": {
     "message": "Site operator"

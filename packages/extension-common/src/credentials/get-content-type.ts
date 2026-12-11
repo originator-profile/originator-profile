@@ -12,6 +12,14 @@ export const getContentType = (ca: SupportedVerifiedCa): string => {
       return "ContentType_Advertisement";
     case "Advertorial":
       return "ContentType_Advertorial";
+    case "Image":
+      return "ContentType_Image";
+    case "Video":
+      return "ContentType_Video";
+    case "Audio":
+      return "ContentType_Audio";
+    case "Document":
+      return "ContentType_Document";
     default:
       return "ContentType_Unknown";
   }

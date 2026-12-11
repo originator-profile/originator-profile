@@ -2,12 +2,20 @@ import type {
   AdvertisementCA,
   AdvertorialCA,
   ArticleCA,
+  AudioCA,
+  DocumentCA,
+  ImageCA,
+  VideoCA,
 } from "@originator-profile/model";
 import type { CredentialSource } from "@originator-profile/presentation";
 import type { VerifiedCas, VerifiedOp } from "@originator-profile/verify";
 
 /** 表示に対応している CA */
-export type SupportedCa = ArticleCA | AdvertisementCA | AdvertorialCA;
+export type SupportedCa =
+  | ArticleCA
+  | AdvertisementCA
+  | AdvertorialCA
+  | MediaObjectCa;
 export type SupportedVerifiedCas = VerifiedCas<SupportedCa>;
 export type SupportedVerifiedCa = SupportedVerifiedCas[number];
 
@@ -59,3 +67,7 @@ export type FramesVerifiedCas = FrameVerifiedCas[];
 export type ArticleLike =
   | ArticleCA["credentialSubject"]
   | AdvertorialCA["credentialSubject"];
+
+/** 単体の画像・動画・音声・ドキュメントの CA */
+export type MediaObjectCa = ImageCA | VideoCA | AudioCA | DocumentCA;
+export type MediaObjectLike = MediaObjectCa["credentialSubject"];

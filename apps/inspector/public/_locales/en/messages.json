@@ -38,6 +38,15 @@
   "ContentType_Document": {
     "message": "Document"
   },
+  "ContentType_Image": {
+    "message": "Image"
+  },
+  "ContentType_Video": {
+    "message": "Video"
+  },
+  "ContentType_Audio": {
+    "message": "Audio"
+  },
   "ContentType_Site": {
     "message": "Website"
   },
@@ -256,6 +265,21 @@
   },
   "AdvertisementTable_AdDisplayRationale": {
     "message": "Why this Ad"
+  },
+  "MediaObjectTable_DateCreated": {
+    "message": "Date Created"
+  },
+  "MediaObjectTable_DateModified": {
+    "message": "Last Modified"
+  },
+  "MediaObjectTable_Creator": {
+    "message": "Creator"
+  },
+  "MediaObjectTable_EncodingFormat": {
+    "message": "Format"
+  },
+  "MediaObjectTable_Genre": {
+    "message": "Genre"
   },
   "BackHeader_Back": {
     "message": "Back"

@@ -8,7 +8,10 @@ import type { ContentAttestation } from "@originator-profile/model";
 export type ContentCategory =
   | "article"
   | "advertorial"
-  | "media"
+  | "image"
+  | "video"
+  | "audio"
+  | "document"
   | "unknown"
   | "advertisement";
 
@@ -17,13 +20,15 @@ export type ContentCategory =
  *
  * NOTE: OPLENS の要件「CA種別に応じた分類・順序で表示される」に従う。メインの
  * コンテンツが最初 (その区分ごと先頭に出す)、広告が最後で、そのあいだの順序は
- * 未確定。単体メディア (画像・音声・動画) に当たる CA の型はまだ無いため、どの
- * CA もこの区分には入らない。
+ * 未確定。
  */
 export const categoryOrder: ContentCategory[] = [
   "article",
   "advertorial",
-  "media",
+  "image",
+  "video",
+  "audio",
+  "document",
   "unknown",
   "advertisement",
 ];
@@ -56,7 +61,15 @@ export type DocumentCas = {
 };
 
 const isSupported = (ca: ContentAttestation): ca is SupportedCa =>
-  ["Article", "Advertorial", "OnlineAd"].includes(ca.credentialSubject.type);
+  [
+    "Article",
+    "Advertorial",
+    "OnlineAd",
+    "Image",
+    "Video",
+    "Audio",
+    "Document",
+  ].includes(ca.credentialSubject.type);
 
 function categoryOf(type: string): ContentCategory {
   switch (type) {
@@ -64,6 +77,14 @@ function categoryOf(type: string): ContentCategory {
       return "article";
     case "Advertorial":
       return "advertorial";
+    case "Image":
+      return "image";
+    case "Video":
+      return "video";
+    case "Audio":
+      return "audio";
+    case "Document":
+      return "document";
     case "OnlineAd":
       return "advertisement";
     default:
@@ -75,7 +96,10 @@ function describe(ca: ContentAttestation): Pick<Content, "title" | "image"> {
   if (!isSupported(ca)) return {};
   const subject = ca.credentialSubject;
   return {
-    title: subject.type === "OnlineAd" ? subject.name : subject.headline,
+    title:
+      subject.type === "Article" || subject.type === "Advertorial"
+        ? subject.headline
+        : subject.name,
     image: subject.image?.id,
   };
 }

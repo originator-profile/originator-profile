@@ -38,6 +38,15 @@
   "ContentType_Document": {
     "message": "ドキュメント"
   },
+  "ContentType_Image": {
+    "message": "画像"
+  },
+  "ContentType_Video": {
+    "message": "動画"
+  },
+  "ContentType_Audio": {
+    "message": "音声"
+  },
   "ContentType_Site": {
     "message": "ウェブサイト"
   },
@@ -256,6 +265,21 @@
   },
   "AdvertisementTable_AdDisplayRationale": {
     "message": "この広告が表示されている理由"
+  },
+  "MediaObjectTable_DateCreated": {
+    "message": "作成日"
+  },
+  "MediaObjectTable_DateModified": {
+    "message": "最終更新日"
+  },
+  "MediaObjectTable_Creator": {
+    "message": "作成者"
+  },
+  "MediaObjectTable_EncodingFormat": {
+    "message": "ファイル形式"
+  },
+  "MediaObjectTable_Genre": {
+    "message": "ジャンル"
   },
   "BackHeader_Back": {
     "message": "戻る"

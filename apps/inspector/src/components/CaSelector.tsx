@@ -1,4 +1,5 @@
 import {
+  isMediaObject,
   SupportedVerifiedCa,
   SupportedVerifiedCas,
 } from "@originator-profile/extension-common";
@@ -53,6 +54,9 @@ function CaSelector({ filteredCas, onClickCa }: Props) {
                       return subject.headline;
                     }
                     if (subject.type === "OnlineAd" && subject.name) {
+                      return subject.name;
+                    }
+                    if (isMediaObject(subject)) {
                       return subject.name;
                     }
                     return "";
