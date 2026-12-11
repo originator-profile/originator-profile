@@ -4,6 +4,7 @@
     "test": "phpunit",
     "test:integration:attachment-integrity": "wp --path=/var/www/html eval-file /var/www/html/wp-content/plugins/ca-manager/tests/integration/attachment-integrity.php",
     "test:integration:bulk": "wp --path=/var/www/html eval-file /var/www/html/wp-content/plugins/ca-manager/tests/integration/bulk.php",
+    "test:integration:media-ca": "wp --path=/var/www/html eval-file /var/www/html/wp-content/plugins/ca-manager/tests/integration/media-ca.php",
     "test:integration:exclusion": [
       "wp --path=/var/www/html eval-file /var/www/html/wp-content/plugins/ca-manager/tests/integration/exclusion.php",
       "wp --path=/var/www/html eval-file /var/www/html/wp-content/plugins/ca-manager/tests/delivery-integration.php"
@@ -13,6 +14,7 @@
     "test:integration": [
       "@test:integration:attachment-integrity",
       "@test:integration:bulk",
+      "@test:integration:media-ca",
       "@test:integration:exclusion",
       "@test:integration:storage",
       "@test:integration:update",
