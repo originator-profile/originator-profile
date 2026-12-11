@@ -34,14 +34,9 @@ function formatResult(result: CasMonitorVerificationResult, logAll: boolean) {
   ) as (keyof CasMonitorVerificationResult)[]) {
     const value = result[key];
 
-    //エラーなら常に詳細を表示
+    // エラーの詳細は Finding で示すため、logAll の場合のみ表示
     if (value instanceof Error) {
-      //  Finding を実装したため詳細表示を省略
-      if (logAll) {
-        output[key] = serializeIfError(value);
-      } else {
-        output[key] = "NG";
-      }
+      output[key] = logAll ? serializeIfError(value) : "NG";
       continue;
     }
 
@@ -52,11 +47,7 @@ function formatResult(result: CasMonitorVerificationResult, logAll: boolean) {
     }
 
     // 成功時の挙動
-    if (logAll) {
-      output[key] = value;
-    } else {
-      output[key] = "OK";
-    }
+    output[key] = logAll ? value : "OK";
   }
 
   return output;
