@@ -8,6 +8,28 @@ export const STATIC_ORIGIN = "https://relative.invalid";
 const FETCH_TIMEOUT_MS = 30_000;
 export type ReadResource = (url: string) => Promise<ArrayBuffer>;
 
+export const assertValidResourceResponse = (
+  url: string,
+  response: Response,
+): void => {
+  if (!response.ok) {
+    throw new CaClientError(`Cannot fetch ${url}: HTTP ${response.status}`, {
+      code: CaClientErrorCode.Http,
+      status: response.status,
+    });
+  }
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (
+    contentType.startsWith("text/html") ||
+    contentType.startsWith("application/xhtml+xml")
+  ) {
+    throw new CaClientError(
+      `Cannot fetch ${url}: unexpected Content-Type ${contentType}`,
+      { code: CaClientErrorCode.Http, status: response.status },
+    );
+  }
+};
+
 export const fetchResource: ReadResource = async (src) => {
   const url = new URL(src);
   if (!["https:", "http:", "data:"].includes(url.protocol)) {
@@ -26,12 +48,7 @@ export const fetchResource: ReadResource = async (src) => {
       { code: CaClientErrorCode.Http, cause: error },
     );
   }
-  if (!response.ok) {
-    throw new CaClientError(`Cannot fetch ${url}: HTTP ${response.status}`, {
-      code: CaClientErrorCode.Http,
-      status: response.status,
-    });
-  }
+  assertValidResourceResponse(url.href, response);
   return response.arrayBuffer();
 };
 

@@ -415,6 +415,70 @@ test("sync: CA を作れないページは飛ばし、他のページは署名�
   expect(report.pages[1].problem).toBe(`no element matches ${SELECTOR}`);
 });
 
+test("sync: og:image の digestSRI を distDir から計算し、画像差し替えを drifted として検知する", async () => {
+  const s = site();
+  const articleWithOgImage = ARTICLE.replace(
+    "</head>",
+    `<meta property="og:image" content="https://example.com/images/og.png"></head>`,
+  );
+  s.writeHtml("news/a/index.html", articleWithOgImage);
+  s.writeHtml("images/og.png", "image-v1");
+  const signed: UnsignedContentAttestation[] = [];
+
+  await sync(s.config, { check: false, signer: honestSigner(signed) });
+  expect(signed).toHaveLength(1);
+  const firstDigest = (
+    signed[0].credentialSubject.image as { digestSRI?: string }
+  )?.digestSRI;
+  expect(firstDigest).toMatch(/^sha256-/);
+  expect((await sync(s.config, { check: true })).pages[0].status).toBe("ok");
+
+  s.writeHtml("images/og.png", "image-v2");
+  expect((await sync(s.config, { check: true })).pages[0]).toMatchObject({
+    status: "drifted",
+    drift: ["image"],
+  });
+
+  await sync(s.config, { check: false, signer: honestSigner(signed) });
+  expect(signed).toHaveLength(2);
+  expect(
+    (signed[1].credentialSubject.image as { digestSRI?: string })?.digestSRI,
+  ).not.toBe(firstDigest);
+  expect((await sync(s.config, { check: true })).pages[0].status).toBe("ok");
+});
+
+test("sync: og:image のファイルが distDir に無ければ UnissuablePagesError で失敗する", async () => {
+  const s = site();
+  const articleWithMissingOgImage = ARTICLE.replace(
+    "</head>",
+    `<meta property="og:image" content="https://example.com/images/missing.png"></head>`,
+  );
+  s.writeHtml("news/a/index.html", articleWithMissingOgImage);
+
+  const error = await sync(s.config, { check: true }).catch((e) => e);
+
+  expect(error).toBeInstanceOf(UnissuablePagesError);
+  expect((error as UnissuablePagesError).pages[0].problem).toContain(
+    "cannot compute digestSRI for image https://example.com/images/missing.png",
+  );
+});
+
+test("sync --check: 外部オリジンの og:image はローカル計算を飛ばしてネットワークに出ない", async () => {
+  const s = site();
+  const articleWithExternalOgImage = ARTICLE.replace(
+    "</head>",
+    `<meta property="og:image" content="https://cdn.other.invalid/og.png"></head>`,
+  );
+  s.writeHtml("news/a/index.html", articleWithExternalOgImage);
+
+  const report = await sync(s.config, { check: true });
+  expect(report.pages[0]).toMatchObject({
+    pathname: "/news/a",
+    status: "missing",
+  });
+  expect(report.pages[0].problem).toBeUndefined();
+});
+
 test("sync: 署名結果が HTML と一致しなければ失敗する", async () => {
   const s = site();
   s.writeHtml("news/a/index.html", ARTICLE);
