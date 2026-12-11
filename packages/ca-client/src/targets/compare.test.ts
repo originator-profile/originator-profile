@@ -464,7 +464,7 @@ test("compareTargets: matches a selectorless target by its complete integrity at
   ).resolves.toMatchObject({ status: "drifted" });
 });
 
-test.each(["[", ".missing", ".unsupported", ".failed"])(
+test.each(["[", ".missing", ".unsupported"])(
   "compareTargets: treats %s as external resource drift",
   async (cssSelector) => {
     const requested: string[] = [];
@@ -485,11 +485,71 @@ test.each(["[", ".missing", ".unsupported", ".failed"])(
         },
       }),
     ).resolves.toMatchObject({ status: "drifted" });
-    expect(requested).toEqual(
-      cssSelector === ".failed" ? ["https://example.com/failed"] : [],
-    );
+    expect(requested).toEqual([]);
   },
 );
+
+test("compareTargets: propagates readResource errors instead of returning drifted", async () => {
+  await expect(
+    compareTargets({
+      html: '<img class="failed" src="/failed">',
+      pageUrl: "https://example.com/",
+      jwt: jwtOf([
+        {
+          type: "ExternalResourceTargetIntegrity",
+          cssSelector: ".failed",
+          integrity: sri("image"),
+        },
+      ]),
+      readResource: async () => {
+        throw new Error("failed to fetch");
+      },
+    }),
+  ).rejects.toThrow("failed to fetch");
+});
+
+test("compareTargets: throws CaClientError(CA_HTTP) when default fetchResource receives HTTP 503", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("unavailable", { status: 503 });
+  try {
+    await expect(
+      compareTargets({
+        html: '<img id="hero" src="https://example.com/hero.png">',
+        jwt: jwtOf([
+          {
+            type: "ExternalResourceTargetIntegrity",
+            cssSelector: "#hero",
+            integrity: sri("image"),
+          },
+        ]),
+      }),
+    ).rejects.toMatchObject({
+      name: "CaClientError",
+      code: CaClientErrorCode.Http,
+      status: 503,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("compareTargets: throws CaClientError(CA_VALIDATION) when relative external URL lacks pageUrl", async () => {
+  await expect(
+    compareTargets({
+      html: '<img id="hero" src="/hero.png">',
+      jwt: jwtOf([
+        {
+          type: "ExternalResourceTargetIntegrity",
+          cssSelector: "#hero",
+          integrity: sri("image"),
+        },
+      ]),
+    }),
+  ).rejects.toMatchObject({
+    name: "CaClientError",
+    code: CaClientErrorCode.Validation,
+  });
+});
 
 test("compareTargets: returns html_no_targets when the current HTML has no targets", async () => {
   await expect(

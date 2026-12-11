@@ -19,6 +19,7 @@ import { parseCaConfig, pathPatternToRegExp, type CaConfig } from "./config.ts";
 import { inject } from "./inject.ts";
 import { buildUnsignedCa } from "./page.ts";
 import { renew } from "./renew.ts";
+import { signCaFile } from "./sign.ts";
 import { sync, UnissuablePagesError } from "./sync.ts";
 import {
   expIn,
@@ -1074,4 +1075,71 @@ test("sync: externalResources の match・by 切替・ルール追加削除で d
     },
   ]);
   expect((await sync(removedRule, { check: true })).pages[0].status).toBe("ok");
+});
+
+test("signCaFile: 相対 URL の外部リソースを含む CA で pageUrl が無いと署名前に CA_VALIDATION で失敗する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ca-sign-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const html = page(`${ARTICLE_BODY}<img id="hero" src="/hero.png">`);
+  writeFileSync(join(dir, "index.html"), html);
+  const ucaPath = join(dir, "uca.json");
+  const outPath = join(dir, "out.cas.json");
+  const heroHash = `sha256-${createHash("sha256").update("hero").digest("base64")}`;
+  writeFileSync(
+    ucaPath,
+    JSON.stringify({
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://originator-profile.org/ns/credentials/v1",
+        "https://originator-profile.org/ns/cip/v1",
+        { "@language": "ja" },
+      ],
+      type: ["VerifiableCredential", "ContentAttestation"],
+      issuer: ISSUER,
+      credentialSubject: {
+        id: "urn:uuid:00000000-0000-4000-8000-000000000001",
+        type: "Article",
+        headline: "記事",
+      },
+      allowedUrl: ["https://example.com/*"],
+      target: [
+        {
+          type: "TextTargetIntegrity",
+          cssSelector: SELECTOR,
+          content: "index.html",
+        },
+        {
+          type: "ExternalResourceTargetIntegrity",
+          cssSelector: "#hero",
+          integrity: heroHash,
+        },
+      ],
+    }),
+  );
+
+  const signed: UnsignedContentAttestation[] = [];
+  await expect(
+    signCaFile({
+      input: ucaPath,
+      out: outPath,
+      root: dir,
+      signer: honestSigner(signed),
+    }),
+  ).rejects.toMatchObject({
+    name: "CaClientError",
+    code: CaClientErrorCode.Validation,
+  });
+  expect(signed).toHaveLength(0);
+  expect(existsSync(outPath)).toBe(false);
+
+  await signCaFile({
+    input: ucaPath,
+    out: outPath,
+    root: dir,
+    pageUrl: "https://example.com/news/a/",
+    readResource: async () => new Response("hero").arrayBuffer(),
+    signer: honestSigner(signed),
+  });
+  expect(signed).toHaveLength(1);
+  expect(existsSync(outPath)).toBe(true);
 });

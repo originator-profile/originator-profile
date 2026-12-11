@@ -1,5 +1,6 @@
 import type { ExternalResourceTarget } from "@originator-profile/model";
 import { createIntegrityMetadataSet, IntegrityMetadataSet } from "websri";
+import { CaClientError, CaClientErrorCode } from "../errors.ts";
 import type { ExtractedTarget } from "./html.ts";
 
 export const EXTERNAL_RESOURCE_TARGET = "ExternalResourceTargetIntegrity";
@@ -9,11 +10,24 @@ export type ReadResource = (url: string) => Promise<ArrayBuffer>;
 export const fetchResource: ReadResource = async (src) => {
   const url = new URL(src);
   if (!["https:", "http:", "data:"].includes(url.protocol)) {
-    throw new Error(`Unsupported external resource URL: ${src}`);
+    throw new CaClientError(`Unsupported external resource URL: ${src}`, {
+      code: CaClientErrorCode.Validation,
+    });
   }
-  const response = await fetch(url);
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    throw new CaClientError(
+      `Cannot fetch ${url}: ${error instanceof Error ? error.message : String(error)}`,
+      { code: CaClientErrorCode.Http, cause: error },
+    );
+  }
   if (!response.ok) {
-    throw new Error(`Cannot fetch ${url}: HTTP ${response.status}`);
+    throw new CaClientError(`Cannot fetch ${url}: HTTP ${response.status}`, {
+      code: CaClientErrorCode.Http,
+      status: response.status,
+    });
   }
   return response.arrayBuffer();
 };
@@ -97,9 +111,23 @@ const currentSrcOf = (element: Element): string | undefined => {
   return undefined;
 };
 
+const resolveResourceUrl = (raw: string, baseURI: string): string => {
+  try {
+    return new URL(raw, baseURI).href;
+  } catch (error) {
+    if (baseURI === "about:blank" && URL.canParse(raw, STATIC_ORIGIN)) {
+      throw new CaClientError(
+        `pageUrl is required to resolve relative external resource URL: ${raw}`,
+        { code: CaClientErrorCode.Validation, cause: error },
+      );
+    }
+    throw error;
+  }
+};
+
 const resolvedSrcOf = (element: Element): string | undefined => {
   const src = element.getAttribute("src")?.trim();
-  return src ? new URL(src, element.baseURI).href : undefined;
+  return src ? resolveResourceUrl(src, element.baseURI) : undefined;
 };
 
 const imgElementUrls = (element: Element): string[] => {
@@ -108,8 +136,8 @@ const imgElementUrls = (element: Element): string[] => {
     return [currentSrc];
   }
   const src = resolvedSrcOf(element);
-  const candidates = imageSources(element).map(
-    (candidate) => new URL(candidate, element.baseURI).href,
+  const candidates = imageSources(element).map((candidate) =>
+    resolveResourceUrl(candidate, element.baseURI),
   );
   return [...new Set([...(src !== undefined ? [src] : []), ...candidates])];
 };
@@ -186,48 +214,59 @@ export const computeExternalTarget = async (
   integrity: await computeExternalIntegrity(urls, readResource),
 });
 
+export const resolveExternalTargetUrls = (
+  document: Document,
+  target: Pick<ExtractedTarget, "cssSelector" | "integrity">,
+): string[] => {
+  const elements =
+    target.cssSelector === undefined
+      ? Array.from(
+          document.documentElement.querySelectorAll("[integrity]"),
+        ).filter(
+          (element) => element.getAttribute("integrity") === target.integrity,
+        )
+      : Array.from(
+          document.documentElement.querySelectorAll(target.cssSelector),
+        );
+  return [
+    ...new Set(elements.flatMap((element) => externalElementUrls(element))),
+  ];
+};
+
 export const compareExternalTarget = async (
   document: Document,
   target: ExtractedTarget,
   readResource: ReadResource,
 ): Promise<{ current?: ExtractedTarget; valid: boolean }> => {
+  let urls: string[];
+  let expected: IntegrityMetadataSet;
   try {
-    const elements =
-      target.cssSelector === undefined
-        ? Array.from(
-            document.documentElement.querySelectorAll("[integrity]"),
-          ).filter(
-            (element) => element.getAttribute("integrity") === target.integrity,
-          )
-        : Array.from(
-            document.documentElement.querySelectorAll(target.cssSelector),
-          );
-    const urls = [
-      ...new Set(elements.flatMap((element) => externalElementUrls(element))),
-    ];
-    const expected = new IntegrityMetadataSet(target.integrity);
-    const algorithms = expected.strongestHashAlgorithms;
-    if (urls.length === 0 || algorithms.length === 0) {
-      return { valid: false };
+    urls = resolveExternalTargetUrls(document, target);
+    expected = new IntegrityMetadataSet(target.integrity);
+  } catch (error) {
+    if (error instanceof CaClientError) {
+      throw error;
     }
-    const hashes = await Promise.all(
-      urls.map(async (url) =>
-        createIntegrityMetadataSet(algorithms, await readResource(url)),
-      ),
-    );
-    return {
-      current: {
-        ...target,
-        integrity: [...new Set(hashes.map((hash) => hash.toString()))]
-          .sort()
-          .join(" "),
-      },
-      valid: hashes.every((hash) =>
-        [...hash].some((metadata) => expected.match(metadata)),
-      ),
-    };
-  } catch {
-    // セレクター構文・URL・取得のエラーは、この target の検証失敗にする。
     return { valid: false };
   }
+  const algorithms = expected.strongestHashAlgorithms;
+  if (urls.length === 0 || algorithms.length === 0) {
+    return { valid: false };
+  }
+  const hashes = await Promise.all(
+    urls.map(async (url) =>
+      createIntegrityMetadataSet(algorithms, await readResource(url)),
+    ),
+  );
+  return {
+    current: {
+      ...target,
+      integrity: [...new Set(hashes.map((hash) => hash.toString()))]
+        .sort()
+        .join(" "),
+    },
+    valid: hashes.every((hash) =>
+      [...hash].some((metadata) => expected.match(metadata)),
+    ),
+  };
 };

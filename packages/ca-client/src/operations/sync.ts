@@ -221,11 +221,22 @@ const driftOfPage = async (
   if (cas === undefined) {
     return [];
   }
-  const { status } = await compareTargets({ ...comparison, jwt: cas.jwt });
+  let targetOk: boolean;
+  try {
+    const { status } = await compareTargets({ ...comparison, jwt: cas.jwt });
+    targetOk =
+      status === "ok" && (uca === undefined || externalTargetsMatch(uca, cas));
+  } catch (error) {
+    if (
+      uca !== undefined ||
+      (error instanceof CaClientError && error.code === CaClientErrorCode.Http)
+    ) {
+      throw error;
+    }
+    targetOk = false;
+  }
   return [
-    ...(status === "ok" && (uca === undefined || externalTargetsMatch(uca, cas))
-      ? []
-      : ["target" as const]),
+    ...(targetOk ? [] : ["target" as const]),
     ...(uca ? metadataDiff(uca, cas.payload) : []),
   ];
 };

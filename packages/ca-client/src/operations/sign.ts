@@ -1,4 +1,5 @@
 import { UnsignedContentAttestation } from "@originator-profile/model";
+import { JSDOM } from "jsdom";
 import { resolve } from "node:path";
 import type { CaClient } from "../ca-server/create-ca-client.ts";
 import { writeCasFile } from "../cas/file.ts";
@@ -7,6 +8,10 @@ import {
   compareTargets,
   type CompareTargetsOptions,
 } from "../targets/compare.ts";
+import {
+  EXTERNAL_RESOURCE_TARGET,
+  resolveExternalTargetUrls,
+} from "../targets/external.ts";
 import { readText } from "../utils/file.ts";
 
 const DOM_TARGET_TYPES = new Set([
@@ -83,8 +88,57 @@ export type SignCaFileOptions = Pick<
   root: string;
 };
 
+const assertResolvableExternalTarget = (
+  document: Document,
+  target: { cssSelector?: string; integrity: string },
+): void => {
+  try {
+    resolveExternalTargetUrls(document, target);
+  } catch (error) {
+    if (error instanceof CaClientError) {
+      throw error;
+    }
+  }
+};
+
+const assertResolvableExternalTargets = (
+  html: string,
+  uca: UnsignedContentAttestation,
+  pageUrl: string | undefined,
+): void => {
+  const externalTargets = uca.target.flatMap((target) =>
+    target.type === EXTERNAL_RESOURCE_TARGET &&
+    typeof target.integrity === "string"
+      ? [
+          {
+            cssSelector:
+              typeof target.cssSelector === "string"
+                ? target.cssSelector
+                : undefined,
+            integrity: target.integrity,
+          },
+        ]
+      : [],
+  );
+  if (externalTargets.length === 0) {
+    return;
+  }
+  const { window } = new JSDOM(html, { url: pageUrl });
+  try {
+    for (const target of externalTargets) {
+      assertResolvableExternalTarget(window.document, target);
+    }
+  } finally {
+    window.close();
+  }
+};
+
 export const signCaFile = async (input: SignCaFileOptions): Promise<string> => {
   const { uca, htmls } = await loadUnsignedCa(input.input, input.root);
+  if (input.out !== undefined && htmls.size === 1) {
+    const [html] = htmls;
+    assertResolvableExternalTargets(html, uca, input.pageUrl);
+  }
   const jwt = await input.signer.sign(uca);
   if (input.out === undefined) {
     return jwt;
