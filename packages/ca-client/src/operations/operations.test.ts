@@ -19,6 +19,7 @@ import { parseCaConfig, pathPatternToRegExp, type CaConfig } from "./config.ts";
 import { inject } from "./inject.ts";
 import { buildUnsignedCa } from "./page.ts";
 import { renew } from "./renew.ts";
+import { signCaFile } from "./sign.ts";
 import { sync, UnissuablePagesError } from "./sync.ts";
 import {
   expIn,
@@ -238,6 +239,42 @@ test("page: パスに合う最初の selectors を使う", () => {
   const uca = build(config, page(`<main>一覧</main>`), "/list");
 
   expect(uca.target[0].cssSelector).toBe("main");
+});
+
+test("sync: picture の候補を CSS セレクター付きで発行し、候補の変更を検出する", async () => {
+  const s = site({ externalResources: [{ selector: "#hero" }] });
+  const html = page(`${ARTICLE_BODY}
+    <picture id="hero">
+      <source srcset="wide,hero.png 1x, wide-2x.png 2x" media="(min-width: 1000px)">
+      <img src="hero.png" srcset="hero-2x.png 2x">
+    </picture>`);
+  const assets = ["wide,hero.png", "wide-2x.png", "hero.png", "hero-2x.png"];
+  s.writeHtml("news/a/index.html", html);
+  for (const asset of assets) {
+    s.writeHtml(`news/a/${asset}`, asset);
+  }
+  const signed: UnsignedContentAttestation[] = [];
+  await sync(s.config, { check: false, signer: honestSigner(signed) });
+  expect(signed[0].target[1]).toEqual({
+    type: "ExternalResourceTargetIntegrity",
+    cssSelector: "#hero",
+    integrity: assets
+      .map(
+        (asset) =>
+          `sha256-${createHash("sha256").update(asset).digest("base64")}`,
+      )
+      .sort()
+      .join(" "),
+  });
+  expect((await sync(s.config, { check: true })).pages[0].status).toBe("ok");
+  s.writeHtml("news/a/wide-2x.png", "changed image");
+  expect((await sync(s.config, { check: true })).pages[0]).toMatchObject({
+    status: "drifted",
+    drift: ["target"],
+  });
+  await sync(s.config, { check: false, signer: honestSigner(signed) });
+  expect(signed[1].target[1]).toMatchObject({ cssSelector: "#hero" });
+  expect((await sync(s.config, { check: true })).pages[0].status).toBe("ok");
 });
 
 test("sync --check: 未発行を missing、HTML が変わったものを drifted、参照の無い CAS を orphan にする", async () => {
@@ -620,12 +657,11 @@ test("inject: 外部リソースの integrity 属性をファイルのハッシ�
   expect(readFileSync(tagged, "utf-8")).toBe(before);
 
   const report = await inject(s.config, { check: false });
-  expect(report.problems).toStrictEqual([
-    {
-      pathname: "/news/a",
-      problem: "cannot compute integrity for src: /img/none.svg",
-    },
-  ]);
+  expect(report.problems).toHaveLength(1);
+  expect(report.problems[0]).toMatchObject({
+    pathname: "/news/a",
+    problem: expect.stringContaining("cannot compute integrity for <img>:"),
+  });
   const written = readFileSync(tagged, "utf-8");
   expect(written).toBe(
     before
@@ -898,4 +934,212 @@ test("sync: distDir 側のコピーが publicDir と違うか無ければ、--ch
   expect(refreshed.copied).toStrictEqual([deployed]);
   expect(refreshed.issued).toStrictEqual([]);
   expect((await sync(s.config, { check: true })).staleCopies).toStrictEqual([]);
+});
+
+test("parseCaConfig: externalResources の検証", () => {
+  const base = {
+    issuer: ISSUER,
+    selectors: [{ selector: SELECTOR }],
+  };
+  expect(() =>
+    parseCaConfig({ ...base, externalResources: [{ selector: "" }] }, "/tmp"),
+  ).toThrow(/externalResources/);
+  expect(() =>
+    parseCaConfig(
+      { ...base, externalResources: [{ selector: "#hero", by: "invalid" }] },
+      "/tmp",
+    ),
+  ).toThrow(/externalResources/);
+
+  const parsed = parseCaConfig(
+    {
+      ...base,
+      externalResources: [
+        { selector: "#hero" },
+        { match: "^/news/", selector: ".target-integrity", by: "integrity" },
+      ],
+    },
+    "/tmp",
+  );
+  expect(parsed.externalResources).toEqual([
+    { selector: "#hero", by: "selector" },
+    {
+      match: "^/news/",
+      matchRe: /^\/news\//,
+      selector: ".target-integrity",
+      by: "integrity",
+    },
+  ]);
+});
+
+test("inject: picture・srcset・video・audio・track を処理し、非対象要素と by: selector を無視する", async () => {
+  const s = site({
+    externalResources: [
+      { selector: ".res", by: "integrity" },
+      { selector: "#by-sel", by: "selector" },
+    ],
+  });
+  const hash = (data: string) =>
+    `sha256-${createHash("sha256").update(data).digest("base64")}`;
+  const files: Record<string, string> = {
+    "a.png": "a",
+    "b.png": "b",
+    "v.mp4": "v",
+    "au.ogg": "au",
+    "sub.vtt": "sub",
+    "sel.png": "sel",
+  };
+  for (const [name, body] of Object.entries(files)) {
+    s.writeHtml(`news/a/${name}`, body);
+  }
+  const html = page(`${ARTICLE_BODY}
+    <picture class="res"><source srcset="a.png 1x"><img src="b.png"></picture>
+    <img class="res" srcset="a.png 1x, b.png 2x">
+    <video class="res" poster="a.png"><source src="v.mp4"></video>
+    <audio class="res"><source src="au.ogg"></audio>
+    <track class="res" src="sub.vtt">
+    <script class="res" src="missing.js"></script>
+    <img id="by-sel" src="sel.png">`);
+  const file = s.writeHtml("news/a/index.html", html);
+
+  const report = await inject(s.config, { check: false });
+  expect(report.problems).toStrictEqual([]);
+  expect(report.integrity).toStrictEqual(["/news/a"]);
+  const written = readFileSync(file, "utf-8");
+  const ab = [hash("a"), hash("b")].sort().join(" ");
+  expect(written).toContain(`<picture class="res" integrity="${ab}">`);
+  expect(written).toContain(
+    `<img class="res" srcset="a.png 1x, b.png 2x" integrity="${ab}">`,
+  );
+  expect(written).toContain(
+    `<video class="res" poster="a.png" integrity="${hash("v")}">`,
+  );
+  expect(written).toContain(`<audio class="res" integrity="${hash("au")}">`);
+  expect(written).toContain(
+    `<track class="res" src="sub.vtt" integrity="${hash("sub")}">`,
+  );
+  expect(written).toContain('<script class="res" src="missing.js"></script>');
+  expect(written).toContain('<img id="by-sel" src="sel.png">');
+});
+
+test("sync: externalResources の match・by 切替・ルール追加削除で drift を検出し再署名する", async () => {
+  const hash = (data: string) =>
+    `sha256-${createHash("sha256").update(data).digest("base64")}`;
+  const s = site({
+    externalResources: [
+      { match: "^/news/", selector: "#hero", by: "selector" },
+      { selector: ".ext", by: "integrity" },
+    ],
+  });
+  s.writeHtml("news/a/hero.png", "hero");
+  s.writeHtml("news/a/ext.png", "ext");
+  const html = page(`${ARTICLE_BODY}
+    <img id="hero" src="hero.png">
+    <img class="ext" src="ext.png" integrity="${hash("ext")}">`);
+  s.writeHtml("news/a/index.html", html);
+
+  const signed: UnsignedContentAttestation[] = [];
+  await sync(s.config, { check: false, signer: honestSigner(signed) });
+  expect(signed[0].target).toEqual(
+    expect.arrayContaining([
+      {
+        type: "ExternalResourceTargetIntegrity",
+        cssSelector: "#hero",
+        integrity: hash("hero"),
+      },
+      {
+        type: "ExternalResourceTargetIntegrity",
+        integrity: hash("ext"),
+      },
+    ]),
+  );
+  expect((await sync(s.config, { check: true })).pages[0].status).toBe("ok");
+
+  const removedRule = {
+    ...s.config,
+    externalResources: [{ selector: ".ext", by: "integrity" as const }],
+  };
+  expect((await sync(removedRule, { check: true })).pages[0]).toMatchObject({
+    status: "drifted",
+    drift: ["target"],
+  });
+  await sync(removedRule, { check: false, signer: honestSigner(signed) });
+  expect(
+    signed[1].target.filter(
+      (t) => t.type === "ExternalResourceTargetIntegrity",
+    ),
+  ).toEqual([
+    {
+      type: "ExternalResourceTargetIntegrity",
+      integrity: hash("ext"),
+    },
+  ]);
+  expect((await sync(removedRule, { check: true })).pages[0].status).toBe("ok");
+});
+
+test("signCaFile: 相対 URL の外部リソースを含む CA で pageUrl が無いと署名前に CA_VALIDATION で失敗する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ca-sign-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const html = page(`${ARTICLE_BODY}<img id="hero" src="/hero.png">`);
+  writeFileSync(join(dir, "index.html"), html);
+  const ucaPath = join(dir, "uca.json");
+  const outPath = join(dir, "out.cas.json");
+  const heroHash = `sha256-${createHash("sha256").update("hero").digest("base64")}`;
+  writeFileSync(
+    ucaPath,
+    JSON.stringify({
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://originator-profile.org/ns/credentials/v1",
+        "https://originator-profile.org/ns/cip/v1",
+        { "@language": "ja" },
+      ],
+      type: ["VerifiableCredential", "ContentAttestation"],
+      issuer: ISSUER,
+      credentialSubject: {
+        id: "urn:uuid:00000000-0000-4000-8000-000000000001",
+        type: "Article",
+        headline: "記事",
+      },
+      allowedUrl: ["https://example.com/*"],
+      target: [
+        {
+          type: "TextTargetIntegrity",
+          cssSelector: SELECTOR,
+          content: "index.html",
+        },
+        {
+          type: "ExternalResourceTargetIntegrity",
+          cssSelector: "#hero",
+          integrity: heroHash,
+        },
+      ],
+    }),
+  );
+
+  const signed: UnsignedContentAttestation[] = [];
+  await expect(
+    signCaFile({
+      input: ucaPath,
+      out: outPath,
+      root: dir,
+      signer: honestSigner(signed),
+    }),
+  ).rejects.toMatchObject({
+    name: "CaClientError",
+    code: CaClientErrorCode.Validation,
+  });
+  expect(signed).toHaveLength(0);
+  expect(existsSync(outPath)).toBe(false);
+
+  await signCaFile({
+    input: ucaPath,
+    out: outPath,
+    root: dir,
+    pageUrl: "https://example.com/news/a/",
+    readResource: async () => new Response("hero").arrayBuffer(),
+    signer: honestSigner(signed),
+  });
+  expect(signed).toHaveLength(1);
+  expect(existsSync(outPath)).toBe(true);
 });

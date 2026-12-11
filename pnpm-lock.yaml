@@ -337,6 +337,9 @@ importers:
       jsdom:
         specifier: ^29.0.1
         version: 29.0.2
+      websri:
+        specifier: ^1.0.1
+        version: 1.0.1
       wrap-ansi:
         specifier: ^9.0.2
         version: 9.0.2

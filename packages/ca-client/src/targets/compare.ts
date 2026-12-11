@@ -1,8 +1,14 @@
+import { JSDOM } from "jsdom";
 import { decodeCa } from "../ca/decode.ts";
 import { isRecord } from "../utils/is-record.ts";
 import {
-  DEFAULT_EXTERNAL_SELECTOR,
-  extractTargetsFromHtml,
+  compareExternalTarget,
+  EXTERNAL_RESOURCE_TARGET,
+  fetchResource,
+  type ReadResource,
+} from "./external.ts";
+import {
+  extractTargetsFromDocument,
   type ExtractTargetsOptions,
 } from "./html.ts";
 
@@ -32,11 +38,10 @@ export type CompareTargetsOptions = {
   htmlSelector?: string;
   /** CSS selector for VisibleTextTargetIntegrity when the CA has none. */
   visibleTextSelector?: string;
-  /**
-   * CSS selector for ExternalResourceTargetIntegrity elements.
-   * Defaults to the CA `cssSelector`, then `.target-integrity`.
-   */
-  externalSelector?: string;
+  /** Page URL used to resolve relative resource URLs (including a relative <base>). */
+  pageUrl?: string;
+  /** Read the resource bytes, for example from the local build directory. */
+  readResource?: ReadResource;
 };
 
 type CaTarget = {
@@ -135,11 +140,7 @@ const extractOptionsFromCa = (
     "VisibleTextTargetIntegrity",
     options.visibleTextSelector,
   ),
-  externalSelectors: selectorsForType(
-    caTargets,
-    "ExternalResourceTargetIntegrity",
-    options.externalSelector ?? DEFAULT_EXTERNAL_SELECTOR,
-  ),
+  externalSelectors: [],
 });
 
 /**
@@ -151,24 +152,43 @@ export const compareTargets = async (
   options: CompareTargetsOptions,
 ): Promise<TargetComparison> => {
   const caTargets = normalizeTargets(decodeCa(options.jwt).payload.target);
-  const currentTargets = normalizeTargets(
-    await extractTargetsFromHtml(
-      options.html,
+  const { window } = new JSDOM(options.html, { url: options.pageUrl });
+  try {
+    const document = window.document;
+    const current = await extractTargetsFromDocument(
+      document,
       extractOptionsFromCa(caTargets, options),
-    ),
-  );
-
-  if (currentTargets.length === 0) {
-    return { status: "html_no_targets" };
+    );
+    const resourceTargets = caTargets.filter(
+      (target) => target.type === EXTERNAL_RESOURCE_TARGET,
+    );
+    const nonExternalCaTargets = caTargets.filter(
+      (target) => target.type !== EXTERNAL_RESOURCE_TARGET,
+    );
+    const checked = await Promise.all(
+      resourceTargets.map((target) =>
+        compareExternalTarget(
+          document,
+          target,
+          options.readResource ?? fetchResource,
+        ),
+      ),
+    );
+    const currentTargets = normalizeTargets([
+      ...current,
+      ...checked.flatMap(({ current }) => current ?? []),
+    ]);
+    if (currentTargets.length === 0 && resourceTargets.length === 0) {
+      return { status: "html_no_targets" };
+    }
+    if (
+      checked.every(({ valid }) => valid) &&
+      areTargetsEqual(normalizeTargets(current), nonExternalCaTargets)
+    ) {
+      return { status: "ok" };
+    }
+    return { status: "drifted", current: currentTargets, expected: caTargets };
+  } finally {
+    window.close();
   }
-
-  if (!areTargetsEqual(currentTargets, caTargets)) {
-    return {
-      status: "drifted",
-      current: currentTargets,
-      expected: caTargets,
-    };
-  }
-
-  return { status: "ok" };
 };

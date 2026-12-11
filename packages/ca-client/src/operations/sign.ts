@@ -1,9 +1,17 @@
 import { UnsignedContentAttestation } from "@originator-profile/model";
+import { JSDOM } from "jsdom";
 import { resolve } from "node:path";
 import type { CaClient } from "../ca-server/create-ca-client.ts";
 import { writeCasFile } from "../cas/file.ts";
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
-import { compareTargets } from "../targets/compare.ts";
+import {
+  compareTargets,
+  type CompareTargetsOptions,
+} from "../targets/compare.ts";
+import {
+  EXTERNAL_RESOURCE_TARGET,
+  resolveExternalTargetUrls,
+} from "../targets/external.ts";
 import { readText } from "../utils/file.ts";
 
 const DOM_TARGET_TYPES = new Set([
@@ -67,7 +75,10 @@ const loadUnsignedCa = async (
   return resolveTargetContent(parsed, root);
 };
 
-export type SignCaFileOptions = {
+export type SignCaFileOptions = Pick<
+  CompareTargetsOptions,
+  "pageUrl" | "readResource"
+> & {
   /** 未署名の CA の JSON ファイル。 */
   input: string;
   /** 署名した CA を書く CAS ファイル。省略すると書かない。 */
@@ -77,17 +88,70 @@ export type SignCaFileOptions = {
   root: string;
 };
 
+const assertResolvableExternalTarget = (
+  document: Document,
+  target: { cssSelector?: string; integrity: string },
+): void => {
+  try {
+    resolveExternalTargetUrls(document, target);
+  } catch (error) {
+    if (error instanceof CaClientError) {
+      throw error;
+    }
+  }
+};
+
+const assertResolvableExternalTargets = (
+  html: string,
+  uca: UnsignedContentAttestation,
+  pageUrl: string | undefined,
+): void => {
+  const externalTargets = uca.target.flatMap((target) =>
+    target.type === EXTERNAL_RESOURCE_TARGET &&
+    typeof target.integrity === "string"
+      ? [
+          {
+            cssSelector:
+              typeof target.cssSelector === "string"
+                ? target.cssSelector
+                : undefined,
+            integrity: target.integrity,
+          },
+        ]
+      : [],
+  );
+  if (externalTargets.length === 0) {
+    return;
+  }
+  const { window } = new JSDOM(html, { url: pageUrl });
+  try {
+    for (const target of externalTargets) {
+      assertResolvableExternalTarget(window.document, target);
+    }
+  } finally {
+    window.close();
+  }
+};
+
 export const signCaFile = async (input: SignCaFileOptions): Promise<string> => {
   const { uca, htmls } = await loadUnsignedCa(input.input, input.root);
+  if (input.out !== undefined && htmls.size === 1) {
+    const [html] = htmls;
+    assertResolvableExternalTargets(html, uca, input.pageUrl);
+  }
   const jwt = await input.signer.sign(uca);
   if (input.out === undefined) {
     return jwt;
   }
-  await writeCasFile({ filePath: resolve(input.out), jwt });
   // compareTargets は HTML 1 本前提。複数 target が別ファイルを指す場合は検証を省略する
   if (htmls.size === 1) {
     const [html] = htmls;
-    const { status } = await compareTargets({ html, jwt });
+    const { status } = await compareTargets({
+      html,
+      jwt,
+      pageUrl: input.pageUrl,
+      readResource: input.readResource,
+    });
     if (status !== "ok") {
       throw new CaClientError(
         `Inline verification failed: ${input.out} does not match the input HTML (${status})`,
@@ -95,5 +159,6 @@ export const signCaFile = async (input: SignCaFileOptions): Promise<string> => {
       );
     }
   }
+  await writeCasFile({ filePath: resolve(input.out), jwt });
   return jwt;
 };

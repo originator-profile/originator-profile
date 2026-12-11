@@ -125,6 +125,14 @@ const askSite = async (
       },
     );
   }
+  if (answers.externalResources === undefined) {
+    answers.externalResources = names(
+      await ask(
+        "証明する外部リソースの CSS セレクタ（カンマ区切り。例: #hero-image, article img。無ければ空のまま）",
+        "",
+      ),
+    );
+  }
 };
 
 const askMetadata = async (

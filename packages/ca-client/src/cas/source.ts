@@ -4,7 +4,6 @@ import { join, relative } from "node:path";
 import { decodeCa, type DecodedCa } from "../ca/decode.ts";
 import { jwtPayload } from "../ca/expiry.ts";
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
-import { compareTargets, type TargetComparison } from "../targets/compare.ts";
 import { isEnoent, readText, writeText } from "../utils/file.ts";
 import { isInside } from "../utils/paths.ts";
 
@@ -26,7 +25,11 @@ export type CasContext = {
   origins?: string[];
 };
 
-export type Recorded = { id?: string; selector?: string };
+export type Recorded = {
+  id?: string;
+  selector?: string;
+  externalSelectors?: string[];
+};
 
 const RELATIVE_BASE = "https://relative.invalid";
 const RELATIVE_ORIGIN = new URL(RELATIVE_BASE).origin;
@@ -178,6 +181,12 @@ export const recordedOf = (payload: Record<string, unknown>): Recorded => {
     id: subject?.id,
     selector: targets?.find((target) => target.type === "TextTargetIntegrity")
       ?.cssSelector,
+    externalSelectors: targets?.flatMap((target) =>
+      target.type === "ExternalResourceTargetIntegrity" &&
+      typeof target.cssSelector === "string"
+        ? [target.cssSelector]
+        : [],
+    ),
   };
 };
 
@@ -187,18 +196,6 @@ export const readRecorded = async (
 ): Promise<Recorded | undefined> => {
   const cas = await readCas(source, issuer);
   return cas && recordedOf(cas.payload);
-};
-
-export const driftOf = async (
-  source: CasSource,
-  pageHtml: string,
-  issuer: string,
-): Promise<TargetComparison | { status: "cas_missing" }> => {
-  const jwt = await ownJwt(source, issuer);
-  if (jwt === undefined) {
-    return { status: "cas_missing" };
-  }
-  return compareTargets({ html: pageHtml, jwt });
 };
 
 // publicDir の CAS はビルドで distDir に写るまで配信されないので、ビルド済みの distDir にも同じものを書く。

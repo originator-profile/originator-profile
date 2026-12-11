@@ -33,6 +33,10 @@ CA / CAS を管理する CLI の初期設定（${CONFIG_FILE}）を作る。
     selector: Flags.string({
       summary: "証明する要素の CSS セレクタ",
     }),
+    "external-resource": Flags.string({
+      summary: "証明する外部リソースの CSS セレクタ（例: #hero-image）",
+      multiple: true,
+    }),
     author: Flags.string({
       summary: "author が無いページの既定の著者",
       multiple: true,
@@ -69,6 +73,7 @@ CA / CAS を管理する CLI の初期設定（${CONFIG_FILE}）を作る。
       publicDir: flags.public ? resolve(flags.public) : undefined,
       origins: flags.origin,
       selector: flags.selector,
+      externalResources: flags["external-resource"],
       author: flags.author,
       editor: flags.editor,
       genre: flags.genre,

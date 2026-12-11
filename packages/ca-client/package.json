@@ -49,6 +49,7 @@
     "@originator-profile/sign": "workspace:*",
     "jose": "^6.2.2",
     "jsdom": "^29.0.1",
+    "websri": "^1.0.1",
     "wrap-ansi": "^9.0.2"
   },
   "devDependencies": {

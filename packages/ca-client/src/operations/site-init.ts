@@ -42,6 +42,7 @@ export type InitAnswers = {
   distDir?: string;
   origins?: string[];
   selector?: string;
+  externalResources?: string[];
   author?: string[];
   editor?: string[];
   genre?: string;
@@ -178,6 +179,13 @@ export const proposeConfig = (
   const at = (dir: string) => relative(configDir, dir) || ".";
   const origins =
     answers.origins ?? scan.origins.slice(0, 1).map(({ origin }) => origin);
+  const externalResources = [
+    ...new Set(
+      (answers.externalResources ?? [])
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ];
   const defaults = defaultsOf(answers);
   return {
     raw: {
@@ -186,6 +194,11 @@ export const proposeConfig = (
       publicDir: at(publicDirOf(scan, answers, configDir)),
       ...(origins.length > 0 ? { origins } : {}),
       selectors: [{ selector }],
+      ...(externalResources.length > 0
+        ? {
+            externalResources: externalResources.map((s) => ({ selector: s })),
+          }
+        : {}),
       exclude: answers.exclude ?? [],
       ...(Object.keys(defaults).length > 0 ? { defaults } : {}),
     },

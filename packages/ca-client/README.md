@@ -220,7 +220,18 @@ await compareTargets({
   html,
   jwt,
   textSelector: "main",
-  externalSelector: ".op-resource",
+});
+```
+
+外部リソースの CA（`cssSelector` あり・なしの両方）に対して、`compareTargets` は対象要素（`img` / `picture` / `video` / `audio` / `video`・`audio` 内の `source` / `track`）のリソースを取得し、バイト列を CA の SRI ハッシュと照合します。`picture` や `srcset`、`video` / `audio` 内の `source` の候補 URL もすべて照合対象になります。
+
+相対 URL を使うページでは `pageUrl` にページの URL を指定してください。取得処理は `readResource` で差し替えられます。
+
+```ts
+await compareTargets({
+  html,
+  jwt,
+  pageUrl: "https://example.com/news/a/",
 });
 ```
 
@@ -274,6 +285,22 @@ npx opca help
 npx -p @originator-profile/ca-client opca help
 ```
 
+### 外部リソースの設定
+
+`ca.config.json` の `externalResources` で、画像・動画などの外部リソースの特定方法を指定できます。
+
+```json
+{
+  "externalResources": [
+    { "selector": "#hero-image" },
+    { "match": "^/news/", "selector": ".target-integrity", "by": "integrity" }
+  ]
+}
+```
+
+- `"by": "selector"`（既定）: CA に `cssSelector` を記録します。HTML の `integrity` 属性は不要です。
+- `"by": "integrity"`: `opca inject` が HTML 要素に `integrity` 属性を書き込み、CA には `cssSelector` なしで記録します。
+
 <!-- prettier-ignore-start -->
 <!-- commands -->
 * [`opca help [COMMAND]`](#opca-help-command)
@@ -308,19 +335,21 @@ _See code: [@oclif/plugin-help](https://github.com/oclif/plugin-help/blob/6.3.0/
 
 ```
 USAGE
-  $ opca init [--issuer <value>] [--origin <value>...] [--selector <value>] [--author <value>...]
-     [--editor <value>...] [--genre <value>] [--dist <value>] [--public <value>] [--exclude <value>...]
+  $ opca init [--issuer <value>] [--origin <value>...] [--selector <value>] [--external-resource
+     <value>...] [--author <value>...] [--editor <value>...] [--genre <value>] [--dist <value>] [--public <value>]
+    [--exclude <value>...]
 
 FLAGS
-  --issuer=<value>      発行者 ID（dns: で始まる）
-  --origin=<value>...   サイトの URL（例: https://example.com）
-  --selector=<value>    証明する要素の CSS セレクタ
-  --author=<value>...   author が無いページの既定の著者
-  --editor=<value>...   既定の編集者
-  --genre=<value>       article:section が無いページの既定ジャンル
-  --dist=<value>        ビルド済み HTML のディレクトリ
-  --public=<value>      CAS を置く静的ファイルのディレクトリ
-  --exclude=<value>...  対象にしないパス（glob。例: /preview-*、/drafts/**）
+  --issuer=<value>                発行者 ID（dns: で始まる）
+  --origin=<value>...             サイトの URL（例: https://example.com）
+  --selector=<value>              証明する要素の CSS セレクタ
+  --external-resource=<value>...  証明する外部リソースの CSS セレクタ（例: #hero-image）
+  --author=<value>...             author が無いページの既定の著者
+  --editor=<value>...             既定の編集者
+  --genre=<value>                 article:section が無いページの既定ジャンル
+  --dist=<value>                  ビルド済み HTML のディレクトリ
+  --public=<value>                CAS を置く静的ファイルのディレクトリ
+  --exclude=<value>...            対象にしないパス（glob。例: /preview-*、/drafts/**）
 
 DESCRIPTION
   初期設定を作る
