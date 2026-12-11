@@ -3,11 +3,13 @@ import {
   type UnsignedContentAttestation,
 } from "@originator-profile/model";
 import {
-  fetchAndSetDigestSri,
+  createDigestSri,
   fetchAndSetTargetIntegrity,
   type DocumentProvider,
 } from "@originator-profile/sign";
+import { imageOf } from "../ca/image.ts";
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
+import { assertValidResourceResponse } from "../targets/external.ts";
 import type { FetchOperations } from "../utils/fetch.ts";
 import { parseDates, toUnixTime, type TimingOptions } from "./dates.ts";
 import { documentProvider as defaultDocumentProvider } from "./document-provider.ts";
@@ -47,6 +49,50 @@ function jwtFromCaResponse(body: string): string {
   });
 }
 
+const urlOf = (input: RequestInfo | URL): string => {
+  if (typeof input === "string") {
+    return input;
+  }
+  if (input instanceof URL) {
+    return input.href;
+  }
+  return input.url;
+};
+
+const fetchValidatedImage =
+  (fetchOps: FetchOperations) =>
+  async (input: RequestInfo | URL): Promise<Response> => {
+    const url = urlOf(input);
+    let response: Response;
+    try {
+      response = await fetchOps.fetch(url);
+    } catch (error) {
+      throw new CaClientError(
+        `Cannot fetch ${url}: ${error instanceof Error ? error.message : String(error)}`,
+        { code: CaClientErrorCode.Http, cause: error },
+      );
+    }
+    assertValidResourceResponse(url, response);
+    return response;
+  };
+
+const ensureImageDigestSri = async (
+  subject: Record<string, unknown>,
+  fetchOps: FetchOperations,
+): Promise<void> => {
+  const image = imageOf(subject);
+  if (image === undefined) {
+    return;
+  }
+  if (image.digestSRI === undefined) {
+    Object.assign(
+      image,
+      await createDigestSri("sha256", image, fetchValidatedImage(fetchOps)),
+    );
+  }
+  delete image.content;
+};
+
 export async function signByCaServer(
   uca: UnsignedContentAttestation,
   {
@@ -65,7 +111,7 @@ export async function signByCaServer(
   try {
     payload = UnsignedContentAttestationSchema.parse(structuredClone(uca));
     await Promise.all([
-      fetchAndSetDigestSri("sha256", payload.credentialSubject.image),
+      ensureImageDigestSri(payload.credentialSubject, fetchOps),
       fetchAndSetTargetIntegrity("sha256", payload, resolveDocument),
     ]);
   } catch (error) {

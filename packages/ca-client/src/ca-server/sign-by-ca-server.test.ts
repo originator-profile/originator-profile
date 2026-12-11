@@ -205,3 +205,113 @@ test("signByCaServer: distinguishes empty responses from JSON that is not a JWT"
     code: CaClientErrorCode.Response,
   });
 });
+
+test("signByCaServer: computes image digestSRI from validated image response", async () => {
+  let requestBody: string | undefined;
+  const fetchMock = vi.fn(async (url: string, options?: { body?: string }) => {
+    if (url === "https://cdn.example.net/og.png") {
+      return new Response("png-bytes", {
+        status: 200,
+        headers: { "Content-Type": "image/png" },
+      });
+    }
+    requestBody = options?.body;
+    return new Response(JSON.stringify(["jwt-1"]), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+
+  const ucaWithImage = {
+    ...uca,
+    credentialSubject: {
+      ...uca.credentialSubject,
+      image: { id: "https://cdn.example.net/og.png" },
+    },
+  } as UnsignedContentAttestation;
+
+  await signByCaServer(ucaWithImage, {
+    endpoint,
+    accessToken: "tok",
+    fetchOps: { fetch: fetchMock },
+  });
+
+  const body = JSON.parse(requestBody ?? "") as {
+    credentialSubject: { image?: { id: string; digestSRI?: string } };
+  };
+  expect(body.credentialSubject.image?.id).toBe(
+    "https://cdn.example.net/og.png",
+  );
+  expect(body.credentialSubject.image?.digestSRI).toMatch(/^sha256-/);
+});
+
+test("signByCaServer: rejects 404 and text/html responses when fetching image", async () => {
+  const ucaWithImage = {
+    ...uca,
+    credentialSubject: {
+      ...uca.credentialSubject,
+      image: { id: "https://cdn.example.net/missing.png" },
+    },
+  } as UnsignedContentAttestation;
+
+  await expect(
+    signByCaServer(ucaWithImage, {
+      endpoint,
+      accessToken: "tok",
+      fetchOps: {
+        fetch: async () => new Response("Not Found", { status: 404 }),
+      },
+    }),
+  ).rejects.toMatchObject({
+    code: CaClientErrorCode.Http,
+    status: 404,
+  });
+
+  await expect(
+    signByCaServer(ucaWithImage, {
+      endpoint,
+      accessToken: "tok",
+      fetchOps: {
+        fetch: async () =>
+          new Response("<!doctype html><html></html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          }),
+      },
+    }),
+  ).rejects.toMatchObject({
+    code: CaClientErrorCode.Http,
+    status: 200,
+    message: expect.stringContaining("unexpected Content-Type"),
+  });
+});
+
+test("signByCaServer: skips image fetch when digestSRI is already set", async () => {
+  const fetchMock = vi.fn(
+    async () =>
+      new Response(JSON.stringify(["jwt-1"]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+  );
+
+  const ucaWithPresetDigest = {
+    ...uca,
+    credentialSubject: {
+      ...uca.credentialSubject,
+      image: {
+        id: "https://example.com/images/og.png",
+        digestSRI: "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      },
+    },
+  } as UnsignedContentAttestation;
+
+  await signByCaServer(ucaWithPresetDigest, {
+    endpoint,
+    accessToken: "tok",
+    fetchOps: { fetch: fetchMock },
+  });
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.anything());
+});

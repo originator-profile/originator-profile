@@ -1,9 +1,11 @@
 import type { UnsignedContentAttestation } from "@originator-profile/model";
 import { glob, readFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
+import { createIntegrityMetadata } from "websri";
 import type { CaClient } from "../ca-server/create-ca-client.ts";
 import { decodeCa, type DecodedCa } from "../ca/decode.ts";
 import { isExpired } from "../ca/expiry.ts";
+import { imageOf } from "../ca/image.ts";
 import {
   distCopyOf,
   localCasSourcesOf,
@@ -29,7 +31,11 @@ import {
 import { readText, writeText } from "../utils/file.ts";
 import { listFiles } from "../utils/paths.ts";
 import type { CaConfig } from "./config.ts";
-import { builtPageUrl, readBuiltResource } from "./external.ts";
+import {
+  builtPageUrl,
+  readBuiltResource,
+  readLocalResource,
+} from "./external.ts";
 import {
   buildUnsignedCa,
   externalResourcesFor,
@@ -121,6 +127,28 @@ const staleCopyOf = async (
   return deployed === published ? undefined : { from: source.path, to: copy };
 };
 
+const populateImageDigestSri = async (
+  uca: UnsignedContentAttestation,
+  readLocal: (url: string) => Promise<ArrayBuffer | undefined>,
+): Promise<void> => {
+  const image = imageOf(uca.credentialSubject);
+  if (image === undefined || image.digestSRI !== undefined) {
+    return;
+  }
+  try {
+    const bytes = await readLocal(image.id);
+    if (bytes === undefined) {
+      return;
+    }
+    const metadata = await createIntegrityMetadata("sha256", bytes);
+    image.digestSRI = metadata.toString();
+  } catch (error) {
+    throw new UnissuableError(
+      `cannot compute digestSRI for image ${image.id}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+};
+
 const unsignedCaOf = async (
   input: Parameters<typeof buildUnsignedCa>[0],
   comparison: Omit<CompareTargetsOptions, "jwt"> & {
@@ -157,6 +185,7 @@ const unsignedCaOf = async (
       }),
     );
     uca.target.push(...targets.flat());
+    await populateImageDigestSri(uca, readLocalResource(input.config));
     return { uca };
   } catch (error) {
     if (!(error instanceof UnissuableError)) {

@@ -17,12 +17,12 @@ export const builtPageUrl = (config: CaConfig, htmlFile: string): string =>
     config.origins?.[0] ?? STATIC_ORIGIN,
   ).href;
 
-export const readBuiltResource =
-  (config: CaConfig): ReadResource =>
-  async (src) => {
+export const readLocalResource =
+  (config: CaConfig) =>
+  async (src: string): Promise<ArrayBuffer | undefined> => {
     const url = new URL(src);
     if (url.origin !== STATIC_ORIGIN && !config.origins?.includes(url.origin)) {
-      return fetchResource(src);
+      return undefined;
     }
     const path = resolve(
       config.distDir,
@@ -41,3 +41,8 @@ export const readBuiltResource =
     const bytes = await readFile(file);
     return Uint8Array.from(bytes).buffer;
   };
+
+export const readBuiltResource = (config: CaConfig): ReadResource => {
+  const readLocal = readLocalResource(config);
+  return async (src) => (await readLocal(src)) ?? fetchResource(src);
+};
