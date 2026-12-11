@@ -11,5 +11,12 @@ export type FrameCasWindowProtocolMap = {
   located(message: FrameCasCoordinate): void;
 };
 
-export const frameCasWindowMessenger =
-  defineWindowMessaging<FrameCasWindowProtocolMap>();
+/**
+ * フレームをまたいで CA の位置を受け渡すメッセージ
+ *
+ * NOTE: window のメッセージは、同じページに入った別の拡張機能の content script にも
+ * 届く。拡張機能ごとの名前空間で区別しないと、互いの計測結果を取り違える
+ * @param namespace 拡張機能のベース URL (`extensionBaseUrl()`)
+ */
+export const defineFrameCasWindowMessaging = (namespace: string) =>
+  defineWindowMessaging<FrameCasWindowProtocolMap>(namespace);

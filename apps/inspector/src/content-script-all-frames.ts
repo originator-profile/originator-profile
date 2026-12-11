@@ -3,7 +3,6 @@ import {
   type CasCoordinate,
   type FrameCasCoordinate,
   frameCasExtensionMessenger,
-  frameCasWindowMessenger,
   FrameLocation,
   FrameResponse,
 } from "@originator-profile/extension-common";
@@ -17,6 +16,7 @@ import {
   TargetIntegrityAlgorithm,
 } from "@originator-profile/verify";
 import { isFrameVisible } from "./components/frameCas";
+import { frameCasWindowMessenger } from "./components/frameCas/window-messenger";
 
 const updateAncestor = (
   source: WindowProxy | MessagePort | ServiceWorker | null,

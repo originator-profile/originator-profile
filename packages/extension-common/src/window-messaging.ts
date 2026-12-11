@@ -1,7 +1,12 @@
 import { GetDataType } from "@webext-core/messaging";
 
-/** window & targetOrigin 指定可能な defineWindowMessaging() */
-export function defineWindowMessaging<T extends Record<string, unknown>>() {
+/**
+ * window & targetOrigin 指定可能な defineWindowMessaging()
+ * @param namespace 名前空間。同じ名前空間で送ったメッセージだけを受け取る
+ */
+export function defineWindowMessaging<T extends Record<string, unknown>>(
+  namespace?: string,
+) {
   function sendMessage<TType extends keyof T>(
     type: TType,
     data: GetDataType<T[TType]>,
@@ -9,9 +14,9 @@ export function defineWindowMessaging<T extends Record<string, unknown>>() {
     targetOrigin?: URL["origin"],
   ): void {
     if (targetOrigin) {
-      window?.postMessage({ type, data }, targetOrigin);
+      window?.postMessage({ namespace, type, data }, targetOrigin);
     } else {
-      window?.postMessage({ type, data });
+      window?.postMessage({ namespace, type, data });
     }
   }
   function onMessage<TType extends keyof T>(
@@ -20,11 +25,17 @@ export function defineWindowMessaging<T extends Record<string, unknown>>() {
   ): () => void {
     function listener(
       event: MessageEvent<{
+        namespace?: string;
         type: keyof T;
         data: GetDataType<T[TType]>;
       }>,
     ) {
-      if (!event.isTrusted || event.data.type !== type) return;
+      if (
+        !event.isTrusted ||
+        event.data.namespace !== namespace ||
+        event.data.type !== type
+      )
+        return;
       handler(
         new MessageEvent("message", {
           data: event.data.data,
@@ -42,4 +53,22 @@ export function defineWindowMessaging<T extends Record<string, unknown>>() {
     sendMessage,
     onMessage,
   };
+}
+
+/**
+ * 実行中の拡張機能のベース URL (`chrome-extension://<id>/` など)
+ *
+ * NOTE: Firefox の runtime.id は URL のホストと一致しないため、ID ではなく URL で揃える
+ * NOTE: ページの文脈 (オーバーレイの iframe) では document.currentScript から求めるので、
+ * スクリプトの評価中 (モジュールの初期化時) に呼ぶこと
+ */
+export function extensionBaseUrl(): string {
+  if (typeof chrome !== "undefined" && chrome.runtime?.id) {
+    return chrome.runtime.getURL("");
+  }
+  const script = document.currentScript;
+  if (!(script instanceof HTMLScriptElement) || !script.src) {
+    throw new Error("The extension base URL is unavailable in this context");
+  }
+  return new URL("/", script.src).href;
 }

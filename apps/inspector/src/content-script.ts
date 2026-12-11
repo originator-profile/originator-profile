@@ -2,11 +2,11 @@ import {
   type FrameVerifiedCas,
   OverlayProtocolMap,
   frameCasExtensionMessenger,
-  frameCasWindowMessenger,
   overlayExtensionMessenger,
   overlayWindowMessenger,
 } from "@originator-profile/extension-common";
 import { setupOnce } from "@originator-profile/extension-common/content-script";
+import { frameCasWindowMessenger } from "./components/frameCas/window-messenger";
 import { Overlay } from "./components/overlay";
 
 setupOnce("content-script", () => {
