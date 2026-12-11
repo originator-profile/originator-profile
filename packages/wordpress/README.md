@@ -422,23 +422,40 @@ WordPress-->>利用者: CAS
 
 以上の処理により、投稿したコンテンツは自動的に管理され、利用者はその真正性を確認できます。
 
-### 画像の署名
+### 画像と動画の署名
 
-画像ブロック（`core/image`）の画像は [External Resource Target](https://docs.originator-profile.org/opb/content-integrity-descriptor/external-resource/) として署名します。
+画像ブロック（`core/image`）の画像と動画ブロック（`core/video`）の動画は [External Resource Target](https://docs.originator-profile.org/opb/content-integrity-descriptor/external-resource/) として署名します。
 
 - `render_block_core/image` : 画像ブロックの描画時に、添付ファイルの Integrity メタデータ（`_profile_attachment_integrity`）を `<img>` 要素の `integrity` 属性として付与します
-- 署名時には `<img>` 要素の `wp-image-{添付ID}` クラスから `cssSelector`（例: `img.wp-image-123`）を求め、`integrity` と合わせて CA に含めます
+- `render_block_core/video` : 動画ブロックの描画時に、添付ファイルの Integrity メタデータを `<video>` 要素の `integrity` 属性として付与します。
+  あわせて、添付ファイル ID を表す `wp-video-{添付ID}` クラスを付与します（`<img>` 要素の `wp-image-{添付ID}` クラスは WordPress が付けますが、`<video>` 要素には相当するクラスが無いため）
+- 署名時には `<img>` 要素の `wp-image-{添付ID}` クラス、`<video>` 要素の `wp-video-{添付ID}` クラスから `cssSelector`（例: `img.wp-image-123`、`video.wp-video-456`）を求め、`integrity` と合わせて CA に含めます
 
 ```json
-{
-  "type": "ExternalResourceTargetIntegrity",
-  "cssSelector": "img.wp-image-123",
-  "integrity": "sha256-... sha256-..."
-}
+[
+  {
+    "type": "ExternalResourceTargetIntegrity",
+    "cssSelector": "img.wp-image-123",
+    "integrity": "sha256-... sha256-..."
+  },
+  {
+    "type": "ExternalResourceTargetIntegrity",
+    "cssSelector": "video.wp-video-456",
+    "integrity": "sha256-..."
+  }
+]
 ```
+
+画像はサイズ違いのファイルごとにハッシュ値を計算し、`integrity` にスペース区切りで並べます。
+動画はサイズ違いを持たないため、オリジナルのファイルだけを計算します。
+動画の `poster` 属性の画像と、`<track>` 要素の字幕ファイルは署名の対象外です。
 
 検証者は `cssSelector` で対象要素を特定します。
 `cssSelector` の無い CA（`wp-image-{添付ID}` クラスが無い画像や、この対応以前に署名した投稿）は `integrity` 属性で対象要素を特定するため、`integrity` 属性の付与も続けています。
+
+動画のハッシュ値の計算では、ファイル全体を読み込みます。
+アップロード時と CA 発行時に計算するため、大きな動画ではアップロードや記事の公開・更新に時間がかかります。
+検証者も動画ファイル全体を取得してハッシュ値を計算するため、拡張機能での検証にも時間がかかります。
 
 ## CA サーバー API の認証
 
@@ -548,24 +565,26 @@ Pro版では、画像がCDN経由で変換され、URLが変化する場合が�
 
 非公開・削除時の CA 削除で `404 Not Found` が返った場合も、CA サーバー側で削除済みとして扱います。
 
-### 画像に Integrity が付与されない場合
+### 画像や動画に Integrity が付与されない場合
 
-CA 発行時には、投稿に添付された画像（`get_attached_media()`）に加えて、本文の画像ブロックが参照する画像（他の投稿にアップロード済みの画像を再利用した場合を含む）の Integrity メタデータ（`_profile_attachment_integrity`）を計算し直します。
-画像ファイルの場所は、WordPress のアップロード先の設定（`UPLOADS` 定数、`upload_path` オプション、マルチサイト）に従って求めます。
+CA 発行時には、投稿に添付された画像（`get_attached_media()`）に加えて、本文の画像ブロックと動画ブロックが参照する画像と動画（他の投稿にアップロード済みのものを再利用した場合を含む）の Integrity メタデータ（`_profile_attachment_integrity`）を計算し直します。
+動画は、本文で使っていない動画のハッシュ値を計算しないよう、動画ブロックが参照するものだけを計算し直します。
+ファイルの場所は、WordPress のアップロード先の設定（`UPLOADS` 定数、`upload_path` オプション、マルチサイト）に従って求めます。
 
-画像ファイルを読み込めずハッシュ値を計算できなかったサイズは保存せず、ログに記録します。
+ファイルを読み込めずハッシュ値を計算できなかったサイズは保存せず、ログに記録します。
 以前のバージョンで保存された、ハッシュ部分が空の値（例: `integrity="sha256-"`）は `integrity` 属性に出力しません。記事を更新すると、CA 発行時に計算し直されます。
 
-次の場合は Integrity が付与されず、その画像は CA の署名対象（External Resource）に含まれません。
+次の場合は Integrity が付与されず、その画像や動画は CA の署名対象（External Resource）に含まれません。
 
-- 画像ブロックに添付ファイル ID が無い（外部 URL の画像など）
-- 画像ファイルをサーバー上で読み込めない（外部ストレージのみに置いている場合など）
-- 再利用ブロック（同期パターン）内の画像で、Integrity メタデータが計算されていない
+- 画像ブロックや動画ブロックに添付ファイル ID が無い（外部 URL の画像や動画など）
+- ファイルをサーバー上で読み込めない（外部ストレージのみに置いている場合など）
+- 再利用ブロック（同期パターン）内の画像や動画で、Integrity メタデータが計算されていない
 
-**確認方法**: ログ出力を有効にすると、Integrity が欠落または不正な状態の画像の URL と、ハッシュ値を計算できなかったファイルが記録されます。
+**確認方法**: ログ出力を有効にすると、Integrity が欠落または不正な状態の画像や動画の URL と、ハッシュ値を計算できなかったファイルが記録されます。
 
 ```
 Post ID <投稿ID>, page <ページ番号>: image(s) with missing or invalid integrity (the image block has no attachment ID, or the image file could not be read): <画像URL>, ...
+Post ID <投稿ID>, page <ページ番号>: video(s) with missing or invalid integrity (the video block has no attachment ID, or the video file could not be read): <動画URL>, ...
 Attachment ID <添付ID>: failed to compute integrity for size '<サイズ>' (<ファイルパス>)
 ```
 
