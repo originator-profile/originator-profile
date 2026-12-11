@@ -533,6 +533,23 @@ test("compareTargets: throws CaClientError(CA_HTTP) when default fetchResource r
   }
 });
 
+test("compareTargets: returns drifted when any matched external target element has no resource URL", async () => {
+  await expect(
+    compareTargets({
+      html: '<img class="logo" src="/logo.png"><img class="logo" src="">',
+      pageUrl: "https://example.com/",
+      jwt: jwtOf([
+        {
+          type: "ExternalResourceTargetIntegrity",
+          cssSelector: ".logo",
+          integrity: sri("logo"),
+        },
+      ]),
+      readResource: async () => new Response("logo").arrayBuffer(),
+    }),
+  ).resolves.toMatchObject({ status: "drifted" });
+});
+
 test("compareTargets: throws CaClientError(CA_VALIDATION) when relative external URL lacks pageUrl", async () => {
   await expect(
     compareTargets({

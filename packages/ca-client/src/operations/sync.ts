@@ -402,6 +402,7 @@ const signPage = async (
   } catch (error) {
     throw withContext(`sign ${page.pathname}`, error);
   }
+  // compareTargets はバイト列の整合性、externalTargetsMatch は記録されたセレクター・integrity 構成の一致を確認する
   const { status } = await compareTargets({ ...comparison, jwt });
   if (status !== "ok" || !externalTargetsMatch(uca, decodeCa(jwt))) {
     throw new CaClientError(

@@ -5,6 +5,7 @@ import type { ExtractedTarget } from "./html.ts";
 
 export const EXTERNAL_RESOURCE_TARGET = "ExternalResourceTargetIntegrity";
 export const STATIC_ORIGIN = "https://relative.invalid";
+const FETCH_TIMEOUT_MS = 30_000;
 export type ReadResource = (url: string) => Promise<ArrayBuffer>;
 
 export const fetchResource: ReadResource = async (src) => {
@@ -16,7 +17,9 @@ export const fetchResource: ReadResource = async (src) => {
   }
   let response: Response;
   try {
-    response = await fetch(url);
+    response = await fetch(url, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
   } catch (error) {
     throw new CaClientError(
       `Cannot fetch ${url}: ${error instanceof Error ? error.message : String(error)}`,
@@ -67,6 +70,7 @@ export const isExternalTargetElement = (element: Element): boolean => {
 };
 
 // URL トークンにはカンマを含められる。末尾のカンマだけが候補の区切りになる。
+// グループ 1: URL トークン（末尾カンマを含み得る）、グループ 2: 記述子（例: 2x, 800w）
 const srcsetUrls = (element: Element): string[] =>
   Array.from(
     (element.getAttribute("srcset") ?? "").matchAll(
@@ -218,7 +222,7 @@ export const resolveExternalTargetUrls = (
   document: Document,
   target: Pick<ExtractedTarget, "cssSelector" | "integrity">,
 ): string[] => {
-  const elements =
+  const elements = (
     target.cssSelector === undefined
       ? Array.from(
           document.documentElement.querySelectorAll("[integrity]"),
@@ -227,10 +231,13 @@ export const resolveExternalTargetUrls = (
         )
       : Array.from(
           document.documentElement.querySelectorAll(target.cssSelector),
-        );
-  return [
-    ...new Set(elements.flatMap((element) => externalElementUrls(element))),
-  ];
+        )
+  ).filter(isExternalTargetElement);
+  const perElement = elements.map((element) => externalElementUrls(element));
+  if (perElement.some((urls) => urls.length === 0)) {
+    return [];
+  }
+  return [...new Set(perElement.flat())];
 };
 
 export const compareExternalTarget = async (
