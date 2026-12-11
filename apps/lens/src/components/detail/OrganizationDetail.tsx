@@ -1,6 +1,7 @@
 import IconChevronLeft from "@iconify-react/fa6-solid/chevron-left";
 import { _, Image } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
+import { orgNameOf } from "@originator-profile/extension-common/utils/org-name";
 import { useEffect, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import type { OrganizationDetail as Detail } from "../../view";
@@ -84,8 +85,10 @@ type Props = {
  */
 export function OrganizationDetail({ detail, onBack }: Props) {
   const { organization, groups } = detail;
-  const subject = organization.media?.credentialSubject;
-  const name = subject?.name ?? organization.id;
+  const { media } = organization;
+  const name = media
+    ? orgNameOf(media, organization.annotations)
+    : organization.id;
   const links = policyLinksOf(detail);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -137,7 +140,7 @@ export function OrganizationDetail({ detail, onBack }: Props) {
             <div className="flex items-center gap-3">
               <Image
                 className="size-5 shrink-0"
-                src={subject?.logo?.id}
+                src={media?.credentialSubject.logo?.id}
                 placeholderSrc={placeholderLogoMainUrl}
                 alt=""
                 width={20}

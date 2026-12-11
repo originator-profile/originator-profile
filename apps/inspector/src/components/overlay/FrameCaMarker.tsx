@@ -1,9 +1,9 @@
 import {
+  type OverlayIssuer,
   CaCoordinate,
   FrameCoordinate,
   SupportedVerifiedCa,
 } from "@originator-profile/extension-common";
-import { WebMediaProfile } from "@originator-profile/model";
 import { twMerge } from "tailwind-merge";
 import { useFrameCaRects } from "../frameCas/use-frame-ca-rects";
 import { useLocatedCasCoordinate } from "../frameCas/use-located-cas-coordinate";
@@ -25,7 +25,7 @@ function Rects({
 
 type Props = {
   ca: SupportedVerifiedCa;
-  wmp?: WebMediaProfile;
+  issuer?: OverlayIssuer;
   active: boolean;
   onClickCa: (ca: SupportedVerifiedCa) => void;
   frameId: number;
@@ -60,7 +60,7 @@ export function FrameCaMarker(props: Props) {
             rect={rect}
             active={props.active}
             onClick={handleClick}
-            wmp={props.wmp}
+            issuer={props.issuer}
             filtered={props.filtered}
           />
         ))

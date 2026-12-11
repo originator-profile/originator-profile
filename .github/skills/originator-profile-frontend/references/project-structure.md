@@ -114,7 +114,7 @@ packages/ui/src/
 // packages/ui/src/components/profileAnnotation/index.ts
 export * from "./CertificateDetail";
 export * from "./CertificateSummary";
-export * from "./use-profile-annotator-wmp";
+export * from "./use-profile-annotator-name";
 ```
 
 ### パッケージの index.ts

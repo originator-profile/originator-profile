@@ -6,9 +6,11 @@ import { WebMediaProfile } from "@originator-profile/model";
 
 type Props = {
   wmp: WebMediaProfile;
+  /** 表示する組織名 */
+  name: string;
 };
 
-function WebMediaProfileSummary({ wmp }: Props) {
+function WebMediaProfileSummary({ wmp, name }: Props) {
   return (
     <div className="flex items-center gap-2">
       <Image
@@ -21,7 +23,7 @@ function WebMediaProfileSummary({ wmp }: Props) {
       />
       <div className="flex flex-col space-y-1">
         <div className="flex flex-row space-x-1">
-          <p className="text-base font-bold">{wmp.credentialSubject.name}</p>
+          <p className="text-base font-bold">{name}</p>
           <img src={logomarkUrl} alt="" width={18} height={16} />
         </div>
         <div className="flex flex-row flex-wrap gap-1">

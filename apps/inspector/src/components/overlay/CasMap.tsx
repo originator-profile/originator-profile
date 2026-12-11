@@ -1,10 +1,10 @@
 import {
   type CaFilterType,
   FramesVerifiedCas,
+  type OverlayIssuer,
   SupportedVerifiedCa,
   listCas,
 } from "@originator-profile/extension-common";
-import { WebMediaProfile } from "@originator-profile/model";
 import { useMemo } from "react";
 import { ElementCaMarker } from "./ElementCaMarker";
 import { FrameCaMarker } from "./FrameCaMarker";
@@ -13,15 +13,15 @@ type CaMapFragmentProps = {
   ca: SupportedVerifiedCa;
   activeCa: SupportedVerifiedCa | null;
   onClickCa: (ca: SupportedVerifiedCa) => void;
-  wmps: WebMediaProfile[];
+  issuers: OverlayIssuer[];
   page: boolean;
   frameId: number;
   filtered: boolean;
 };
 
 function CaMapFragment(props: CaMapFragmentProps) {
-  const wmp = props.wmps.find(
-    (wmp) => wmp.credentialSubject.id === props.ca.attestation.doc.issuer,
+  const issuer = props.issuers.find(
+    ({ id }) => id === props.ca.attestation.doc.issuer,
   );
   const active =
     props.ca.attestation.doc.credentialSubject.id ===
@@ -32,7 +32,7 @@ function CaMapFragment(props: CaMapFragmentProps) {
         ca={props.ca}
         active={active}
         onClickCa={props.onClickCa}
-        wmp={wmp}
+        issuer={issuer}
         filtered={props.filtered}
       />
     );
@@ -42,7 +42,7 @@ function CaMapFragment(props: CaMapFragmentProps) {
       ca={props.ca}
       active={active}
       onClickCa={props.onClickCa}
-      wmp={wmp}
+      issuer={issuer}
       frameId={props.frameId}
       filtered={props.filtered}
     />
@@ -53,7 +53,7 @@ type Props = {
   framesCas: FramesVerifiedCas;
   activeCa: SupportedVerifiedCa | null;
   onClickCa: (ca: SupportedVerifiedCa) => void;
-  wmps: WebMediaProfile[];
+  issuers: OverlayIssuer[];
   filterType: CaFilterType;
 };
 
@@ -80,7 +80,7 @@ export function CasMap(props: Props) {
             ca={ca}
             activeCa={props.activeCa}
             onClickCa={props.onClickCa}
-            wmps={props.wmps}
+            issuers={props.issuers}
             page={frameCas.frameType === "outermost_frame"}
             frameId={frameCas.frameId}
             filtered={filteredCaIds.has(

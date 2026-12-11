@@ -46,7 +46,6 @@
     "esbuild": "0.28.1",
     "esbuild-copy-static-files": "0.1.0",
     "happy-dom": "21.0.4",
-    "just-flush": "2.3.0",
     "just-safe-get": "4.2.0",
     "npm-run-all2": "8.0.4",
     "oxlint": "^1.73.0",

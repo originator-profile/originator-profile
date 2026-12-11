@@ -9,6 +9,7 @@ import {
   SiteProfile as Template,
   useSiteProfile,
 } from "../components/siteProfile";
+import { opOrgNameOf } from "../utils/org-name";
 import { routes } from "../utils/routes";
 
 function MissingSiteProfile() {
@@ -68,6 +69,7 @@ export default function SiteProfile() {
       siteProfile={siteProfile}
       orgPath={orgPath}
       wmp={selectedWmp}
+      orgName={opOrgNameOf(op, selectedWmp)}
       wsp={selectedWsp}
     />
   );

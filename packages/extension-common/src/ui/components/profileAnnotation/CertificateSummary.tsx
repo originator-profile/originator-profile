@@ -7,7 +7,7 @@ import { twMerge } from "tailwind-merge";
 import placeholderLogoMainUrl from "../../assets/placeholder-logo-main.png";
 import { _ } from "../../utils";
 import Image from "../Image";
-import { useProfileAnnotatorWmp } from "./use-profile-annotator-wmp";
+import { useProfileAnnotatorName } from "./use-profile-annotator-name";
 
 type Props = {
   className?: string;
@@ -23,7 +23,7 @@ export function CertificateSummary({
   onClick,
 }: Props) {
   const handleClick = () => onClick(certificate);
-  const paWmp = useProfileAnnotatorWmp(ops ?? [], certificate.issuer);
+  const issuerName = useProfileAnnotatorName(ops ?? [], certificate.issuer);
   return (
     <button
       className={twMerge(
@@ -42,10 +42,7 @@ export function CertificateSummary({
       <span className="flex flex-col gap-2 items-start">
         <span className="text-sm">{getAnnotationPolicy(certificate).name}</span>
         <span className="text-xs text-gray-600">
-          {_(
-            "CertificateSummary_IssuedBy",
-            paWmp?.credentialSubject.name ?? certificate.issuer,
-          )}
+          {_("CertificateSummary_IssuedBy", issuerName ?? certificate.issuer)}
         </span>
       </span>
     </button>

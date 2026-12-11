@@ -1,5 +1,7 @@
-import { SupportedVerifiedCa } from "@originator-profile/extension-common";
-import { WebMediaProfile } from "@originator-profile/model";
+import {
+  type OverlayIssuer,
+  SupportedVerifiedCa,
+} from "@originator-profile/extension-common";
 import { useEffect } from "react";
 import { CaMarker } from "./CaMarker";
 import useElements from "./use-elements";
@@ -31,7 +33,7 @@ function Rect({
 
 type Props = {
   ca: SupportedVerifiedCa;
-  wmp?: WebMediaProfile;
+  issuer?: OverlayIssuer;
   active: boolean;
   onClickCa: (ca: SupportedVerifiedCa) => void;
   filtered: boolean;
@@ -50,7 +52,7 @@ export function ElementCaMarker(props: Props) {
           rect={rect}
           active={props.active}
           onClick={handleClick}
-          wmp={props.wmp}
+          issuer={props.issuer}
           filtered={props.filtered}
         />
       )}

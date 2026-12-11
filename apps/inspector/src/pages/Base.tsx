@@ -17,13 +17,13 @@ import {
   VerifiedOps,
   VerifiedSp,
 } from "@originator-profile/verify";
-import flush from "just-flush";
 import { Navigate, useLocation } from "react-router";
 import { useMount } from "react-use";
 import { useCredentials } from "../components/credentials";
 import Loading from "../components/Loading";
 import { useSiteProfile } from "../components/siteProfile";
 import Unsupported from "../components/Unsupported";
+import { overlayIssuersOf } from "../utils/org-name";
 import { buildPublUrl, routes } from "../utils/routes";
 
 /** CA のないまま site 画面に着地したことを示す遷移の state */
@@ -51,9 +51,7 @@ function Redirect({
         {
           framesCas: framesCas ?? [],
           activeCa: ca ?? null,
-          wmps: flush(
-            ops?.flatMap((op) => op.media?.map((m) => m.doc) ?? []) ?? [],
-          ),
+          issuers: overlayIssuersOf(ops ?? []),
         },
         tabId,
       );

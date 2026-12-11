@@ -10,6 +10,8 @@ type SiteProfileProps = {
   orgPath?: { pathname: string; search: string };
   siteProfile: VerifiedSp;
   wmp?: WebMediaProfile;
+  /** 表示する組織名 */
+  orgName?: string;
   wsp: WebsiteProfile;
 };
 
@@ -46,9 +48,13 @@ export function SiteProfile(props: SiteProfileProps) {
             showLinkVerification={true}
           />
         </div>
-        {props.orgPath && props.wmp ? (
+        {props.orgPath && props.wmp && props.orgName !== undefined ? (
           <div className="mb-3" data-testid="pp-json-holder">
-            <WebMediaProfileSummaryCard to={props.orgPath} wmp={props.wmp} />
+            <WebMediaProfileSummaryCard
+              to={props.orgPath}
+              wmp={props.wmp}
+              name={props.orgName}
+            />
           </div>
         ) : (
           <div>

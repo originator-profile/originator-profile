@@ -14,7 +14,7 @@ setupOnce("content-script", () => {
   let enter: Parameters<OverlayProtocolMap["enter"]>[0] = {
     framesCas: [],
     activeCa: null,
-    wmps: [],
+    issuers: [],
   };
 
   overlayExtensionMessenger.onMessage("enter", ({ data }) => {

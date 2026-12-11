@@ -139,10 +139,20 @@ type Props = {
   certificates: Certificate[];
   contentType: string;
   wmp: WebMediaProfile;
+  /** 表示する組織名 */
+  orgName: string;
   wsp?: WebsiteProfile;
 };
 
-function Org({ backPath, certificates, ops, contentType, wmp, wsp }: Props) {
+function Org({
+  backPath,
+  certificates,
+  ops,
+  contentType,
+  wmp,
+  orgName,
+  wsp,
+}: Props) {
   return (
     <article className="bg-gray-50 flex flex-col min-h-dvh">
       <BackHeader className="sticky top-0 z-10" to={backPath}>
@@ -151,7 +161,7 @@ function Org({ backPath, certificates, ops, contentType, wmp, wsp }: Props) {
       <div className="bg-white px-4 border-b border-gray-200">
         <ReliabilityGuide className="pt-4 pb-2" contentType={contentType} />
         <div data-testid="ps-json-holder" className="flex justify-center pb-4">
-          <WebMediaProfileSummary wmp={wmp} />
+          <WebMediaProfileSummary wmp={wmp} name={orgName} />
         </div>
       </div>
       <div className="p-4">

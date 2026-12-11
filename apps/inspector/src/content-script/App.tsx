@@ -1,10 +1,10 @@
 import {
   type CaFilterType,
   FramesVerifiedCas,
+  type OverlayIssuer,
   SupportedVerifiedCa,
   overlayWindowMessenger,
 } from "@originator-profile/extension-common";
-import { WebMediaProfile } from "@originator-profile/model";
 import { useEffect, useRef, useState } from "react";
 import { useMount } from "react-use";
 import { CasMap, ContentsArea } from "../components/overlay";
@@ -23,7 +23,7 @@ function Panel(props: { children?: React.ReactNode }) {
 function App() {
   const [framesCas, setFramesCas] = useState<FramesVerifiedCas>([]);
   const [activeCa, setActiveCa] = useState<SupportedVerifiedCa | null>(null);
-  const [wmps, setWmps] = useState<WebMediaProfile[]>([]);
+  const [issuers, setIssuers] = useState<OverlayIssuer[]>([]);
   const [filterType, setFilterType] = useState<CaFilterType>("All");
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -40,7 +40,7 @@ function App() {
   useMount(() => {
     overlayWindowMessenger.sendMessage(
       "enter",
-      { framesCas, activeCa, wmps },
+      { framesCas, activeCa, issuers },
       window.parent,
     );
   });
@@ -51,7 +51,7 @@ function App() {
       ({ data }) => {
         setFramesCas(data.framesCas);
         setActiveCa(data.activeCa);
-        setWmps(data.wmps);
+        setIssuers(data.issuers);
         setFilterType(data.filterType ?? "All");
         handleOpen();
       },
@@ -100,7 +100,7 @@ function App() {
           framesCas={framesCas}
           activeCa={activeCa}
           onClickCa={handleClickCa}
-          wmps={wmps}
+          issuers={issuers}
           filterType={filterType}
         />
       </Panel>

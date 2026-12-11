@@ -1,6 +1,7 @@
 import { selectByLocale } from "@originator-profile/core";
 import type { WebsiteProfile } from "@originator-profile/model";
 import type { OriginatorPayload } from "@originator-profile/verify";
+import { orgNameOf } from "../utils/org-name";
 import type { OrgRef } from "./types";
 
 /**
@@ -13,7 +14,8 @@ import type { OrgRef } from "./types";
  */
 export const getOrgNameFromOp = (op: OriginatorPayload): string | undefined => {
   const media = op.media?.filter((wmp) => wmp !== null) ?? [];
-  return selectByLocale(media)?.credentialSubject.name;
+  const wmp = selectByLocale(media);
+  return wmp && orgNameOf(wmp, op.annotations);
 };
 
 /** Website Profile を発行した組織の名前を得る */

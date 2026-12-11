@@ -22,9 +22,9 @@ import {
   WebMediaProfile,
 } from "@originator-profile/model";
 import type { VerifiedOps } from "@originator-profile/verify";
-import flush from "just-flush";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { overlayIssuersOf } from "../../utils/org-name";
 import { buildPublUrl } from "../../utils/routes";
 import CaFilter from "../CaFilter";
 import CaSelector from "../CaSelector";
@@ -38,6 +38,8 @@ type CredentialsProps = {
   ops: VerifiedOps;
   orgPath?: { pathname: string; search: string };
   wmp?: WebMediaProfile;
+  /** 表示する組織名 */
+  orgName?: string;
   framesCas: FramesVerifiedCas;
 };
 
@@ -61,9 +63,7 @@ export function Credentials(props: CredentialsProps) {
       {
         framesCas: props.framesCas,
         activeCa: ca ?? null,
-        wmps: flush(
-          props.ops.flatMap((op) => op.media?.map((m) => m.doc) ?? []),
-        ),
+        issuers: overlayIssuersOf(props.ops),
         filterType: newFilterType,
       },
       Number(tabId),
@@ -80,9 +80,7 @@ export function Credentials(props: CredentialsProps) {
       {
         framesCas: props.framesCas,
         activeCa: ca,
-        wmps: flush(
-          props.ops.flatMap((op) => op.media?.map((m) => m.doc) ?? []),
-        ),
+        issuers: overlayIssuersOf(props.ops),
         filterType: caListType,
       },
       Number(tabId),
@@ -93,9 +91,13 @@ export function Credentials(props: CredentialsProps) {
   const ca = props.ca.attestation.doc;
 
   const renderWebMediaProfileSummaryCard = () => {
-    return props.orgPath && props.wmp ? (
+    return props.orgPath && props.wmp && props.orgName !== undefined ? (
       <div className="mb-3" data-testid="ps-json-holder">
-        <WebMediaProfileSummaryCard to={props.orgPath} wmp={props.wmp} />
+        <WebMediaProfileSummaryCard
+          to={props.orgPath}
+          wmp={props.wmp}
+          name={props.orgName}
+        />
       </div>
     ) : (
       <div>

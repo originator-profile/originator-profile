@@ -1,6 +1,6 @@
+import type { OverlayIssuer } from "@originator-profile/extension-common";
 import { Image } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
-import { WebMediaProfile } from "@originator-profile/model";
 import { twMerge } from "tailwind-merge";
 
 export function CaMarker(props: {
@@ -8,7 +8,7 @@ export function CaMarker(props: {
   rect: DOMRect;
   active: boolean;
   onClick: () => void;
-  wmp?: WebMediaProfile;
+  issuer?: OverlayIssuer;
   filtered: boolean;
 }) {
   const width = 54;
@@ -56,14 +56,14 @@ export function CaMarker(props: {
           "relative rounded-sm",
           props.active ? "bg-blue-500" : "bg-white",
         )}
-        title={props.wmp?.credentialSubject.name}
+        title={props.issuer?.name}
         onClick={props.onClick}
       >
         <Image
           className="border box-content rounded-sm border-gray-100 bg-white m-1"
-          src={props.wmp?.credentialSubject.logo?.id}
+          src={props.issuer?.logo}
           placeholderSrc={placeholderLogoMainUrl}
-          alt={props.wmp?.credentialSubject.name ?? ""}
+          alt={props.issuer?.name ?? ""}
           width={width}
           height={height}
         />
