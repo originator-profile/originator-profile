@@ -42,37 +42,42 @@ describe("launcherOf", () => {
     [
       "Site Profile とメインを確認",
       view({ site: present, contents: [content(true)] }),
-      { icon: "verified", tooltip: "Launcher_SiteAndMain" },
+      { icon: "level-2", tooltip: "Launcher_SiteAndMain" },
     ],
     [
       "Site Profile を確認し、メインは確認できない (ほかのコンテンツの有無によらない)",
       view({ site: present, contents: [content(false)] }),
-      { icon: "partial", tooltip: "Launcher_SiteOnly" },
+      { icon: "level-2", tooltip: "Launcher_SiteOnly" },
     ],
     [
       "メインを確認し、Site Profile は確認できない",
-      view({ contents: [content(true)], failed: true }),
-      { icon: "partial", tooltip: "Launcher_MainOnly" },
+      view({ contents: [content(true)] }),
+      { icon: "level-2", tooltip: "Launcher_MainOnly" },
     ],
     [
       "ページ本体のメイン以外のコンテンツだけを確認",
       view({ contents: [content(false), content(false, subFrame)] }),
-      { icon: "partial", tooltip: "Launcher_PageContentOnly" },
+      { icon: "level-2", tooltip: "Launcher_PageContentOnly" },
     ],
     [
       "確認に失敗した",
       view({ contents: [content(false, subFrame)], failed: true }),
-      { icon: "none", tooltip: "Launcher_Failed" },
+      { icon: "level-1", tooltip: "Launcher_Failed" },
+    ],
+    [
+      "Site Profile を確認できても、トップレベル文書の確認に失敗した",
+      view({ site: present, failed: true }),
+      { icon: "level-1", tooltip: "Launcher_Failed" },
     ],
     [
       "埋め込みのコンテンツにだけある",
       view({ contents: [content(false, subFrame)] }),
-      { icon: "none", tooltip: "Launcher_EmbeddedOnly" },
+      { icon: "level-1", tooltip: "Launcher_EmbeddedOnly" },
     ],
     [
       "出どころの情報が無い",
       view({}),
-      { icon: "none", tooltip: "Launcher_NoOrigin" },
+      { icon: "level-1", tooltip: "Launcher_NoOrigin" },
     ],
   ])("%s", (_, ready, expected) => {
     expect(launcherOf(ready)).toEqual(expected);
