@@ -149,26 +149,26 @@
   "Detail_AboutThisTool": {
     "message": "About this tool"
   },
-  "Launcher_SiteAndMain": {
-    "message": "You can confirm the site operator and the origin of the page's main content"
+  "Launcher_SiteAndProviders": {
+    "message": "You can confirm the site operator and provider information"
+  },
+  "Launcher_SiteAndSomeProviders": {
+    "message": "You can confirm the site operator and some provider information"
   },
   "Launcher_SiteOnly": {
-    "message": "You can confirm the site operator. The origin of the page's main content can't be confirmed"
+    "message": "You can confirm the site operator information. Provider information can't be confirmed"
   },
-  "Launcher_MainOnly": {
-    "message": "You can confirm the origin of the page's main content. The site operator can't be confirmed"
+  "Launcher_ProvidersOnly": {
+    "message": "You can confirm the provider information. Site operator information can't be confirmed"
   },
-  "Launcher_PageContentOnly": {
-    "message": "You can confirm the origin of some content on this page"
+  "Launcher_SomeProvidersOnly": {
+    "message": "You can confirm some provider information. Site operator information can't be confirmed"
   },
-  "Launcher_NoOrigin": {
-    "message": "This page has no origin information"
-  },
-  "Launcher_EmbeddedOnly": {
-    "message": "The origin of the page's main content can't be confirmed"
+  "Launcher_NoInformation": {
+    "message": "Site operator and provider information can't be confirmed"
   },
   "Launcher_Failed": {
-    "message": "The origin couldn't be confirmed"
+    "message": "Some information can't be confirmed"
   },
   "Sidepanel_SiteOperatorLabel": {
     "message": "Site operator: "

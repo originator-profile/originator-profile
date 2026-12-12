@@ -17,10 +17,12 @@ const view = ({
   site = { state: "absent" },
   contents = [],
   failed = false,
+  pending = false,
 }: {
   site?: SiteView;
   contents?: Content[];
   failed?: boolean;
+  pending?: boolean;
 }): Ready => ({
   state: "ready",
   tabId: 1,
@@ -29,6 +31,7 @@ const view = ({
   issuers: new Map(),
   originators: [],
   failed,
+  pending,
 });
 
 const present: SiteView = {
@@ -42,44 +45,64 @@ describe("launcherOf", () => {
     [
       "Site Profile とメインを確認",
       view({ site: present, contents: [content(true)] }),
-      { icon: "level-2", tooltip: "Launcher_SiteAndMain" },
+      { icon: "level-2", tooltip: "Launcher_SiteAndProviders" },
     ],
     [
-      "Site Profile を確認し、メインは確認できない (ほかのコンテンツの有無によらない)",
+      "Site Profile とメイン以外のコンテンツを確認",
       view({ site: present, contents: [content(false)] }),
+      { icon: "level-2", tooltip: "Launcher_SiteAndSomeProviders" },
+    ],
+    [
+      "Site Profile と、サブフレームのコンテンツを確認",
+      view({ site: present, contents: [content(false, subFrame)] }),
+      { icon: "level-2", tooltip: "Launcher_SiteAndSomeProviders" },
+    ],
+    [
+      "Site Profile だけを確認",
+      view({ site: present }),
       { icon: "level-2", tooltip: "Launcher_SiteOnly" },
     ],
     [
       "メインを確認し、Site Profile は確認できない",
-      view({ contents: [content(true)] }),
-      { icon: "level-2", tooltip: "Launcher_MainOnly" },
+      view({ contents: [content(true), content(false, subFrame)] }),
+      { icon: "level-2", tooltip: "Launcher_ProvidersOnly" },
     ],
     [
-      "ページ本体のメイン以外のコンテンツだけを確認",
-      view({ contents: [content(false), content(false, subFrame)] }),
-      { icon: "level-2", tooltip: "Launcher_PageContentOnly" },
+      "トップレベル文書のメイン以外のコンテンツだけを確認",
+      view({ contents: [content(false)] }),
+      { icon: "level-2", tooltip: "Launcher_SomeProvidersOnly" },
     ],
     [
-      "確認に失敗した",
-      view({ contents: [content(false, subFrame)], failed: true }),
-      { icon: "level-1", tooltip: "Launcher_Failed" },
-    ],
-    [
-      "Site Profile を確認できても、トップレベル文書の確認に失敗した",
-      view({ site: present, failed: true }),
-      { icon: "level-1", tooltip: "Launcher_Failed" },
-    ],
-    [
-      "埋め込みのコンテンツにだけある",
+      "サブフレームのコンテンツだけを確認",
       view({ contents: [content(false, subFrame)] }),
-      { icon: "level-1", tooltip: "Launcher_EmbeddedOnly" },
+      { icon: "level-2", tooltip: "Launcher_SomeProvidersOnly" },
     ],
     [
-      "出どころの情報が無い",
+      "Site Profile とメインを確認できても、検証の失敗がある",
+      view({ site: present, contents: [content(true)], failed: true }),
+      { icon: "level-1", tooltip: "Launcher_Failed" },
+    ],
+    [
+      "検証の終わっていない文書があっても、検証の失敗がある",
+      view({ failed: true, pending: true }),
+      { icon: "level-1", tooltip: "Launcher_Failed" },
+    ],
+    [
+      "Site Profile も CA も無い",
       view({}),
-      { icon: "level-1", tooltip: "Launcher_NoOrigin" },
+      { icon: "level-1", tooltip: "Launcher_NoInformation" },
     ],
   ])("%s", (_, ready, expected) => {
     expect(launcherOf(ready)).toEqual(expected);
+  });
+
+  test.each([
+    ["読み込み中", { state: "loading" } as const],
+    [
+      "検証の終わっていない文書がある",
+      view({ site: present, contents: [content(true)], pending: true }),
+    ],
+  ])("%s なら決めない", (_, tab) => {
+    expect(launcherOf(tab)).toBeUndefined();
   });
 });

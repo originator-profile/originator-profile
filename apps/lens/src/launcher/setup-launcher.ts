@@ -54,18 +54,22 @@ async function updateLauncher(tabId: number): Promise<void> {
     verification,
     reachable: verification.frames.map(({ frame }) => frame.documentId),
   });
-  if (view.state !== "ready") {
+  const launcher = launcherOf(view);
+  if (!launcher) {
     await chrome.action.setTitle({
       tabId,
       title: chrome.i18n.getMessage("extensionName"),
     });
     return;
   }
-  const { icon, tooltip } = launcherOf(view);
+  const { icon, tooltip } = launcher;
   await lastIcons.load();
-  lastIcons.set(tabId, icon);
+  // NOTE: 遷移でブラウザが既定に戻したアイコンは restoreIcon が最後に確定したもの
+  // へ設定し直すため、最後に確定したものと同じなら設定し直さなくてよい
+  const changed = lastIcons.get(tabId) !== icon;
+  if (changed) lastIcons.set(tabId, icon);
   await Promise.all([
-    setIcon(tabId, icon),
+    changed ? setIcon(tabId, icon) : undefined,
     chrome.action.setTitle({ tabId, title: chrome.i18n.getMessage(tooltip) }),
   ]);
 }
