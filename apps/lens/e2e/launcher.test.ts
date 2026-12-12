@@ -111,6 +111,37 @@ test("検証が走らないページに移ったら、前のページのアイ�
   expect(await launcherIcons()).toEqual([]);
 });
 
+test("結果が前回と同じなら、最後のアイコンに戻すだけで設定し直さない", async ({
+  context,
+  page,
+  validSiteProfile,
+  validCredentials,
+  credentialsPage,
+}) => {
+  await validSiteProfile(
+    { privateKey, publicKey },
+    credentialsPage.issuer,
+    credentialsPage.holder,
+  );
+  await validCredentials(
+    { privateKey, publicKey },
+    credentialsPage.contents,
+    credentialsPage.issuer,
+    credentialsPage.holder,
+  );
+  await page.goto(credentialsPage.endpoint);
+  const title = "サイト運営者と提供者の情報を確認できます";
+  await expect.poll(() => launcherTitleOf(context)).toBe(title);
+  const launcherIcons = await recordLauncherIcons(context);
+
+  await page.reload();
+  await expect.poll(() => launcherTitleOf(context)).toBe(title);
+  // NOTE: 結果が確定した後に設定しないことを確かめるため、時間を置いてから記録を見る
+  await page.waitForTimeout(500);
+
+  expect(await launcherIcons()).toEqual(["icons/level-2-48x48.png"]);
+});
+
 test("メインのコンテンツだけを確認できれば、サイト運営者を確認できないことを示す", async ({
   context,
   page,
