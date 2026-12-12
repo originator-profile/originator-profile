@@ -35,6 +35,7 @@ const view = (
   issuers: new Map([[publisher, organization(publisher)]]),
   originators,
   failed: false,
+  pending: false,
 });
 
 describe("highlightOf", () => {

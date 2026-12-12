@@ -149,26 +149,26 @@
   "Detail_AboutThisTool": {
     "message": "このツールについて"
   },
-  "Launcher_SiteAndMain": {
-    "message": "サイト運営者とページ本体の出どころを確認できます"
+  "Launcher_SiteAndProviders": {
+    "message": "サイト運営者と提供者の情報を確認できます"
+  },
+  "Launcher_SiteAndSomeProviders": {
+    "message": "サイト運営者と一部の提供者の情報を確認できます"
   },
   "Launcher_SiteOnly": {
-    "message": "サイト運営者を確認できます。ページ本体の出どころは確認できません"
+    "message": "サイト運営者の情報を確認できます。提供者の情報は確認できません"
   },
-  "Launcher_MainOnly": {
-    "message": "ページ本体の出どころを確認できます。サイト運営者は確認できません"
+  "Launcher_ProvidersOnly": {
+    "message": "提供者の情報を確認できます。サイト運営者の情報は確認できません"
   },
-  "Launcher_PageContentOnly": {
-    "message": "ページ内の一部のコンテンツの出どころを確認できます"
+  "Launcher_SomeProvidersOnly": {
+    "message": "一部の提供者の情報を確認できます。サイト運営者の情報は確認できません"
   },
-  "Launcher_NoOrigin": {
-    "message": "このページには出どころの情報がありません"
-  },
-  "Launcher_EmbeddedOnly": {
-    "message": "ページ本体の出どころは確認できません"
+  "Launcher_NoInformation": {
+    "message": "サイト運営者と提供者の情報を確認できません"
   },
   "Launcher_Failed": {
-    "message": "出どころを確認できませんでした"
+    "message": "確認できない情報があります"
   },
   "Sidepanel_SiteOperatorLabel": {
     "message": "サイト運営者："

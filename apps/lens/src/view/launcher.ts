@@ -1,12 +1,10 @@
 import type { TabView } from "./tab-view";
 
-type Ready = Extract<TabView, { state: "ready" }>;
-
 /** ランチャーアイコンの種類。画像のファイル名 `icons/<icon>-<size>.png` に用いる */
 export type LauncherIcon =
-  /** Site Profile かページ本体のコンテンツを確認でき、無効なものが無い */
+  /** Site Profile か CA のどれかを確認でき、検証の失敗が 1 つも無い */
   | "level-2"
-  /** 出どころが無いか、埋め込みのコンテンツにだけあるか、無効なものがある */
+  /** Site Profile も CA も無いか、検証の失敗がある */
   | "level-1";
 
 /** ランチャーアイコンとツールチップ */
@@ -16,31 +14,44 @@ export type Launcher = {
   tooltip: string;
 };
 
+type Ready = Extract<TabView, { state: "ready" }>;
+
 /**
  * ランチャーアイコンとツールチップを決める
  *
- * トップレベル文書を対象に、上から順に判定して決める。Site Profile かトップレベル
- * 文書の検証に失敗していれば、ほかに確認できたものがあってもレベル1にする。
+ * サブフレームの文書も含めて判定する。どれかの検証に失敗していれば、ほかに確認
+ * できたものがあってもレベル1にする。失敗が無ければ、すべての文書の検証が
+ * 終わるまで決めない。
  * @param view タブの表示
+ * @returns 決められなければ undefined
  */
-export function launcherOf({ site, contents, failed }: Ready): Launcher {
+export function launcherOf(view: TabView): Launcher | undefined {
+  if (view.state !== "ready") return undefined;
+  if (view.failed) return { icon: "level-1", tooltip: "Launcher_Failed" };
+  if (view.pending) return undefined;
+  return confirmedLauncherOf(view);
+}
+
+/**
+ * 検証に失敗の無いタブの、ランチャーアイコンとツールチップを、確認できたもので
+ * 上から順に判定して決める。サブフレームのコンテンツはメイン以外のコンテンツと
+ * して扱う
+ */
+function confirmedLauncherOf({ site, contents }: Ready): Launcher {
   const hasSite = site.state !== "absent";
   const hasMain = contents.some(({ main }) => main);
-  const hasPageContent = contents.some(({ frames }) =>
-    frames.some(({ frameType }) => frameType === "outermost_frame"),
-  );
+  const hasContent = contents.length > 0;
 
-  if (failed) return { icon: "level-1", tooltip: "Launcher_Failed" };
   if (hasSite && hasMain) {
-    return { icon: "level-2", tooltip: "Launcher_SiteAndMain" };
+    return { icon: "level-2", tooltip: "Launcher_SiteAndProviders" };
+  }
+  if (hasSite && hasContent) {
+    return { icon: "level-2", tooltip: "Launcher_SiteAndSomeProviders" };
   }
   if (hasSite) return { icon: "level-2", tooltip: "Launcher_SiteOnly" };
-  if (hasMain) return { icon: "level-2", tooltip: "Launcher_MainOnly" };
-  if (hasPageContent) {
-    return { icon: "level-2", tooltip: "Launcher_PageContentOnly" };
+  if (hasMain) return { icon: "level-2", tooltip: "Launcher_ProvidersOnly" };
+  if (hasContent) {
+    return { icon: "level-2", tooltip: "Launcher_SomeProvidersOnly" };
   }
-  if (contents.length > 0) {
-    return { icon: "level-1", tooltip: "Launcher_EmbeddedOnly" };
-  }
-  return { icon: "level-1", tooltip: "Launcher_NoOrigin" };
+  return { icon: "level-1", tooltip: "Launcher_NoInformation" };
 }
