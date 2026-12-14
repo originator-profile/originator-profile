@@ -5,6 +5,7 @@ import {
 import type { JSDOM } from "jsdom";
 import { dirname, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { imageOf } from "../ca/image.ts";
 import type { Recorded } from "../cas/source.ts";
 import { isExternalTargetElement } from "../targets/external.ts";
 import { DEFAULT_EXTERNAL_SELECTOR } from "../targets/html.ts";
@@ -204,20 +205,32 @@ export type MetadataField =
   | "image"
   | "allowedUrl";
 
-// image は CA Server が digestSRI を足すので id だけを比べる。
+const imageMatches = (
+  built: Record<string, unknown>,
+  signed: Record<string, unknown>,
+): boolean => {
+  const builtImage = imageOf(built);
+  const signedImage = imageOf(signed);
+  if (builtImage?.id !== signedImage?.id) {
+    return false;
+  }
+  if (builtImage?.digestSRI !== undefined) {
+    return builtImage.digestSRI === signedImage?.digestSRI;
+  }
+  return true;
+};
+
 export const metadataDiff = (
   uca: UnsignedContentAttestation,
   payload: Record<string, unknown>,
 ): MetadataField[] => {
   const signed = (payload.credentialSubject ?? {}) as Record<string, unknown>;
   const built = uca.credentialSubject as Record<string, unknown>;
-  const imageId = (subject: Record<string, unknown>) =>
-    (subject.image as { id?: unknown } | undefined)?.id;
   return [
     ...SUBJECT_KEYS.filter(
       (key) => !isDeepStrictEqual(built[key], signed[key]),
     ),
-    ...(imageId(built) === imageId(signed) ? [] : ["image" as const]),
+    ...(imageMatches(built, signed) ? [] : ["image" as const]),
     ...(isDeepStrictEqual(uca.allowedUrl, payload.allowedUrl)
       ? []
       : ["allowedUrl" as const]),
