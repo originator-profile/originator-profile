@@ -396,7 +396,7 @@ test("sync: 照合し終えてから署名を始め、onScanned の結果は署�
   ]);
 });
 
-test("sync: CA を作れないページは飛ばし、他のページは署名する", async () => {
+test("sync: CA を作れないページは飛ばし、他のページは署名したうえで失敗する", async () => {
   const s = site();
   s.writeHtml("news/a/index.html", ARTICLE);
   s.writeHtml(
@@ -405,14 +405,17 @@ test("sync: CA を作れないページは飛ばし、他のページは署名�
   );
   const signed: UnsignedContentAttestation[] = [];
 
-  const report = await sync(s.config, {
+  const error = await sync(s.config, {
     check: false,
     signer: honestSigner(signed),
-  });
+  }).catch((e) => e);
 
   expect(signed.length).toBe(1);
   expect(existsSync(s.casFile)).toBeTruthy();
-  expect(report.pages[1].problem).toBe(`no element matches ${SELECTOR}`);
+  expect(error).toBeInstanceOf(UnissuablePagesError);
+  expect((error as UnissuablePagesError).pages[0].problem).toBe(
+    `no element matches ${SELECTOR}`,
+  );
 });
 
 test("sync: 署名結果が HTML と一致しなければ失敗する", async () => {
