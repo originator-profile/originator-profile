@@ -10,7 +10,7 @@ import {
 import { imageOf } from "../ca/image.ts";
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
 import { assertValidResourceResponse } from "../targets/external.ts";
-import type { FetchOperations } from "../utils/fetch.ts";
+import { fetchWithRetry, type FetchOperations } from "../utils/fetch.ts";
 import { parseDates, toUnixTime, type TimingOptions } from "./dates.ts";
 import { documentProvider as defaultDocumentProvider } from "./document-provider.ts";
 
@@ -128,22 +128,28 @@ export async function signByCaServer(
 
   let response: Response;
   try {
-    response = await fetchOps.fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
+    // 署名 POST は冪等ではないため再試行しない。タイムアウトのみ適用する。
+    response = await fetchWithRetry(
+      fetchOps,
+      endpoint,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          ...payload,
+          iss: payload.issuer,
+          ...(subjectId !== undefined ? { sub: subjectId } : {}),
+          iat: toUnixTime(issuedAt),
+          exp: toUnixTime(expiredAt),
+          issuedAt: issuedAt.toISOString(),
+          expiredAt: expiredAt.toISOString(),
+        }),
       },
-      body: JSON.stringify({
-        ...payload,
-        iss: payload.issuer,
-        ...(subjectId !== undefined ? { sub: subjectId } : {}),
-        iat: toUnixTime(issuedAt),
-        exp: toUnixTime(expiredAt),
-        issuedAt: issuedAt.toISOString(),
-        expiredAt: expiredAt.toISOString(),
-      }),
-    });
+      { maxRetries: 0 },
+    );
   } catch (error) {
     throw new CaClientError(
       `CA signing failed: ${error instanceof Error ? error.message : String(error)}`,

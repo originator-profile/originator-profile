@@ -1,5 +1,9 @@
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
-import type { FetchOperations } from "../utils/fetch.ts";
+import {
+  fetchWithRetry,
+  type FetchOperations,
+  type RetryOptions,
+} from "../utils/fetch.ts";
 import { isRecord } from "../utils/is-record.ts";
 
 export interface CcspAuthConfig {
@@ -109,6 +113,7 @@ const parseTokenResponse = (data: unknown): CcspTokenResponse => {
 export const getCcspAccessToken = async (
   config: CcspAuthConfig,
   fetchOps: FetchOperations = { fetch },
+  retry?: RetryOptions,
 ): Promise<CcspTokenResponse> => {
   const formData = new URLSearchParams();
   formData.append("grant_type", "client_credentials");
@@ -117,13 +122,18 @@ export const getCcspAccessToken = async (
 
   let response: Response;
   try {
-    response = await fetchOps.fetch(config.tokenUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
+    response = await fetchWithRetry(
+      fetchOps,
+      config.tokenUrl,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: formData.toString(),
       },
-      body: formData.toString(),
-    });
+      retry,
+    );
   } catch (error) {
     throw new CaClientError(
       `CCSP auth failed: ${error instanceof Error ? error.message : String(error)}`,

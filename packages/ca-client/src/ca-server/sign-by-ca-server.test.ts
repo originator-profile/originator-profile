@@ -116,6 +116,39 @@ test("signByCaServer: wraps network failures as HTTP errors", async () => {
   });
 });
 
+test("signByCaServer: does not retry a 503 because the signing POST is not idempotent", async () => {
+  const fetchMock = vi.fn(
+    async () => new Response("unavailable", { status: 503 }),
+  );
+
+  const error = await signByCaServer(uca, {
+    endpoint,
+    accessToken: "tok",
+    fetchOps: { fetch: fetchMock },
+  }).then(
+    () => null,
+    (e: unknown) => e,
+  );
+
+  expect(error).toMatchObject({ code: CaClientErrorCode.Http, status: 503 });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test("signByCaServer: passes an abort signal so that the request can time out", async () => {
+  const fetchMock = vi.fn(async () => new Response("", { status: 200 }));
+
+  await signByCaServer(uca, {
+    endpoint,
+    accessToken: "tok",
+    fetchOps: { fetch: fetchMock },
+  }).catch(() => null);
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    endpoint,
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+});
+
 test("signByCaServer: throws so that isUnauthorized is true on 401", async () => {
   const error = await signByCaServer(uca, {
     endpoint,
