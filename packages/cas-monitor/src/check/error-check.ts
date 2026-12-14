@@ -31,7 +31,6 @@ import type {
   Stage,
 } from "./types.js";
 
-/** 判定の入力のうち、検証結果以外のもの */
 /** 発生した段階を伴う通知 */
 export type StagedProblem = ProblemDetails & {
   /** 通知が発生した検証の段階。省略時は catalog の stage */
@@ -764,7 +763,6 @@ async function diagnoseCas(
   return [unclassified(cas, "cas")];
 }
 
-/** 検証中の通知を Check に対応付ける。対応する Check がない通知は無視する */
 /** "$.originators[1].annotations[0]" から OP の位置を取り出す */
 const opIndexOf = (at?: string): number | undefined => {
   const match = at?.match(/^\$\.originators\[(\d+)\]/);
