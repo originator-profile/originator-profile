@@ -7,6 +7,7 @@ import {
   CaInvalid,
   CaVerifyFailed,
   CertificateExpired,
+  CertificateNotSupported,
   CoreProfileNotFound,
   IntegrityFetchFailed,
   IntegrityVerificationFailed,
@@ -329,13 +330,17 @@ export const catalog = {
       codes: [OpsVerifyFailed.code, OpVerifyFailed.code],
     },
   },
-  CERT_DEPRECATED: {
+  CERT_NOT_SUPPORTED: {
     stage: "ops",
-    severity: "deprecation",
-    title: "非推奨の証明書を使用",
-    remediation: "証明書の発行者に、推奨される形式での再発行を依頼してください",
-    // Certificate のデータモデルを使用している場合の通知
-    source: { kind: "problem", type: ProblemType.CertificateDeprecated },
+    // 廃止済みのため、非推奨の通知ではなく検証失敗になる
+    severity: "critical",
+    title: "OP に廃止された Certificate が含まれる",
+    remediation:
+      "証明書の発行者に、Profile Annotation 形式での再発行を依頼してください",
+    source: {
+      kind: "error",
+      codes: [OpsVerifyFailed.code, CertificateNotSupported.code],
+    },
   },
   CERT_EXPIRING: {
     stage: "ops",

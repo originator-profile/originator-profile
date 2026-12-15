@@ -1,6 +1,6 @@
 import { Certificate, getAnnotationPolicy } from "@originator-profile/verify";
 
-const certificationSystemIdPriorityMap: Record<string, number> = {
+const annotationPolicyIdPriorityMap: Record<string, number> = {
   "urn:uuid:def09cbd-6e8e-4c73-856d-5e00dffde643": 1, // Fictitious Organization Existence Verification Agency Existence Certificate
   "urn:uuid:f842fad0-eebb-4af6-a8e3-b7b91cfcc6c2": 1, // Fictitious Organization Existence Verification Agency Existence Certificate （現状運用されている環境での値）
   "urn:uuid:5688c8af-386e-4d09-9ec3-cab18f0ecccd": 2, // Fictitious Industry Association Membership
@@ -16,11 +16,11 @@ const certificationSystemIdPriorityMap: Record<string, number> = {
 const DEFAULT_PRIORITY = 999;
 
 const getPriority = (id: string): number => {
-  return certificationSystemIdPriorityMap[id] ?? DEFAULT_PRIORITY;
+  return annotationPolicyIdPriorityMap[id] ?? DEFAULT_PRIORITY;
 };
 
 /**
- * PA を annotation.id (旧 certificationSystem.id) の優先度順に並び替えます。
+ * PA を annotation.id の優先度順に並び替えます。
  *
  * @param certificates - 並び替える PA の配列
  * @returns  優先度順にソートされた新しい PA の配列

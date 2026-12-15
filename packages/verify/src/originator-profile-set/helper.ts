@@ -4,7 +4,7 @@ import { signJwtVc } from "@originator-profile/securing-mechanism";
 import { signCp } from "@originator-profile/sign";
 import { addYears, fromUnixTime, getUnixTime } from "date-fns";
 import {
-  certificate,
+  pa,
   cp,
   opId,
   patch,
@@ -62,7 +62,7 @@ export async function buildOpsFixture() {
   const originatorOp = {
     core: await signCp(cp, authority.privateKey, signOptions),
     annotations: [
-      await signJwtVc(certificate, certifier.privateKey, signOptions),
+      await signJwtVc(pa, certifier.privateKey, signOptions),
     ],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };

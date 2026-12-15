@@ -31,7 +31,7 @@ export const existencePa = (
   corporateNumber = "0000000000000",
 ) => ({
   "@context": ["https://www.w3.org/ns/credentials/v2"],
-  type: ["VerifiableCredential", "Certificate"],
+  type: ["VerifiableCredential", "ProfileAnnotation"],
   issuer: "dns:pa-issuer.example",
   credentialSubject: {
     id,
@@ -49,7 +49,7 @@ export const existencePa = (
 
 export const membershipPa = (id: string, policy: string) => ({
   "@context": ["https://www.w3.org/ns/credentials/v2"],
-  type: ["VerifiableCredential", "Certificate"],
+  type: ["VerifiableCredential", "ProfileAnnotation"],
   issuer: "dns:association.example",
   credentialSubject: {
     id,

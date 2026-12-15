@@ -1,9 +1,9 @@
 import {
   ArticleCA,
-  Certificate,
   CoreProfile,
   Jwk,
   OpVc,
+  ProfileAnnotation,
   WebMediaProfile,
   WebsiteProfile,
 } from "@originator-profile/model";
@@ -85,8 +85,8 @@ export const cp: CoreProfile = {
     },
   },
 };
-/** Certificate  */
-export const certificate: Certificate = {
+/** Profile Annotation */
+export const pa: ProfileAnnotation = {
   "@context": [
     "https://www.w3.org/ns/credentials/v2",
     "https://originator-profile.org/ns/credentials/v1",
@@ -95,17 +95,17 @@ export const certificate: Certificate = {
       "@language": "ja",
     },
   ],
-  type: ["VerifiableCredential", "Certificate"],
+  type: ["VerifiableCredential", "ProfileAnnotation"],
   issuer: opId.certifier,
   credentialSubject: {
     id: opId.originator,
-    type: "CertificateProperties",
-    description: "Example Certificate",
-    certificationSystem: {
+    type: "ExampleAnnotation",
+    description: "Example Profile Annotation",
+    annotation: {
       id: "urn:uuid:de5d6e80-10a5-404f-b4d3-e9f0e6926a21",
-      type: "CertificationSystem",
-      name: "Example Certification System",
-      description: "Example Certification System Description",
+      type: "ProfileAnnotationPolicy",
+      name: "Example Profile Annotation Policy",
+      description: "Example Profile Annotation Policy Description",
     },
   },
 };

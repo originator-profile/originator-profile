@@ -17,7 +17,7 @@ import {
   test,
   vi,
 } from "vitest";
-import { certificate, cp, opId, patch, wmp } from "../helper";
+import { pa, cp, opId, patch, wmp } from "../helper";
 import {
   OpInvalid,
   OpsInvalid,
@@ -61,7 +61,7 @@ describe("Web Media Profile の検証", async () => {
     const multiMediaOp = {
       core: await signCp(cp, authority.privateKey, signOptions),
       annotations: [
-        await signJwtVc(certificate, certifier.privateKey, signOptions),
+        await signJwtVc(pa, certifier.privateKey, signOptions),
       ],
       media: [
         await signJwtVc(wmp, authority.privateKey, signOptions),
@@ -123,7 +123,7 @@ describe("Web Media Profile の検証", async () => {
     const multiMediaOp = {
       core: await signCp(cp, authority.privateKey, signOptions),
       annotations: [
-        await signJwtVc(certificate, certifier.privateKey, signOptions),
+        await signJwtVc(pa, certifier.privateKey, signOptions),
       ],
       media: [
         await signJwtVc(wmp, authority.privateKey, signOptions),
@@ -165,7 +165,7 @@ describe("Web Media Profile の検証", async () => {
     const multiMediaOp = {
       core: await signCp(cp, authority.privateKey, signOptions),
       annotations: [
-        await signJwtVc(certificate, certifier.privateKey, signOptions),
+        await signJwtVc(pa, certifier.privateKey, signOptions),
       ],
       media: [
         await signJwtVc(wmp, authority.privateKey, signOptions),
@@ -219,7 +219,7 @@ describe("Web Media Profile の検証", async () => {
           {
             core: await signCp(cp, authority.privateKey, signOptions),
             annotations: [
-              await signJwtVc(certificate, certifier.privateKey, signOptions),
+              await signJwtVc(pa, certifier.privateKey, signOptions),
             ],
             media: [
               await signJwtVc(wmpWithLogo, authority.privateKey, signOptions),
@@ -257,7 +257,7 @@ describe("Web Media Profile の検証", async () => {
           {
             core: await signCp(cp, authority.privateKey, signOptions),
             annotations: [
-              await signJwtVc(certificate, certifier.privateKey, signOptions),
+              await signJwtVc(pa, certifier.privateKey, signOptions),
             ],
             media: [
               await signJwtVc(

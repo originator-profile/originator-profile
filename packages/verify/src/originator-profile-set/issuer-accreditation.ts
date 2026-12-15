@@ -1,5 +1,4 @@
 import {
-  CertificationSystem,
   IssuerAccreditation,
   ProfileAnnotationIssuerRegistration,
   ProfileAnnotationPolicy,
@@ -19,22 +18,10 @@ type ProfileAnnotationPolicyMap = Map<
   Set<string>
 >;
 
-/** 新形式 PA の `credentialSubject.annotation` と旧 Certificate 形式の `credentialSubject.certificationSystem` 存在するほうを返す */
-export function getAnnotationPolicy(
-  doc: Certificate,
-): ProfileAnnotationPolicy | CertificationSystem {
-  return "annotation" in doc.credentialSubject
-    ? doc.credentialSubject.annotation
-    : doc.credentialSubject.certificationSystem;
+/** PA の `credentialSubject.annotation` (Profile Annotation Policy) を返す */
+export function getAnnotationPolicy(doc: Certificate): ProfileAnnotationPolicy {
+  return doc.credentialSubject.annotation;
 }
-
-/**
- * Profile Annotation かどうか
- *
- * 非推奨の `Certificate`（`type` が `["VerifiableCredential", "Certificate"]`）は除外
- */
-const isProfileAnnotation = (doc: Certificate): boolean =>
-  (doc.type as readonly string[]).includes("ProfileAnnotation");
 
 /**
  * Issuer Accreditation (Profile Annotation Issuer 認定証 PA) かどうか
@@ -112,16 +99,6 @@ function reportUnauthorizedAnnotation({
   const { issuer: profileAnnotationIssuer } = doc;
   const location = `OP[${opIndex}].PA[${paIndex}]`;
   const at = pointer(base, opIndex, "annotations", paIndex);
-
-  if (!isProfileAnnotation(doc)) {
-    const message = `Certificate is deprecated (${location})`;
-    logger.warn(message, {
-      type: ProblemType.CertificateDeprecated,
-      title: message,
-      pointer: at,
-    });
-    return;
-  }
 
   const policyId = getAnnotationPolicy(doc)?.id;
   const isAllowed =

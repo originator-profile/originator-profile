@@ -1,7 +1,7 @@
 import type {
-  Certificate,
   CoreProfile,
   Jwk,
+  ProfileAnnotation,
   UnsignedContentAttestation,
   WebMediaProfile,
   WebsiteProfile,
@@ -29,10 +29,10 @@ export function generateCoreProfileData(
   };
 }
 
-export function generateCertificateData(
+export function generateProfileAnnotationData(
   issuer: string = "dns:localhost",
   holder: string = "dns:op-holder.example.com",
-): Certificate {
+): ProfileAnnotation {
   return {
     "@context": [
       "https://www.w3.org/ns/credentials/v2",
@@ -42,17 +42,17 @@ export function generateCertificateData(
         "@language": "ja",
       },
     ],
-    type: ["VerifiableCredential", "Certificate"],
+    type: ["VerifiableCredential", "ProfileAnnotation"],
     issuer: issuer,
     credentialSubject: {
       id: holder,
-      type: "CertificateProperties",
-      description: "Example Certificate",
-      certificationSystem: {
+      type: "ExampleAnnotation",
+      description: "Example Profile Annotation",
+      annotation: {
         id: "urn:uuid:de5d6e80-10a5-404f-b4d3-e9f0e6926a21",
-        type: "CertificationSystem",
-        name: "Example Certification System",
-        description: "Example Certification System Description",
+        type: "ProfileAnnotationPolicy",
+        name: "Example Profile Annotation Policy",
+        description: "Example Profile Annotation Policy Description",
       },
     },
   };

@@ -24,7 +24,7 @@ import {
   vi,
 } from "vitest";
 import {
-  certificate,
+  pa,
   cp,
   opId,
   patch,
@@ -90,7 +90,7 @@ describe("Site Profileの検証", async () => {
   const originatorOp = {
     core: await signCp(originatorCp, authority.privateKey, signOptions),
     annotations: [
-      await signJwtVc(certificate, certifier.privateKey, signOptions),
+      await signJwtVc(pa, certifier.privateKey, signOptions),
     ],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };
@@ -139,7 +139,7 @@ describe("Site Profileの検証", async () => {
           ),
           annotations: [
             verifyResult.create(
-              certificate,
+              pa,
               originatorOp.annotations[0],
               certifier.publicKey,
             ),
@@ -200,7 +200,7 @@ describe("Site Profileの検証", async () => {
           ),
           annotations: [
             verifyResult.create(
-              certificate,
+              pa,
               originatorOp.annotations[0],
               certifier.publicKey,
               true,
@@ -262,7 +262,7 @@ describe("Site Profileの検証", async () => {
           ),
           annotations: [
             verifyResult.create(
-              certificate,
+              pa,
               originatorOp.annotations[0],
               certifier.publicKey,
             ),
@@ -364,7 +364,7 @@ describe("Site Profileの検証", async () => {
     expect(resultOp[2].result.core).instanceOf(VcVerifyFailed);
     expect(resultOp[2].result.annotations[0]).toStrictEqual(
       verifyResult.create(
-        certificate,
+        pa,
         originatorOp.annotations[0],
         certifier.publicKey,
       ),
@@ -421,7 +421,7 @@ describe("Site Profileの検証", async () => {
         ),
         annotations: [
           verifyResult.create(
-            certificate,
+            pa,
             originatorOp.annotations[0],
             certifier.publicKey,
           ),
@@ -492,7 +492,7 @@ describe("Site Profileの検証", async () => {
       ),
       annotations: [
         verifyResult.create(
-          certificate,
+          pa,
           originatorOp.annotations[0],
           certifier.publicKey,
         ),

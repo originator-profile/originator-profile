@@ -5,7 +5,7 @@ import { signCa, signCp } from "@originator-profile/sign";
 import { subYears } from "date-fns";
 import { assert, describe, expect, test } from "vitest";
 import { CasVerifyFailed } from "../content-attestation-set";
-import { article, certificate, cp, opId, patch, wmp } from "../helper";
+import { article, pa, cp, opId, patch, wmp } from "../helper";
 import type { VerifyIntegrity } from "../integrity";
 import {
   CoreProfileNotFound,
@@ -19,7 +19,7 @@ import {
   createCollector,
   type OriginatorPayload,
 } from "../result/convert";
-import { problemType } from "../result/problem-types";
+import { ProblemType, problemType } from "../result/problem-types";
 import { toProblemDetails } from "../result/to-problem-details";
 import { unresolvedIssuersOf } from "./unresolved-issuers";
 import {
@@ -282,7 +282,7 @@ describe("verifyDocument", () => {
       ...originatorOp,
       annotations: [
         await signJwtVc(
-          { ...certificate, validUntil },
+          { ...pa, validUntil },
           certifier.privateKey,
           signOptions,
         ),
@@ -309,9 +309,10 @@ describe("verifyDocument", () => {
       logger: silent,
     });
 
-    // 非推奨の Certificate を検出した通知が、位置とともに warnings に載る
-    expect(result.warnings).toContainEqual(
+    // 認定されていない Profile Annotation Issuer の通知が、位置とともに info に載る
+    expect(result.info).toContainEqual(
       expect.objectContaining({
+        type: ProblemType.PaIssuerNotAccredited,
         pointer: expect.stringMatching(
           /^\$\.originators\[0\]\.annotations\[\d+\]$/,
         ),
@@ -336,7 +337,7 @@ describe("verifyDocument (提示対象による絞り込み)", async () => {
   const originatorOp = {
     core: await signCp(originatorCp, authority.privateKey, signOptions),
     annotations: [
-      await signJwtVc(certificate, certifier.privateKey, signOptions),
+      await signJwtVc(pa, certifier.privateKey, signOptions),
     ],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };
@@ -521,7 +522,7 @@ describe("verifyDocument (提示対象による絞り込み)", async () => {
       ),
       annotations: [
         await signJwtVc(
-          patch(certificate, [
+          patch(pa, [
             {
               op: "replace",
               path: ["credentialSubject", "id"],

@@ -6,7 +6,7 @@ import {
 } from "@originator-profile/securing-mechanism";
 import { signCp } from "@originator-profile/sign";
 import { describe, expect, test } from "vitest";
-import { certificate, cp, opId, patch, wmp } from "../helper";
+import { pa, cp, opId, patch, wmp } from "../helper";
 import {
   CoreProfileNotFound,
   OpInvalid,
@@ -62,7 +62,7 @@ describe("OPSの検証", async () => {
         core: verifyResult.create(cp, originatorOp.core, authority.publicKey),
         annotations: [
           verifyResult.create(
-            certificate,
+            pa,
             originatorOp.annotations[0],
             certifier.publicKey,
           ),
@@ -118,7 +118,7 @@ describe("OPSの検証", async () => {
     expect(resultOp[2].result.core).instanceOf(VcVerifyFailed);
     expect(resultOp[2].result.annotations[0]).toStrictEqual(
       verifyResult.create(
-        certificate,
+        pa,
         originatorOp.annotations[0],
         certifier.publicKey,
       ),
@@ -130,7 +130,7 @@ describe("OPSの検証", async () => {
 
   test("PAの署名の検証に失敗", async () => {
     const evil = await generateKey();
-    const evilPa = await signJwtVc(certificate, evil.privateKey, signOptions);
+    const evilPa = await signJwtVc(pa, evil.privateKey, signOptions);
     const evilOps: OriginatorProfileSet = patch(ops, [
       {
         op: "add",
@@ -176,7 +176,7 @@ describe("OPSの検証", async () => {
     );
     expect(resultOp[2].result.annotations[0]).toStrictEqual(
       verifyResult.create(
-        certificate,
+        pa,
         originatorOp.annotations[0],
         certifier.publicKey,
       ),
@@ -235,7 +235,7 @@ describe("OPSの検証", async () => {
     );
     expect(resultOp[2].result.annotations[0]).toStrictEqual(
       verifyResult.create(
-        certificate,
+        pa,
         originatorOp.annotations[0],
         certifier.publicKey,
       ),
@@ -290,7 +290,7 @@ describe("OPSの検証", async () => {
     expect(resultOp[2].result.core).instanceOf(VcVerifyFailed);
     expect(resultOp[2].result.annotations[0]).toStrictEqual(
       verifyResult.create(
-        certificate,
+        pa,
         originatorOp.annotations[0],
         certifier.publicKey,
       ),
@@ -344,7 +344,7 @@ describe("OPSの検証", async () => {
 
   test("CPとPAの保有者が不一致", async () => {
     const invalidPa = await signJwtVc(
-      patch(certificate, [
+      patch(pa, [
         {
           op: "replace",
           path: ["credentialSubject", "id"],
@@ -467,7 +467,7 @@ describe("OPSの検証", async () => {
     );
     expect(resultOp[1].result.annotations[0]).toStrictEqual(
       verifyResult.create(
-        certificate,
+        pa,
         originatorOp.annotations[0],
         certifier.publicKey,
       ),

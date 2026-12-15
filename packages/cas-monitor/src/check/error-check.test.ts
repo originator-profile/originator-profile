@@ -7,6 +7,7 @@ import {
   CasVerifyFailed,
   CaVerifyFailed,
   CertificateExpired,
+  CertificateNotSupported,
   CoreProfileNotFound,
   OpsVerifyFailed,
   OpVerifyFailed,
@@ -381,6 +382,34 @@ describe("diagnose: OPS", () => {
       opsResult: opsFailed(registryOp, opFailed({ annotations: [notYet] })),
     };
     assert.deepStrictEqual(await checkIdsOf(result), ["CERT_NOT_YET_VALID"]);
+  });
+
+  test("廃止された Certificate は CERT_NOT_SUPPORTED", async () => {
+    const legacy = new CertificateNotSupported(
+      "Certificate is not supported. Use Profile Annotation instead.",
+      pa({ type: ["VerifiableCredential", "Certificate"] }) as never,
+    );
+    const result = {
+      ...verified,
+      opsResult: opsFailed(registryOp, opFailed({ annotations: [{}, legacy] })),
+    };
+    const [finding] = await diagnose(result, { url, now });
+    assert.deepStrictEqual(
+      [
+        finding.checkId,
+        finding.severity,
+        finding.opElement,
+        finding.elementIndex,
+        finding.errorCode,
+      ],
+      [
+        "CERT_NOT_SUPPORTED",
+        "critical",
+        "annotations",
+        1,
+        "ERR_CERTIFICATE_NOT_SUPPORTED",
+      ],
+    );
   });
 
   test("PA の exp 切れは CERT_EXPIRED ではなく OP_EXPIRED", async () => {

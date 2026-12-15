@@ -7,7 +7,7 @@ import { signJwtVc } from "@originator-profile/securing-mechanism";
 import { signCp } from "@originator-profile/sign";
 import { subYears } from "date-fns";
 import { assert, describe, expect, test } from "vitest";
-import { certificate, cp, opId, patch, wmp, wsp } from "../helper";
+import { pa, cp, opId, patch, wmp, wsp } from "../helper";
 import { buildOpsFixture, signOptions } from "../originator-profile-set/helper";
 import { prepareRegistry, verifyRegistry } from "../registry";
 import { problemType } from "../result/problem-types";
@@ -182,7 +182,7 @@ describe("verifyWebsite (提示対象による絞り込み)", async () => {
       signOptions,
     ),
     annotations: [
-      await signJwtVc(certificate, certifier.privateKey, signOptions),
+      await signJwtVc(pa, certifier.privateKey, signOptions),
     ],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };

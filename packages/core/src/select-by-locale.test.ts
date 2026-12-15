@@ -235,7 +235,7 @@ describe("selectByLocale (group オプション)", () => {
     issuer: "did:example:issuer",
     credentialSubject: {
       id: "did:example:subject",
-      certificationSystem: { id: "urn:cert:A" },
+      annotation: { id: "urn:cert:A" },
       name: "認証A 日本語",
     },
   };
@@ -245,7 +245,7 @@ describe("selectByLocale (group オプション)", () => {
     issuer: "did:example:issuer",
     credentialSubject: {
       id: "did:example:subject",
-      certificationSystem: { id: "urn:cert:A" },
+      annotation: { id: "urn:cert:A" },
       name: "Certificate A English",
     },
   };
@@ -255,7 +255,7 @@ describe("selectByLocale (group オプション)", () => {
     issuer: "did:example:issuer",
     credentialSubject: {
       id: "did:example:subject",
-      certificationSystem: { id: "urn:cert:B" },
+      annotation: { id: "urn:cert:B" },
       name: "認証B 日本語",
     },
   };
@@ -265,19 +265,19 @@ describe("selectByLocale (group オプション)", () => {
     issuer: "did:example:issuer",
     credentialSubject: {
       id: "did:example:subject",
-      certificationSystem: { id: "urn:cert:B" },
+      annotation: { id: "urn:cert:B" },
       name: "Certificate B English",
     },
   };
 
   const group = (c: {
     issuer: string;
-    credentialSubject: { id: string; certificationSystem: { id: string } };
+    credentialSubject: { id: string; annotation: { id: string } };
   }) =>
     JSON.stringify([
       c.issuer,
       c.credentialSubject.id,
-      c.credentialSubject.certificationSystem.id,
+      c.credentialSubject.annotation.id,
     ]);
 
   test("空配列の場合は空配列を返す", () => {

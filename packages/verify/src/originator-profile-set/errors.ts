@@ -111,6 +111,7 @@ export class OpsVerifyFailed extends Error {
  * - Profile Annotation 発行者の Core Profile が見つからなかった
  * - Web Media Profile 発行者の Core Profile が見つからなかった
  * - 署名の検証に失敗した
+ * - Profile Annotation ではない旧形式の Certificate が含まれていた
  **/
 export class OpVerifyFailed extends Error {
   static get code() {
@@ -142,6 +143,29 @@ export class CertificateExpired<T extends OpVc> extends Error {
     return "ERR_CERTIFICATE_EXPIRED";
   }
   readonly code = CertificateExpired.code;
+
+  constructor(
+    message: string,
+    public result: VerifiedJwtVc<T>,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * 非対応の Certificate
+ *
+ * `annotations` に Profile Annotation ではない旧形式の Certificate
+ * (`type` が `["VerifiableCredential", "Certificate"]`) が含まれています。
+ * Certificate は 2027-01-01 以降検証できません。Profile Annotation を使用してください。
+ *
+ * @see https://docs.originator-profile.org/ja/opb/certificate/
+ **/
+export class CertificateNotSupported<T extends OpVc> extends Error {
+  static get code() {
+    return "ERR_CERTIFICATE_NOT_SUPPORTED";
+  }
+  readonly code = CertificateNotSupported.code;
 
   constructor(
     message: string,

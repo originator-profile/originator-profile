@@ -1,6 +1,5 @@
 export * from "./allowed-origin";
 export * from "./allowed-url";
-export * from "./certificate";
 export * from "./content-attestation";
 export * from "./content-attestation-set";
 export * from "./core-profile";

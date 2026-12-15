@@ -59,7 +59,7 @@ function toView(annotation: Certificate): AnnotationView {
         ? subject.description
         : undefined) ?? policy.description,
     image: subject.image?.id,
-    policyUrl: "ref" in policy ? policy.ref : undefined,
+    policyUrl: policy.ref,
   };
 }
 

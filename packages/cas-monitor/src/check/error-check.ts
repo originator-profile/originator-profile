@@ -9,6 +9,7 @@ import {
   CasVerifyFailed,
   CaVerifyFailed,
   CertificateExpired,
+  CertificateNotSupported,
   CoreProfileNotFound,
   OpsInvalid,
   OpsVerifyFailed,
@@ -122,7 +123,7 @@ const causeOf = (vcError: unknown): unknown =>
 const expOf = (vc: unknown): Date | undefined =>
   isObject(vc) && vc.expiredAt instanceof Date ? vc.expiredAt : undefined;
 
-/** VC が含む証明の有効期間の終了 (validUntil)。PA / Certificate のみが持つ */
+/** VC が含む証明の有効期間の終了 (validUntil)。PA のみが持つ */
 function validUntilOf(vc: unknown): Date | undefined {
   const value = stringOf(docOf(vc)?.validUntil);
   const time = value === undefined ? Number.NaN : Date.parse(value);
@@ -282,6 +283,12 @@ function elementFinding(
   if (isVcExpired(error)) return opExpired(error, at);
   if (error instanceof CertificateExpired) {
     return certificateExpired(error, at, now);
+  }
+  if (error instanceof CertificateNotSupported) {
+    return finding("CERT_NOT_SUPPORTED", error.message, {
+      ...at,
+      errorCode: error.code,
+    });
   }
   // NOTE: Core Profile の CoreProfileNotFound はレジストリに発行者がいないことを示す
   if (error instanceof CoreProfileNotFound && element !== "core") {
