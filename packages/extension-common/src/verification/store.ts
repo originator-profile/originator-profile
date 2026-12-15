@@ -1,3 +1,4 @@
+import { getAllFrames, isInFencedFrame } from "../utils/frames";
 import type {
   RegistryEntry,
   SiteProfileEntry,
@@ -326,15 +327,21 @@ async function setWithEviction(
 /**
  * 文書の検証の状態を書き込む
  *
- * 文書がすでにフレームから外れていれば書き込まない。fenced frame の結果は
- * 提示しないため保持しない。
+ * 文書がすでにフレームから外れていれば書き込まない。fenced frame の中の文書
+ * (fenced frame の文書とその子孫) の結果は、提示しないため保持しない。
  * @returns 書き込んだか
  */
-export function setVerificationEntry(
+export async function setVerificationEntry(
   entry: VerificationEntry,
 ): Promise<boolean> {
   const { tabId, frameId, documentId, frameType } = entry.subject;
-  if (frameType === "fenced_frame") return Promise.resolve(false);
+  if (frameType === "fenced_frame") return false;
+  if (
+    frameType === "sub_frame" &&
+    isInFencedFrame(entry.subject, await getAllFrames(tabId))
+  ) {
+    return false;
+  }
   return serialize(async () => {
     const index = await getTabIndex(tabId);
     if (index.frames[frameId] !== documentId) return false;

@@ -6,8 +6,11 @@ const sleep = util.promisify(setTimeout);
 
 export const test = base.extend<{
   context: BrowserContext;
+  /** ブラウザに渡す追加の引数。機能フラグなど */
+  browserArgs: string[];
 }>({
-  context: async ({ browser }, use) => {
+  browserArgs: [[], { option: true }],
+  context: async ({ browser, browserArgs }, use) => {
     const extensionPath = path.resolve(
       import.meta.dirname,
       `../dist-${browser.browserType().name()}`,
@@ -17,6 +20,7 @@ export const test = base.extend<{
       args: [
         `--disable-extensions-except=${extensionPath}`,
         `--load-extension=${extensionPath}`,
+        ...browserArgs,
       ],
     });
     await use(context);

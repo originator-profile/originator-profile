@@ -13,6 +13,8 @@ import type { VerificationEntry, VerificationSubject } from "./types";
 type Frame = {
   tabId: number;
   frameId: number;
+  parentFrameId?: number;
+  frameType?: chrome.extensionTypes.FrameType;
   documentId: string;
   documentLifecycle: chrome.extensionTypes.DocumentLifecycle;
 };
@@ -221,6 +223,41 @@ describe("setVerificationEntry", () => {
       ),
     ).toBe(false);
     expect(fake.storage.has(documentKey("fenced"))).toBe(false);
+  });
+
+  test("fenced frame の中の iframe の結果も保持しない", async () => {
+    const fake = fakeChrome();
+    const frame = (
+      frameId: number,
+      parentFrameId: number,
+      frameType: chrome.extensionTypes.FrameType,
+      documentId: string,
+    ): Frame => ({
+      tabId: 1,
+      frameId,
+      parentFrameId,
+      frameType,
+      documentId,
+      documentLifecycle: "active",
+    });
+    fake.frames.push(
+      frame(0, -1, "outermost_frame", "top"),
+      frame(3, 0, "fenced_frame", "fenced"),
+      frame(4, 3, "sub_frame", "inner"),
+      frame(5, 0, "sub_frame", "plain"),
+    );
+    await trackDocument(1, 4, "inner", "https://www.example.org");
+    await trackDocument(1, 5, "plain", "https://www.example.org");
+
+    expect(
+      await setVerificationEntry(
+        unverified({ ...subject(1, 4, "inner"), parentFrameId: 3 }),
+      ),
+    ).toBe(false);
+    expect(fake.storage.has(documentKey("inner"))).toBe(false);
+    expect(await setVerificationEntry(unverified(subject(1, 5, "plain")))).toBe(
+      true,
+    );
   });
 
   test("容量が足りなければ表示中でないタブのサブフレームから追い出す", async () => {
