@@ -4,13 +4,11 @@ import {
 } from "@originator-profile/extension-common";
 import type { TabView } from "./tab-view";
 
-type Ready = Extract<TabView, { state: "ready" }>;
-
 /** ランチャーアイコンの種類。画像のファイル名 `icons/<icon>-<size>.png` に用いる */
 export type LauncherIcon =
-  /** Site Profile かページ本体のコンテンツを確認でき、無効なものが無い */
+  /** Site Profile か CA のどれかを確認でき、検証の失敗が 1 つも無い */
   | "level-2"
-  /** 出どころが無いか、埋め込みのコンテンツにだけあるか、無効なものがある */
+  /** Site Profile も CA も無いか、検証の失敗がある */
   | "level-1";
 
 /** ランチャーアイコンとツールチップ */
@@ -19,6 +17,8 @@ export type Launcher = {
   /** ツールチップの文言のキー */
   tooltip: string;
 };
+
+type Ready = Extract<TabView, { state: "ready" }>;
 
 const failed: Launcher = { icon: "level-1", tooltip: "Launcher_Failed" };
 
@@ -39,9 +39,10 @@ export function siteProfileRemainingOf(
 /**
  * ランチャーアイコンとツールチップを決める
  *
- * Site Profile かトップレベル文書の検証に失敗していれば、ほかに確認できたものが
- * あってもレベル1にする。失敗が無ければ、検証が終わるまで決めない。ただし
- * Site Profile が期限を過ぎても確定しなければ、取得できなかったとしてレベル1にする。
+ * サブフレームの文書も含めて判定する。どれかの検証に失敗していれば、ほかに確認
+ * できたものがあってもレベル1にする。失敗が無ければ、すべての文書の検証が
+ * 終わるまで決めない。ただし Site Profile が期限を過ぎても確定しなければ、
+ * 取得できなかったとしてレベル1にする。
  * @param view タブの表示
  * @param options.siteProfileOverdue Site Profile が期限を過ぎても確定していないか
  * @returns 決められなければ undefined
@@ -58,26 +59,25 @@ export function launcherOf(
 }
 
 /**
- * 検証に失敗の無いタブの、ランチャーアイコンとツールチップを、トップレベル文書で
- * 確認できたもので上から順に判定して決める
+ * 検証に失敗の無いタブの、ランチャーアイコンとツールチップを、確認できたもので
+ * 上から順に判定して決める。サブフレームのコンテンツはメイン以外のコンテンツと
+ * して扱う
  */
 function confirmedLauncherOf({ site, contents }: Ready): Launcher {
   const hasSite = site.state !== "absent";
   const hasMain = contents.some(({ main }) => main);
-  const hasPageContent = contents.some(({ frames }) =>
-    frames.some(({ frameType }) => frameType === "outermost_frame"),
-  );
+  const hasContent = contents.length > 0;
 
   if (hasSite && hasMain) {
-    return { icon: "level-2", tooltip: "Launcher_SiteAndMain" };
+    return { icon: "level-2", tooltip: "Launcher_SiteAndProviders" };
+  }
+  if (hasSite && hasContent) {
+    return { icon: "level-2", tooltip: "Launcher_SiteAndSomeProviders" };
   }
   if (hasSite) return { icon: "level-2", tooltip: "Launcher_SiteOnly" };
-  if (hasMain) return { icon: "level-2", tooltip: "Launcher_MainOnly" };
-  if (hasPageContent) {
-    return { icon: "level-2", tooltip: "Launcher_PageContentOnly" };
+  if (hasMain) return { icon: "level-2", tooltip: "Launcher_ProvidersOnly" };
+  if (hasContent) {
+    return { icon: "level-2", tooltip: "Launcher_SomeProvidersOnly" };
   }
-  if (contents.length > 0) {
-    return { icon: "level-1", tooltip: "Launcher_EmbeddedOnly" };
-  }
-  return { icon: "level-1", tooltip: "Launcher_NoOrigin" };
+  return { icon: "level-1", tooltip: "Launcher_NoInformation" };
 }

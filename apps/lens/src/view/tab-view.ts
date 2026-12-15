@@ -48,7 +48,7 @@ export type TabView =
       /** 検証に成功した発信者。PA 発行者の組織を引くのに用いる */
       originators: OriginatorPayload[];
       /**
-       * Site Profile を取得できなかったか、Site Profile かトップレベル文書の検証に
+       * Site Profile を取得できなかったか、Site Profile かいずれかの文書の検証に
        * 失敗したか、検証し直さないまま結果が無効になった
        */
       failed: boolean;
@@ -59,22 +59,29 @@ export type TabView =
 type Settled = Extract<VerificationEntry, { state: "settled" }>;
 
 /**
+ * タブの文書の検証の状態
+ *
+ * NOTE: fenced frame 中の CAS の検証結果を、埋め込み側の文書の検証結果に含めて
+ * 提示してはならない
+ */
+const documentFramesOf = (subscribed: SubscribedTabVerification) =>
+  (subscribed.verification?.frames ?? []).filter(
+    ({ frame }) => frame.frameType !== "fenced_frame",
+  );
+
+/**
  * 利用者に提示する文書。トップレベル文書を先頭とする
  *
  * 結果の確定した文書と、検証が始まっているトップレベル文書を含める。文書の結果は
  * 文書ごとに届くため、まだ確定していないサブフレームの文書は確定してから加わる。
  * content script の届かない文書 (拡張機能のページなど) は結果を持たないため含まれない。
- *
- * NOTE: fenced frame 中の CAS の検証結果を、埋め込み側の文書の検証結果に含めて
- * 提示してはならない
  */
 function presentedFrames(subscribed: SubscribedTabVerification) {
-  const frames = (subscribed.verification?.frames ?? []).filter(
+  const frames = documentFramesOf(subscribed).filter(
     ({ frame, entry }) =>
-      frame.frameType !== "fenced_frame" &&
-      (entry?.state === "settled" ||
-        entry?.state === "invalidated" ||
-        (frame.frameType === "outermost_frame" && entry !== undefined)),
+      entry?.state === "settled" ||
+      entry?.state === "invalidated" ||
+      (frame.frameType === "outermost_frame" && entry !== undefined),
   );
   const isTop = ({ frame }: FrameVerification) =>
     frame.frameType === "outermost_frame";
@@ -257,7 +264,7 @@ const contentsOfDocuments = (documents: Documents) =>
 
 /**
  * @param documents 提示する文書の検証の状態
- * @param frames 検証の失敗と終わっていないことを判定する文書の検証の状態
+ * @param frames タブの文書の検証の状態。確定していない文書も含む
  */
 function readyOf(
   tabId: number,
@@ -320,6 +327,6 @@ export function tabViewOf(
     site,
     documents,
     registry,
-    frames.filter(({ frame }) => frame.frameType === "outermost_frame"),
+    subscribed.reachable ? documentFramesOf(subscribed) : [],
   );
 }
