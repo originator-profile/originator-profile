@@ -28,6 +28,8 @@ type TestFixtures = {
   missingSiteProfile: void;
   /** Site Profile の取得がサーバーのエラーで失敗する */
   unavailableSiteProfile: void;
+  /** Site Profile の取得が終わらない */
+  hangingSiteProfile: void;
   evilSiteProfile: (
     key: { publicKey: Jwk },
     issuer: string,
@@ -215,6 +217,17 @@ export const test = base.extend<TestFixtures>({
   unavailableSiteProfile: async ({ page }: { page: Page }, use) => {
     await setupRoute(page, null, 500);
     await use(undefined);
+    await cleanupRoute(page);
+  },
+  hangingSiteProfile: async ({ page }: { page: Page }, use) => {
+    const { promise: released, resolve: release } =
+      Promise.withResolvers<void>();
+    await page.route(WELL_KKNOWN_SP_URL, async (route) => {
+      await released;
+      await route.abort().catch(() => {});
+    });
+    await use(undefined);
+    release();
     await cleanupRoute(page);
   },
   evilSiteProfile: async ({ page }: { page: Page }, use) => {

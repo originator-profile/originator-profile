@@ -224,6 +224,27 @@ test("Site Profile を取得できなければ、コンテンツが有効でも�
     .toBe("出どころを確認できませんでした");
 });
 
+test("Site Profile が 10 秒たっても確定しなければ、確認できなかったことを示す", async ({
+  context,
+  page,
+  hangingSiteProfile: _,
+  validCredentials,
+  credentialsPage,
+}) => {
+  test.setTimeout(30_000);
+  await validCredentials(
+    { privateKey, publicKey },
+    credentialsPage.contents,
+    credentialsPage.issuer,
+    credentialsPage.holder,
+  );
+  await page.goto(credentialsPage.endpoint);
+
+  await expect
+    .poll(() => launcherTitleOf(context), { timeout: 15_000 })
+    .toBe("出どころを確認できませんでした");
+});
+
 test("出どころの情報が無ければ、そのことを示す", async ({
   context,
   page,

@@ -2,7 +2,11 @@ import {
   readTabVerification,
   type VerificationEntry,
 } from "@originator-profile/extension-common";
-import { launcherOf, type LauncherIcon } from "../view/launcher";
+import {
+  launcherOf,
+  siteProfileRemainingOf,
+  type LauncherIcon,
+} from "../view/launcher";
 import { tabViewOf } from "../view/tab-view";
 
 const DOCUMENT_PREFIX = "verification:document:";
@@ -30,6 +34,27 @@ const setIcon = (tabId: number, icon: LauncherIcon) =>
   });
 
 /**
+ * タブごとの、Site Profile の期限に判定し直すタイマー
+ *
+ * NOTE: 期限を過ぎても検証結果ストアは変わらないため、判定し直す契機を自分で作る
+ */
+const deadlines = new Map<number, ReturnType<typeof setTimeout>>();
+
+/** Site Profile の期限が来たら判定し直す。それまでのタイマーは取り消す */
+function updateAt(tabId: number, delay: number) {
+  clearTimeout(deadlines.get(tabId));
+  deadlines.set(
+    tabId,
+    setTimeout(() => {
+      deadlines.delete(tabId);
+      void updateLauncher(tabId).catch((error: unknown) => {
+        console.warn(`Failed to update the launcher for tab ${tabId}:`, error);
+      });
+    }, delay),
+  );
+}
+
+/**
  * ランチャーアイコンとツールチップを、タブの検証の状態に合わせる
  *
  * 検証の結果が確定していなければ、アイコンもツールチップも変えない。ページを遷移
@@ -46,7 +71,14 @@ async function updateLauncher(tabId: number): Promise<void> {
     verification,
     reachable: verification.frames.map(({ frame }) => frame.documentId),
   });
-  const launcher = launcherOf(view);
+  const remaining = siteProfileRemainingOf(
+    verification.siteProfile,
+    new Date(),
+  );
+  if (remaining !== undefined && remaining > 0) updateAt(tabId, remaining);
+  const launcher = launcherOf(view, {
+    siteProfileOverdue: remaining !== undefined && remaining <= 0,
+  });
   if (!launcher) return;
   const { icon, tooltip } = launcher;
   await Promise.all([
@@ -79,8 +111,8 @@ async function affectedTabIds(
 }
 
 /**
- * 検証結果ストアの変化を受けて、ランチャーアイコンとツールチップを更新する
- * (Service Worker で呼ぶ)
+ * 検証結果ストアの変化と Site Profile の期限を受けて、ランチャーアイコンと
+ * ツールチップを更新する (Service Worker で呼ぶ)
  */
 export function setupLauncher() {
   chrome.storage.onChanged.addListener(async (changes, area) => {
@@ -90,5 +122,9 @@ export function setupLauncher() {
         console.warn(`Failed to update the launcher for tab ${tabId}:`, error);
       });
     }
+  });
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    clearTimeout(deadlines.get(tabId));
+    deadlines.delete(tabId);
   });
 }

@@ -1,8 +1,14 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Content } from "./contents";
-import { launcherOf } from "./launcher";
+import { launcherOf, siteProfileRemainingOf } from "./launcher";
 import type { SiteView, TabView } from "./tab-view";
-import { subFrame, topFrame } from "./test-fixtures";
+import { origin, subFrame, topFrame } from "./test-fixtures";
+
+// NOTE: extension-common が読み込む webextension-polyfill は、拡張機能の外では
+// 読み込みを拒む。拡張機能の中に見せかける
+vi.hoisted(() => {
+  Object.assign(globalThis, { chrome: { runtime: { id: "test" } } });
+});
 
 type Ready = Extract<TabView, { state: "ready" }>;
 
@@ -99,5 +105,39 @@ describe("launcherOf", () => {
     ],
   ])("%s なら決めない", (_, tab) => {
     expect(launcherOf(tab)).toBeUndefined();
+  });
+
+  test("Site Profile が期限を過ぎても確定しなければ、読み込み中でも確認できなかったとする", () => {
+    expect(
+      launcherOf({ state: "loading" }, { siteProfileOverdue: true }),
+    ).toEqual({ icon: "level-1", tooltip: "Launcher_Failed" });
+  });
+});
+
+describe("siteProfileRemainingOf", () => {
+  const now = new Date("2026-12-15T00:00:10.000Z");
+  const verifying = (startedAt: string) =>
+    ({ state: "verifying", origin, startedAt }) as const;
+
+  test("検証中なら、取得を始めてから 10 秒までの残り時間を返す", () => {
+    expect(
+      siteProfileRemainingOf(verifying("2026-12-15T00:00:07.000Z"), now),
+    ).toBe(7_000);
+    expect(
+      siteProfileRemainingOf(verifying("2026-12-15T00:00:00.000Z"), now),
+    ).toBe(0);
+    expect(
+      siteProfileRemainingOf(verifying("2026-12-14T23:59:58.000Z"), now),
+    ).toBe(-2_000);
+  });
+
+  test("検証中でなければ返さない", () => {
+    expect(siteProfileRemainingOf(undefined, now)).toBeUndefined();
+    expect(
+      siteProfileRemainingOf(
+        { state: "settled", origin, result: {} } as never,
+        now,
+      ),
+    ).toBeUndefined();
   });
 });
