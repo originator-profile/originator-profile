@@ -114,6 +114,7 @@ describe("tabViewOf", () => {
       }),
     );
     expect(view.state === "ready" && view.contents).toHaveLength(1);
+    expect(view).toMatchObject({ failed: false, pending: true });
   });
 
   test("運営者と提供者が異なれば、運営者を提示する", () => {
@@ -410,27 +411,6 @@ describe("tabViewOf", () => {
     },
   );
 
-  test("サブフレームの結果が無効になっても、失敗とも検証が終わっていないともしない", () => {
-    const view = tabViewOf(
-      1,
-      subscribed({
-        frames: [
-          { frame: topFrame, entry: settled(topFrame, topDocument) },
-          {
-            frame: subFrame,
-            entry: invalidated(settled(subFrame, adDocument("urn:uuid:ad"))),
-          },
-        ],
-        siteProfile: site(),
-      }),
-    );
-    expect(view).toMatchObject({
-      state: "ready",
-      failed: false,
-      pending: false,
-    });
-  });
-
   // NOTE: 失敗した文書のコンテンツは、ほかの文書の失敗の種類や並び順によらず
   // 提示しない (最初の失敗だけを見ると、後ろの失敗を見落とす)
   test.each([
@@ -443,7 +423,7 @@ describe("tabViewOf", () => {
       "ERR_ORIGINATOR_PROFILE_SET_INVALID",
     ],
   ])(
-    "サブフレームが %s と %s で失敗しても、成功したサブフレームのコンテンツだけを提示する",
+    "サブフレームが %s と %s で失敗したら、成功したサブフレームのコンテンツだけを提示し、失敗があることを示す",
     (first, second) => {
       const [a, b, c] = [
         subFrameOf("a", 1),
@@ -466,7 +446,7 @@ describe("tabViewOf", () => {
         `${publisher}:urn:uuid:article`,
         `${advertiser}:urn:uuid:c`,
       ]);
-      expect(view).toMatchObject({ failed: false });
+      expect(view).toMatchObject({ failed: true });
     },
   );
 
@@ -522,6 +502,65 @@ describe("tabViewOf", () => {
     ]);
   });
 
+  test.each(["Expired", "AllowedUrlChanged"] as const)(
+    "検証し直さない無効 (%s) は、失敗があることを示す",
+    (reason) => {
+      const view = tabViewOf(
+        1,
+        subscribed({
+          frames: [
+            { frame: topFrame, entry: settled(topFrame, topDocument) },
+            {
+              frame: subFrame,
+              entry: invalidated(
+                settled(subFrame, adDocument("urn:uuid:ad")),
+                InvalidationType[reason],
+              ),
+            },
+          ],
+          siteProfile: site(),
+        }),
+      );
+      expect(view).toMatchObject({
+        state: "ready",
+        failed: true,
+        pending: false,
+      });
+    },
+  );
+
+  test.each([
+    ["InputChanged", topFrame],
+    ["SiteProfileUpdated", topFrame],
+    ["InputChanged", subFrame],
+  ] as const)(
+    "検証し直すのを待つ無効 (%s) は、失敗とせず検証が終わっていないとする",
+    (reason, frame) => {
+      const entryOf = (f: typeof topFrame, document: unknown) =>
+        f === frame
+          ? invalidated(settled(f, document), InvalidationType[reason])
+          : settled(f, document);
+      const view = tabViewOf(
+        1,
+        subscribed({
+          frames: [
+            { frame: topFrame, entry: entryOf(topFrame, topDocument) },
+            {
+              frame: subFrame,
+              entry: entryOf(subFrame, adDocument("urn:uuid:ad")),
+            },
+          ],
+          siteProfile: site(),
+        }),
+      );
+      expect(view).toMatchObject({
+        state: "ready",
+        failed: false,
+        pending: true,
+      });
+    },
+  );
+
   test("レジストリの検証に失敗すれば、どのコンテンツも提示しない", () => {
     const code = "ERR_ORIGINATOR_PROFILE_SET_VERIFY_FAILED";
     const view = tabViewOf(
@@ -566,6 +605,38 @@ describe("tabViewOf", () => {
       }),
     );
     expect(view.state === "ready" && view.contents).toHaveLength(1);
+  });
+
+  test("fenced frame の文書は、失敗も検証中も数えない", () => {
+    const [failed, verifying] = [
+      { ...subFrameOf("failed", 1), frameType: "fenced_frame" as const },
+      { ...subFrameOf("verifying", 2), frameType: "fenced_frame" as const },
+    ];
+    const view = tabViewOf(
+      1,
+      subscribed({
+        frames: [
+          { frame: topFrame, entry: settled(topFrame, topDocument) },
+          {
+            frame: failed,
+            entry: settled(
+              failed,
+              failure("ERR_ORIGINATOR_PROFILE_SET_INVALID"),
+            ),
+          },
+          {
+            frame: verifying,
+            entry: { state: "verifying", subject: verifying } as never,
+          },
+        ],
+        siteProfile: site(),
+      }),
+    );
+    expect(view).toMatchObject({
+      state: "ready",
+      failed: false,
+      pending: false,
+    });
   });
 });
 
