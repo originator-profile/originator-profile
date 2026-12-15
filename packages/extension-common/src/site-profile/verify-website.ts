@@ -75,3 +75,20 @@ export function isSiteProfileFetchError(problem?: ProblemDetails): boolean {
     code === SiteProfileFetchInvalid.code
   );
 }
+
+/**
+ * Site Profile が置かれていないことを表す問題か。
+ *
+ * 404 と 410 の応答だけを、置かれていないとみなす。そのほかの HTTP のエラー、
+ * 通信の失敗、中身の不正は、取得できなかったものとして区別する。
+ *
+ * NOTE: HTTP のステータスは、取得の失敗の detail (`HTTP status code <n>`) からしか
+ * 読めない (presentation の fetchSiteProfile)
+ */
+export function isSiteProfileNotFound(problem?: ProblemDetails): boolean {
+  return (
+    problem !== undefined &&
+    codeOf(problem.type) === SiteProfileFetchFailed.code &&
+    /^HTTP status code (404|410)$/.test(problem.detail ?? "")
+  );
+}

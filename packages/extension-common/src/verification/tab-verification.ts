@@ -135,8 +135,13 @@ export function requestTabVerification(
   });
 }
 
-/** トップレベル文書の Site Profile の検証結果を待つ上限 (ミリ秒) */
-const SITE_PROFILE_TIMEOUT_MS = 10_000;
+/**
+ * トップレベル文書の Site Profile の検証結果を待つ上限 (ミリ秒)
+ *
+ * Site Profile は素朴な JSON の応答なので、遅い回線でもこの時間を過ぎて確定しない
+ * ことは、取得できなかったものとみなす
+ */
+export const SITE_PROFILE_TIMEOUT_MS = 10_000;
 
 /**
  * タブのトップレベル文書のオリジンの Site Profile の検証結果を待って読む
