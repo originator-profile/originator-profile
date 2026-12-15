@@ -19,18 +19,29 @@ export type Launcher = {
 /**
  * ランチャーアイコンとツールチップを決める
  *
- * トップレベル文書を対象に、上から順に判定して決める。Site Profile かトップレベル
- * 文書の検証に失敗していれば、ほかに確認できたものがあってもレベル1にする。
+ * Site Profile かトップレベル文書の検証に失敗していれば、ほかに確認できたものが
+ * あってもレベル1にする。失敗が無ければ、検証が終わるまで決めない。
  * @param view タブの表示
+ * @returns 決められなければ undefined
  */
-export function launcherOf({ site, contents, failed }: Ready): Launcher {
+export function launcherOf(view: TabView): Launcher | undefined {
+  if (view.state !== "ready") return undefined;
+  if (view.failed) return { icon: "level-1", tooltip: "Launcher_Failed" };
+  if (view.pending) return undefined;
+  return confirmedLauncherOf(view);
+}
+
+/**
+ * 検証に失敗の無いタブの、ランチャーアイコンとツールチップを、トップレベル文書で
+ * 確認できたもので上から順に判定して決める
+ */
+function confirmedLauncherOf({ site, contents }: Ready): Launcher {
   const hasSite = site.state !== "absent";
   const hasMain = contents.some(({ main }) => main);
   const hasPageContent = contents.some(({ frames }) =>
     frames.some(({ frameType }) => frameType === "outermost_frame"),
   );
 
-  if (failed) return { icon: "level-1", tooltip: "Launcher_Failed" };
   if (hasSite && hasMain) {
     return { icon: "level-2", tooltip: "Launcher_SiteAndMain" };
   }

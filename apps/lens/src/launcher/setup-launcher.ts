@@ -45,14 +45,15 @@ async function updateLauncher(tabId: number): Promise<void> {
     verification,
     reachable: verification.frames.map(({ frame }) => frame.documentId),
   });
-  if (view.state !== "ready") {
+  const launcher = launcherOf(view);
+  if (!launcher) {
     await chrome.action.setTitle({
       tabId,
       title: chrome.i18n.getMessage("extensionName"),
     });
     return;
   }
-  const { icon, tooltip } = launcherOf(view);
+  const { icon, tooltip } = launcher;
   await Promise.all([
     setIcon(tabId, icon),
     chrome.action.setTitle({ tabId, title: chrome.i18n.getMessage(tooltip) }),

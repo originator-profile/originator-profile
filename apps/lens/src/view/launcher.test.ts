@@ -17,10 +17,12 @@ const view = ({
   site = { state: "absent" },
   contents = [],
   failed = false,
+  pending = false,
 }: {
   site?: SiteView;
   contents?: Content[];
   failed?: boolean;
+  pending?: boolean;
 }): Ready => ({
   state: "ready",
   tabId: 1,
@@ -29,6 +31,7 @@ const view = ({
   issuers: new Map(),
   originators: [],
   failed,
+  pending,
 });
 
 const present: SiteView = {
@@ -79,7 +82,22 @@ describe("launcherOf", () => {
       view({}),
       { icon: "level-1", tooltip: "Launcher_NoOrigin" },
     ],
+    [
+      "検証し直すのを待っていても、検証の失敗がある",
+      view({ failed: true, pending: true }),
+      { icon: "level-1", tooltip: "Launcher_Failed" },
+    ],
   ])("%s", (_, ready, expected) => {
     expect(launcherOf(ready)).toEqual(expected);
+  });
+
+  test.each([
+    ["読み込み中", { state: "loading" } as const],
+    [
+      "トップレベル文書を検証し直すのを待っている",
+      view({ site: present, contents: [content(true)], pending: true }),
+    ],
+  ])("%s なら決めない", (_, tab) => {
+    expect(launcherOf(tab)).toBeUndefined();
   });
 });

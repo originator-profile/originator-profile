@@ -1,5 +1,6 @@
 import { selectByLocale } from "@originator-profile/core";
 import {
+  InvalidationType,
   isSiteProfileFetchError,
   isTopFrameUnreachable,
   type FrameVerification,
@@ -46,8 +47,13 @@ export type TabView =
       issuers: Map<string, Organization>;
       /** 検証に成功した発信者。PA 発行者の組織を引くのに用いる */
       originators: OriginatorPayload[];
-      /** Site Profile かトップレベル文書の検証に失敗したか、結果が無効になった */
+      /**
+       * Site Profile かトップレベル文書の検証に失敗したか、検証し直さないまま結果が
+       * 無効になった
+       */
       failed: boolean;
+      /** 検証の終わっていない文書がある。検証し直すのを待つ無効も含む */
+      pending: boolean;
     };
 
 type Settled = Extract<VerificationEntry, { state: "settled" }>;
@@ -84,6 +90,29 @@ function documentOf(entry?: VerificationEntry): Settled | null | undefined {
   if (entry?.state !== "settled") return undefined;
   return entry.result.status ? entry : null;
 }
+
+/**
+ * 検証し直すまでのあいだだけ無効な結果か
+ *
+ * 検証した要素が変わったか Site Profile を取得し直したときは、無効にしてすぐ
+ * 検証し直す。時刻の境界を過ぎたときと allowedUrl の評価が変わったときは
+ * 検証し直さない
+ */
+const isRevalidating = (entry?: VerificationEntry) =>
+  entry?.state === "invalidated" &&
+  (entry.reason.type === InvalidationType.InputChanged ||
+    entry.reason.type === InvalidationType.SiteProfileUpdated);
+
+/** 検証の終わっていない文書か */
+const isPending = (entry?: VerificationEntry) =>
+  entry?.state === "unverified" ||
+  entry?.state === "verifying" ||
+  isRevalidating(entry);
+
+/** 検証に失敗した文書か */
+const isFailed = (entry?: VerificationEntry) =>
+  (entry?.state === "settled" && !entry.result.status) ||
+  (entry?.state === "invalidated" && !isRevalidating(entry));
 
 /** Web サイトの検証の状態 */
 type SiteState =
@@ -210,11 +239,16 @@ const contentsOfDocuments = (documents: Documents) =>
     ),
   );
 
+/**
+ * @param documents 提示する文書の検証の状態
+ * @param frames 検証の失敗と終わっていないことを判定する文書の検証の状態
+ */
 function readyOf(
   tabId: number,
   site: SiteState,
   documents: Documents,
   registry: RegistryEntry | undefined,
+  frames: FrameVerification[],
 ): TabView {
   const originators = [
     ...originatorsOf([
@@ -231,7 +265,9 @@ function readyOf(
     contents,
     issuers: issuersOf(contents, originators),
     originators,
-    failed: site.state === "failed" || documents[0] === null,
+    failed:
+      site.state === "failed" || frames.some(({ entry }) => isFailed(entry)),
+    pending: frames.some(({ entry }) => isPending(entry)),
   };
 }
 
@@ -250,7 +286,7 @@ export function tabViewOf(
   subscribed: SubscribedTabVerification,
 ): TabView {
   if (isTopFrameUnreachable(subscribed)) {
-    return readyOf(tabId, { state: "absent" }, [], undefined);
+    return readyOf(tabId, { state: "absent" }, [], undefined, []);
   }
   const site = siteStateOf(subscribed);
   const frames = subscribed.reachable ? presentedFrames(subscribed) : [];
@@ -262,5 +298,11 @@ export function tabViewOf(
       entry?.state === "settled" ? entry.subject.origin : undefined;
     return { state: "loading", origin };
   }
-  return readyOf(tabId, site, documents, registry);
+  return readyOf(
+    tabId,
+    site,
+    documents,
+    registry,
+    frames.filter(({ frame }) => frame.frameType === "outermost_frame"),
+  );
 }
