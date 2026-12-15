@@ -32,8 +32,9 @@ const setIcon = (tabId: number, icon: LauncherIcon) =>
 /**
  * ランチャーアイコンとツールチップを、タブの検証の状態に合わせる
  *
- * 検証の結果が確定していなければ、アイコンは変えない。ページを遷移するとブラウザが
- * アイコンを既定 (レベル1) に戻すため、遷移した後は確定するまでレベル1になる。
+ * 検証の結果が確定していなければ、アイコンもツールチップも変えない。ページを遷移
+ * するとブラウザがどちらも既定 (レベル1、拡張機能名) に戻すため、遷移した後は
+ * 確定するまで既定になる。
  *
  * NOTE: 確定するまで前のページのアイコンを保ってはならない。検証が走らないページや
  * 確定しないページに、前のページの結果が残る
@@ -46,13 +47,7 @@ async function updateLauncher(tabId: number): Promise<void> {
     reachable: verification.frames.map(({ frame }) => frame.documentId),
   });
   const launcher = launcherOf(view);
-  if (!launcher) {
-    await chrome.action.setTitle({
-      tabId,
-      title: chrome.i18n.getMessage("extensionName"),
-    });
-    return;
-  }
+  if (!launcher) return;
   const { icon, tooltip } = launcher;
   await Promise.all([
     setIcon(tabId, icon),

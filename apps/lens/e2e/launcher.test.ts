@@ -54,6 +54,28 @@ async function recordLauncherIcons(context: BrowserContext) {
     );
 }
 
+/**
+ * Service Worker がランチャーアイコンに設定するツールチップを記録し始める
+ * @returns それまでに記録したツールチップを得る関数
+ */
+async function recordLauncherTitles(context: BrowserContext) {
+  const worker = await backgroundWorkerOf(context);
+  await worker.evaluate(() => {
+    const scope = globalThis as { launcherTitles?: string[] };
+    const titles: string[] = [];
+    scope.launcherTitles = titles;
+    const setTitle = chrome.action.setTitle.bind(chrome.action);
+    chrome.action.setTitle = (details: chrome.action.TitleDetails) => {
+      titles.push(details.title);
+      return setTitle(details);
+    };
+  });
+  return () =>
+    worker.evaluate(
+      () => (globalThis as { launcherTitles?: string[] }).launcherTitles ?? [],
+    );
+}
+
 test("Site Profile とメインのコンテンツを確認できれば、両方を確認できることを示す", async ({
   context,
   page,
@@ -109,6 +131,37 @@ test("検証が走らないページに移ったら、前のページのアイ�
   await page.waitForTimeout(500);
 
   expect(await launcherIcons()).toEqual([]);
+});
+
+test("検証が確定するまではツールチップを設定しない", async ({
+  context,
+  page,
+  validSiteProfile,
+  validCredentials,
+  credentialsPage,
+}) => {
+  await validSiteProfile(
+    { privateKey, publicKey },
+    credentialsPage.issuer,
+    credentialsPage.holder,
+  );
+  await validCredentials(
+    { privateKey, publicKey },
+    credentialsPage.contents,
+    credentialsPage.issuer,
+    credentialsPage.holder,
+  );
+  await page.goto(credentialsPage.endpoint);
+  const title = "サイト運営者とページ本体の出どころを確認できます";
+  await expect.poll(() => launcherTitleOf(context)).toBe(title);
+  const launcherTitles = await recordLauncherTitles(context);
+
+  // NOTE: 遷移した後の既定のツールチップは、ブラウザが戻す
+  await page.reload();
+  await expect.poll(() => launcherTitleOf(context)).toBe(title);
+  await page.waitForTimeout(500);
+
+  expect(new Set(await launcherTitles())).toEqual(new Set([title]));
 });
 
 test("メインのコンテンツだけを確認できれば、サイト運営者を確認できないことを示す", async ({
