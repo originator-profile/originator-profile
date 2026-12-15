@@ -9,6 +9,7 @@ import {
   document,
   failure,
   originator,
+  problem,
   settled,
   subFrame,
   subscribed,
@@ -53,6 +54,15 @@ const adDocument = (id: string) =>
 
 const keysOf = (view: ReturnType<typeof tabViewOf>) =>
   view.state === "ready" ? view.contents.map(({ key }) => key) : undefined;
+
+/**
+ * Site Profile の取得に失敗したときの検証結果
+ * @param detail 失敗の詳細。置いていなければ `HTTP status code 404`
+ */
+const siteProfileFetchFailed = (detail: string) => ({
+  ...failure("ERR_SITE_PROFILE_FETCH_FAILED"),
+  errors: [{ ...problem("ERR_SITE_PROFILE_FETCH_FAILED"), detail }],
+});
 
 /**
  * 結果を無効にする
@@ -219,7 +229,7 @@ describe("tabViewOf", () => {
             entry: settled(topFrame, topDocument, { usesSiteProfile: false }),
           },
         ],
-        siteProfile: failure("ERR_SITE_PROFILE_FETCH_FAILED"),
+        siteProfile: siteProfileFetchFailed("HTTP status code 404"),
       }),
     );
     expect(view).toMatchObject({
@@ -228,6 +238,30 @@ describe("tabViewOf", () => {
       failed: false,
     });
   });
+
+  test.each(["HTTP status code 500", "Failed to fetch"])(
+    "Site Profile を取得できなければ (%s)、運営者を確認できないとし、失敗があることを示し、コンテンツは提示する",
+    (detail) => {
+      const view = tabViewOf(
+        1,
+        subscribed({
+          frames: [
+            {
+              frame: topFrame,
+              entry: settled(topFrame, topDocument, { usesSiteProfile: false }),
+            },
+          ],
+          siteProfile: siteProfileFetchFailed(detail),
+        }),
+      );
+      expect(view).toMatchObject({
+        state: "ready",
+        site: { state: "absent" },
+        failed: true,
+      });
+      expect(keysOf(view)).toEqual([`${publisher}:urn:uuid:article`]);
+    },
+  );
 
   test.each(["ERR_SITE_PROFILE_VERIFY_FAILED", "ERR_SITE_PROFILE_INVALID"])(
     "Site Profile が %s なら運営者を確認できないとし、コンテンツは提示する",
@@ -286,7 +320,7 @@ describe("tabViewOf", () => {
             }),
           },
         ],
-        siteProfile: failure("ERR_SITE_PROFILE_FETCH_FAILED"),
+        siteProfile: siteProfileFetchFailed("HTTP status code 404"),
       }),
     );
     expect(view).toMatchObject({

@@ -26,6 +26,8 @@ type TestFixtures = {
   ) => Promise<void>;
   invalidSiteProfile: void;
   missingSiteProfile: void;
+  /** Site Profile の取得がサーバーのエラーで失敗する */
+  unavailableSiteProfile: void;
   evilSiteProfile: (
     key: { publicKey: Jwk },
     issuer: string,
@@ -207,6 +209,11 @@ export const test = base.extend<TestFixtures>({
   },
   missingSiteProfile: async ({ page }: { page: Page }, use) => {
     await setupRoute(page, null, 404);
+    await use(undefined);
+    await cleanupRoute(page);
+  },
+  unavailableSiteProfile: async ({ page }: { page: Page }, use) => {
+    await setupRoute(page, null, 500);
     await use(undefined);
     await cleanupRoute(page);
   },

@@ -204,6 +204,26 @@ test("Site Profile が無効なら、コンテンツが有効でも確認でき�
     .toBe("出どころを確認できませんでした");
 });
 
+test("Site Profile を取得できなければ、コンテンツが有効でも確認できなかったことを示す", async ({
+  context,
+  page,
+  unavailableSiteProfile: _,
+  validCredentials,
+  credentialsPage,
+}) => {
+  await validCredentials(
+    { privateKey, publicKey },
+    credentialsPage.contents,
+    credentialsPage.issuer,
+    credentialsPage.holder,
+  );
+  await page.goto(credentialsPage.endpoint);
+
+  await expect
+    .poll(() => launcherTitleOf(context))
+    .toBe("出どころを確認できませんでした");
+});
+
 test("出どころの情報が無ければ、そのことを示す", async ({
   context,
   page,

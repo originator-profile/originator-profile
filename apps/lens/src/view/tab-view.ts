@@ -1,7 +1,7 @@
 import { selectByLocale } from "@originator-profile/core";
 import {
   InvalidationType,
-  isSiteProfileFetchError,
+  isSiteProfileNotFound,
   isTopFrameUnreachable,
   type FrameVerification,
   type RegistryEntry,
@@ -48,8 +48,8 @@ export type TabView =
       /** 検証に成功した発信者。PA 発行者の組織を引くのに用いる */
       originators: OriginatorPayload[];
       /**
-       * Site Profile かトップレベル文書の検証に失敗したか、検証し直さないまま結果が
-       * 無効になった
+       * Site Profile を取得できなかったか、Site Profile かトップレベル文書の検証に
+       * 失敗したか、検証し直さないまま結果が無効になった
        */
       failed: boolean;
       /** 検証の終わっていない文書がある。検証し直すのを待つ無効も含む */
@@ -122,9 +122,9 @@ type SiteState =
       /** Site Profile の検証に用いた発信者 */
       originators: OriginatorPayload[];
     }
-  /** Site Profile を置いていないか、取得できなかった */
+  /** Site Profile を置いていない */
   | { state: "absent" }
-  /** 検証に失敗したか、結果が無効になった */
+  /** 取得できなかったか、検証に失敗したか、結果が無効になった */
   | { state: "failed" };
 
 /**
@@ -147,7 +147,7 @@ function siteStateOf(
       originators: result.outcome.originators,
     };
   }
-  return isSiteProfileFetchError(result.errors[0])
+  return isSiteProfileNotFound(result.errors[0])
     ? { state: "absent" }
     : { state: "failed" };
 }
