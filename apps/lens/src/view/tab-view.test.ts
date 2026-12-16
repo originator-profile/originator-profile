@@ -734,4 +734,44 @@ describe("main プロパティの無い CA", () => {
       site: { state: "present" },
     });
   });
+
+  test("fenced frame の中の iframe の文書も、提示せず、失敗も検証中も数えない", () => {
+    const fenced = {
+      ...subFrameOf("fenced", 1),
+      frameType: "fenced_frame" as const,
+    };
+    const [failed, verifying, ad] = [
+      { ...subFrameOf("failed", 2), parentFrameId: 1 },
+      { ...subFrameOf("verifying", 3), parentFrameId: 1 },
+      { ...subFrameOf("ad", 4), parentFrameId: 1 },
+    ];
+    const view = tabViewOf(
+      1,
+      subscribed({
+        frames: [
+          { frame: topFrame, entry: settled(topFrame, topDocument) },
+          { frame: fenced },
+          {
+            frame: failed,
+            entry: settled(
+              failed,
+              failure("ERR_ORIGINATOR_PROFILE_SET_INVALID"),
+            ),
+          },
+          {
+            frame: verifying,
+            entry: { state: "verifying", subject: verifying } as never,
+          },
+          { frame: ad, entry: settled(ad, adDocument("urn:uuid:ad")) },
+        ],
+        siteProfile: site(),
+      }),
+    );
+    expect(view).toMatchObject({
+      state: "ready",
+      failed: false,
+      pending: false,
+    });
+    expect(keysOf(view)).toEqual([`${publisher}:urn:uuid:article`]);
+  });
 });

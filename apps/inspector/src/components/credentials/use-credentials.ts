@@ -1,5 +1,6 @@
 import {
   deduplicateCas,
+  isInFencedFrame,
   isTopFrameUnreachable,
   registrySource,
   siteProfileSource,
@@ -164,9 +165,10 @@ function toVerifiedCredentials(
  * 提示してはならない
  */
 function presentedFrames(subscribed: SubscribedTabVerification) {
+  const all = (subscribed.verification?.frames ?? []).map(({ frame }) => frame);
   const frames = (subscribed.verification?.frames ?? []).filter(
     ({ frame, entry }) =>
-      frame.frameType !== "fenced_frame" &&
+      !isInFencedFrame(frame, all) &&
       (entry?.state === "settled" ||
         entry?.state === "invalidated" ||
         (frame.frameType === "outermost_frame" && entry !== undefined)),

@@ -1,6 +1,7 @@
 import { selectByLocale } from "@originator-profile/core";
 import {
   InvalidationType,
+  isInFencedFrame,
   isSiteProfileNotFound,
   isTopFrameUnreachable,
   type FrameVerification,
@@ -64,10 +65,11 @@ type Settled = Extract<VerificationEntry, { state: "settled" }>;
  * NOTE: fenced frame 中の CAS の検証結果を、埋め込み側の文書の検証結果に含めて
  * 提示してはならない
  */
-const documentFramesOf = (subscribed: SubscribedTabVerification) =>
-  (subscribed.verification?.frames ?? []).filter(
-    ({ frame }) => frame.frameType !== "fenced_frame",
-  );
+function documentFramesOf(subscribed: SubscribedTabVerification) {
+  const frames = subscribed.verification?.frames ?? [];
+  const all = frames.map(({ frame }) => frame);
+  return frames.filter(({ frame }) => !isInFencedFrame(frame, all));
+}
 
 /**
  * 利用者に提示する文書。トップレベル文書を先頭とする

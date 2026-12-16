@@ -10,6 +10,7 @@ export * from "./overlay/window-events";
 export * from "./rtb";
 export * from "./site-profile";
 export * from "./tab-badge/update-badge";
+export { isInFencedFrame } from "./utils/frames";
 export * from "./utils/navigation-state";
 export * from "./utils/persistent-map";
 export * from "./utils/problem-code";
