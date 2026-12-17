@@ -4,8 +4,13 @@ import { expect, test } from "@wordpress/e2e-test-utils-playwright";
 const failure =
   "CAの発行に失敗しました（2026-01-01 00:00）：CAサーバーから有効な発行結果を取得できなかったため、既存のCAを保持しました。";
 
-/** 発行失敗の状態を返す AJAX 応答を差し替え、送信内容を記録する */
-async function mockStatus(page: Page, state: { message: string | null }) {
+const warning =
+  "CAを発行しました（2026-01-01 00:00）。サイズの上限を超えた動画を、署名の対象に含めていません：video.mp4（120 MB、上限 100 MB）";
+
+type Status = { type: "error" | "warning" | null; message: string | null };
+
+/** 発行の失敗・警告の状態を返す AJAX 応答を差し替え、送信内容を記録する */
+async function mockStatus(page: Page, state: Status) {
   const requests: URLSearchParams[] = [];
   await page.route("**/admin-ajax.php", async (route) => {
     const body = new URLSearchParams(route.request().postData() || "");
@@ -17,7 +22,7 @@ async function mockStatus(page: Page, state: { message: string | null }) {
       contentType: "application/json",
       body: JSON.stringify({
         success: true,
-        data: { post_id: Number(body.get("post_id")), message: state.message },
+        data: { post_id: Number(body.get("post_id")), ...state },
       }),
     });
   });
@@ -28,7 +33,7 @@ test("編集画面で発行失敗を通知し、保存後に解消されれば�
   admin,
   page,
 }) => {
-  const state: { message: string | null } = { message: failure };
+  const state: Status = { type: "error", message: failure };
   const requests = await mockStatus(page, state);
   await admin.createNewPost({ title: "発行失敗の通知" });
 
@@ -42,12 +47,25 @@ test("編集画面で発行失敗を通知し、保存後に解消されれば�
   expect(requests[0].get("post_id")).toMatch(/^\d+$/);
   expect(requests[0].get("nonce")).toBeTruthy();
 
+  state.type = null;
   state.message = null;
   const before = requests.length;
   // 保存が終わるたびに確認し直す。表示言語に依存しないようショートカットで保存する。
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => requests.length).toBeGreaterThan(before);
   await expect(notice).toHaveCount(0);
+});
+
+test("編集画面で署名対象から外れた動画を警告する", async ({ admin, page }) => {
+  await mockStatus(page, { type: "warning", message: warning });
+  await admin.createNewPost({ title: "上限を超えた動画の警告" });
+
+  const notice = page.locator(".components-notice.is-warning", {
+    hasText: "CAを発行しました",
+  });
+  await expect(notice).toContainText(warning);
+  // 発行には成功しているため、接続確認は案内しない。
+  await expect(notice.getByRole("link")).toHaveCount(0);
 });
 
 test("前後して返った古い応答で最新の状態を上書きしない", async ({
@@ -75,6 +93,7 @@ test("前後して返った古い応答で最新の状態を上書きしない",
         success: true,
         data: {
           post_id: Number(body.get("post_id")),
+          type: index === 0 ? "error" : null,
           message: index === 0 ? failure : null,
         },
       }),

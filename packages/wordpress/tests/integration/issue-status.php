@@ -10,6 +10,7 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 }
 
 use const Profile\IssueStatus\FAILURE_META;
+use const Profile\IssueStatus\WARNING_META;
 use const Profile\Delivery\BLOCKED_META;
 
 /**
@@ -29,6 +30,7 @@ $previous_user = get_current_user_id();
 $post_ids      = array();
 $ca_response   = null;
 $excluded      = array();
+$on_request    = null;
 $filters       = array(
 	'pre_option_profile_ca_server_hostname'     => static fn () => 'ca.example.net',
 	'pre_option_profile_ca_issuer_id'           => static fn () => 'dns:example.test',
@@ -36,7 +38,10 @@ $filters       = array(
 	'pre_option_profile_ca_excluded_urls'       => static function () use ( &$excluded ) {
 		return $excluded;
 	},
-	'pre_http_request'                          => static function () use ( &$ca_response ) {
+	'pre_http_request'                          => static function () use ( &$ca_response, &$on_request ) {
+		if ( $on_request ) {
+			$on_request();
+		}
 		return $ca_response;
 	},
 );
@@ -104,6 +109,60 @@ try {
 	delete_post_meta( $published_id, BLOCKED_META );
 	profile_issue_status_assert( str_contains( \Profile\IssueStatus\failure_message( $published_id, \Profile\IssueStatus\get_failure( $published_id ), true ), '以前に発行したCAを配信しています' ), 'The notice should state that the previous CA is delivered.' );
 
+	// PHP can be killed while issuing, for example by max_execution_time, so the record is written before the CA is requested.
+	$incomplete  = null;
+	$notice      = null;
+	$ca_response = $response( 200, '["test-ca"]' );
+	$on_request  = static function () use ( $published_id, &$incomplete, &$notice ) {
+		$incomplete = \Profile\IssueStatus\get_failure( $published_id );
+		$notice     = \Profile\IssueStatus\get_notice( $published_id, true );
+	};
+	$result      = \Profile\Issue\issue_post( get_post( $published_id ) );
+	profile_issue_status_assert( true === ( $incomplete['incomplete'] ?? null ), 'Issuance should be recorded as incomplete while the CA is requested.' );
+	profile_issue_status_assert( 'error' === $notice['type'] && str_contains( $notice['message'], 'CAの発行が完了していません' ) && str_contains( $notice['message'], 'CAは配信していません' ) && ! str_contains( $notice['message'], '発行に失敗しました' ), 'The notice should state that issuance has not completed.' );
+	profile_issue_status_assert( str_contains( \Profile\IssueStatus\failure_message( $published_id, $incomplete, false ), '管理者に、この記事とエラー内容を連絡' ), 'Editors should be told to contact an administrator when issuance has not completed.' );
+	profile_issue_status_assert( 'success' === $result['status'] && '' === get_post_meta( $published_id, FAILURE_META, true ), 'Success should clear the incomplete record.' );
+
+	// When the post becomes excluded while issuing, the result is skipped and the previous record is restored.
+	$on_request = static function () use ( $published_id, &$excluded ) {
+		$excluded = array( get_permalink( $published_id ) );
+	};
+	$result     = \Profile\Issue\issue_post( get_post( $published_id ) );
+	profile_issue_status_assert( 'skipped' === $result['status'] && '' === get_post_meta( $published_id, FAILURE_META, true ), 'Skipping after the request should not leave the incomplete record.' );
+	$excluded    = array();
+	$on_request  = null;
+	$ca_response = $response( 500, '{"statusCode":500}' );
+	\Profile\Issue\issue_post( get_post( $published_id ) );
+	$previous    = get_post_meta( $published_id, FAILURE_META, true );
+	$ca_response = $response( 200, '["test-ca"]' );
+	$on_request  = static function () use ( $published_id, &$excluded ) {
+		$excluded = array( get_permalink( $published_id ) );
+	};
+	$result      = \Profile\Issue\issue_post( get_post( $published_id ) );
+	profile_issue_status_assert( 'skipped' === $result['status'] && get_post_meta( $published_id, FAILURE_META, true ) === $previous, 'Skipping after the request should restore the previous failure.' );
+	$excluded   = array();
+	$on_request = null;
+
+	// A warning about the issued CA is shown only when there is no failure, and is replaced by each successful issuance.
+	$warned = array(
+		'status'  => 'success',
+		'message' => 'issued',
+		'warning' => 'test warning',
+	);
+	\Profile\IssueStatus\record_result( $published_id, $warned );
+	$notice = \Profile\IssueStatus\get_notice( $published_id, true );
+	profile_issue_status_assert( 'warning' === $notice['type'] && str_contains( $notice['message'], 'test warning' ), 'The warning should be shown after a successful issuance.' );
+	$ca_response = $response( 500, '{"statusCode":500}' );
+	\Profile\Issue\issue_post( get_post( $published_id ) );
+	profile_issue_status_assert( 'error' === \Profile\IssueStatus\get_notice( $published_id, true )['type'], 'The failure should take precedence over the warning.' );
+	$ca_response = $response( 200, '["test-ca"]' );
+	\Profile\Issue\issue_post( get_post( $published_id ) );
+	profile_issue_status_assert( null === \Profile\IssueStatus\get_notice( $published_id, true ) && '' === get_post_meta( $published_id, WARNING_META, true ), 'A successful issuance without a warning should clear the warning.' );
+
+	// Restore the failure for the following checks.
+	$ca_response = $response( 500, '{"statusCode":500}' );
+	\Profile\Issue\issue_post( get_post( $published_id ) );
+
 	// Excluded posts do not show the failure, but the record is kept for when the exclusion is removed.
 	$excluded = array( get_permalink( $published_id ) );
 	profile_issue_status_assert( null === \Profile\IssueStatus\get_failure( $published_id ) && '' !== get_post_meta( $published_id, FAILURE_META, true ), 'Excluded posts should hide but keep the failure.' );
@@ -132,7 +191,7 @@ try {
 	);
 	profile_issue_status_assert( null === \Profile\IssueStatus\get_failure( $draft_id ), 'Drafts should not show failures.' );
 
-	WP_CLI::success( 'Issue status checks passed: failure recorded, delivery state, next steps, success clears, skip keeps, exclusion hides, drafts hidden.' );
+	WP_CLI::success( 'Issue status checks passed: failure recorded, delivery state, next steps, success clears, skip keeps, interruption recorded, warning shown, exclusion hides, drafts hidden.' );
 } finally {
 	foreach ( $post_ids as $created_id ) {
 		if ( is_int( $created_id ) && $created_id > 0 ) {

@@ -35,6 +35,7 @@ use const Profile\Config\PROFILE_DEFAULT_CA_SERVER_REQUEST_TIMEOUT;
 use const Profile\Config\PROFILE_DEFAULT_CA_TARGET_TYPE;
 use const Profile\Config\PROFILE_DEFAULT_CA_TARGET_CSS_SELECTOR;
 use const Profile\Config\PROFILE_DEFAULT_CA_TARGET_HTML;
+use const Profile\Config\PROFILE_DEFAULT_VIDEO_INTEGRITY_MAX_BYTES;
 
 require_once __DIR__ . '/class-casapiauthclient.php';
 use Profile\CasApiAuthClient\CasApiAuthClient;
@@ -55,6 +56,8 @@ use function Profile\Exclusion\is_excluded;
 
 require_once __DIR__ . '/issue-status.php';
 use function Profile\IssueStatus\record_result;
+use function Profile\IssueStatus\record_started;
+use function Profile\IssueStatus\restore_failure;
 
 require_once __DIR__ . '/delivery.php';
 use function Profile\Delivery\suspend;
@@ -95,7 +98,7 @@ function sign_post( string $new_status, string $old_status, \WP_Post $post ) {
  *
  * @param \WP_Post $post 投稿オブジェクト.
  * @param bool     $only_missing 既存 CAS がある場合は発行をスキップするか.
- * @return array{status: 'success'|'skipped'|'failed', message: string} 発行結果.
+ * @return array{status: 'success'|'skipped'|'failed', message: string, warning?: string} 発行結果. 発行に成功しても署名対象から外した動画があれば warning を含む.
  */
 function issue_post( \WP_Post $post, bool $only_missing = false ): array {
 	// 通常発行と一括発行を、同じ記事単位のロックで直列化する。
@@ -128,7 +131,7 @@ function issue_post( \WP_Post $post, bool $only_missing = false ): array {
  *
  * @param \WP_Post $post 投稿オブジェクト。
  * @param bool     $only_missing 既存CASがある場合は発行をスキップするか。
- * @return array{status: 'success'|'skipped'|'failed', message: string} 発行結果。
+ * @return array{status: 'success'|'skipped'|'failed', message: string, warning?: string} 発行結果。
  */
 function sign_published_post( \WP_Post $post, bool $only_missing = false ): array {
 	$signed_post = $post->to_array();
@@ -182,6 +185,9 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 			);
 		}
 
+		// 実行時間の超過などで PHP が強制終了すると以降の結果を記録できないため、配信を止める前に未完了として記録する。
+		$previous_failure = record_started( $post->ID );
+
 		// 再発行が失敗した場合も、更新前のCAを配信しない。保存済みCA自体は保持する。
 		if ( ! suspend( $post->ID, true ) ) {
 			debug( "Post ID {$post->ID}: could not suspend CA delivery before issuance." );
@@ -222,6 +228,7 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 			'permalink'    => $url,
 		);
 
+		$oversized_videos = array();
 		foreach ( collect_media_attachment_ids( $post ) as $attachment_id ) {
 			$metadata = \wp_get_attachment_metadata( $attachment_id );
 			if ( ! \is_array( $metadata ) ) {
@@ -229,6 +236,10 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 				continue;
 			}
 			update_attachment_integrity_metadata( $metadata, $attachment_id );
+			$oversized_video = oversized_video( $metadata, $attachment_id );
+			if ( null !== $oversized_video ) {
+				$oversized_videos[] = $oversized_video;
+			}
 		}
 
 		$admin_secret = \get_option( 'profile_ca_server_admin_secret' );
@@ -302,6 +313,8 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 		try {
 			if ( is_post_excluded( $post ) ) {
 				suspend( $post->ID );
+				// スキップでは結果を記録しないため、未完了の記録を発行前の状態に戻す。
+				restore_failure( $post->ID, $previous_failure );
 				return array(
 					'status'  => 'skipped',
 					'message' => '除外対象のURLのため、CAの配信を停止しました。',
@@ -318,10 +331,14 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 			\delete_post_meta( $post->ID, BLOCKED_META, $blocked_token );
 		}
 
-		return array(
+		$result = array(
 			'status'  => 'success',
 			'message' => 'CAを発行しました。',
 		);
+		if ( $oversized_videos ) {
+			$result['warning'] = 'サイズの上限を超えた動画を、署名の対象に含めていません：' . implode( '、', array_map( '\Profile\Issue\describe_oversized_video', $oversized_videos ) );
+		}
+		return $result;
 	} catch ( \Throwable $error ) {
 		debug( "Post ID {$post->ID}: CA issuance failed with an unexpected error: " . $error->getMessage() );
 		return array(
@@ -417,14 +434,14 @@ function media_block_attachment_ids( array $blocks ): array {
  * 添付ファイルの整合性メタデータの更新
  *
  * 画像と動画以外の添付ファイルは対象外とする。ハッシュ値を計算できなかったサイズは保存しない。
- * 1 つも計算できなかった場合はメタデータを削除する。
+ * 1 つも計算できなかった場合と、動画のファイルサイズが上限を超える場合はメタデータを削除する。
  *
  * @param array $metadata Attachment metadata.
  * @param int   $attachment_id Attachment ID.
  * @return array Attachment metadata.
  */
 function update_attachment_integrity_metadata( array $metadata, int $attachment_id ): array {
-	// PDF などのファイル全体のハッシュ計算を避けるため、画像ブロックと動画ブロックで使われる画像と動画のみを対象とする.
+	// PDF などのファイル全体のハッシュ計算を避けるため、画像と動画の添付ファイルのみを対象とする. 記事で使われているかどうかは判定しない.
 	$is_image = \wp_attachment_is_image( $attachment_id );
 	if ( ! $is_image && ! \wp_attachment_is( 'video', $attachment_id ) ) {
 		return $metadata;
@@ -435,6 +452,13 @@ function update_attachment_integrity_metadata( array $metadata, int $attachment_
 
 	if ( null === $original_file ) {
 		debug( "Attachment ID {$attachment_id}: original file path could not be determined, skipping integrity update" );
+		\delete_post_meta( $attachment_id, '_profile_attachment_integrity' );
+		return $metadata;
+	}
+
+	$oversized_video = oversized_video( $metadata, $attachment_id );
+	if ( null !== $oversized_video ) {
+		debug( "Attachment ID {$attachment_id}: video file size ({$oversized_video['bytes']} bytes) exceeds the limit ({$oversized_video['max_bytes']} bytes), skipping integrity calculation ({$original_file})" );
 		\delete_post_meta( $attachment_id, '_profile_attachment_integrity' );
 		return $metadata;
 	}
@@ -470,6 +494,67 @@ function update_attachment_integrity_metadata( array $metadata, int $attachment_
 	\update_post_meta( $attachment_id, '_profile_attachment_integrity', $integrity );
 
 	return $metadata;
+}
+
+/**
+ * 動画の Integrity を計算するファイルサイズの上限
+ *
+ * 適切な上限はサーバーの性能や時間制限によって変わるため、初期値は無制限とする。
+ * サイト全体の値は wp-config.php の定数 PROFILE_VIDEO_INTEGRITY_MAX_BYTES で、動画ごとの値はフィルターで変更できる。
+ *
+ * @param int $attachment_id Attachment ID.
+ * @return int 上限 (バイト)。0 は無制限
+ */
+function video_integrity_max_bytes( int $attachment_id ): int {
+	$max_bytes = \defined( 'PROFILE_VIDEO_INTEGRITY_MAX_BYTES' ) ? \constant( 'PROFILE_VIDEO_INTEGRITY_MAX_BYTES' ) : PROFILE_DEFAULT_VIDEO_INTEGRITY_MAX_BYTES;
+
+	/**
+	 * 動画の Integrity を計算するファイルサイズの上限を変更する
+	 *
+	 * @param int $max_bytes 上限 (バイト)。0 は無制限
+	 * @param int $attachment_id 動画の添付ファイル ID
+	 */
+	return \max( 0, (int) \apply_filters( 'profile_video_integrity_max_bytes', $max_bytes, $attachment_id ) );
+}
+
+/**
+ * ファイルサイズの上限を超える動画の情報
+ *
+ * @param array $metadata Attachment metadata.
+ * @param int   $attachment_id Attachment ID.
+ * @return ?array{name: string, bytes: int, max_bytes: int} 動画以外、上限以下、またはサイズを取得できない場合は null
+ */
+function oversized_video( array $metadata, int $attachment_id ): ?array {
+	if ( ! \wp_attachment_is( 'video', $attachment_id ) ) {
+		return null;
+	}
+
+	$max_bytes = video_integrity_max_bytes( $attachment_id );
+	$file      = 0 === $max_bytes ? null : attachment_original_file( $metadata, $attachment_id );
+	if ( null === $file || ! \is_file( $file ) ) {
+		return null;
+	}
+
+	$bytes = \filesize( $file );
+	if ( false === $bytes || $bytes <= $max_bytes ) {
+		return null;
+	}
+
+	return array(
+		'name'      => \wp_basename( $file ),
+		'bytes'     => $bytes,
+		'max_bytes' => $max_bytes,
+	);
+}
+
+/**
+ * 上限を超えた動画の、編集画面に表示する説明
+ *
+ * @param array{name: string, bytes: int, max_bytes: int} $video oversized_video() の結果
+ * @return string ファイル名とサイズ
+ */
+function describe_oversized_video( array $video ): string {
+	return \sprintf( '%s（%s、上限 %s）', $video['name'], \size_format( $video['bytes'], 1 ), \size_format( $video['max_bytes'], 1 ) );
 }
 
 /**
@@ -684,7 +769,7 @@ function create_uca_list( \WP_Post $post, string $issuer_id, mixed $saved_cas = 
 		}
 		$videos_without_integrity = find_videos_without_integrity( $html );
 		if ( ! empty( $videos_without_integrity ) ) {
-			debug( "Post ID {$post->ID}, page {$page}: video(s) with missing or invalid integrity (the video block has no attachment ID, or the video file could not be read): " . implode( ', ', $videos_without_integrity ) );
+			debug( "Post ID {$post->ID}, page {$page}: video(s) with missing or invalid integrity (the video block has no attachment ID, the video file could not be read, or it exceeds the size limit): " . implode( ', ', $videos_without_integrity ) );
 		}
 
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
@@ -896,7 +981,7 @@ function find_images_without_integrity( string $html ): array {
 /**
  * 署名対象HTMLの中で、Integrityが付与されていない、または壊れている動画のsrc一覧を取得
  *
- * 動画ブロックに添付ファイル ID が無い動画や、動画ファイルを読み込めずハッシュ値を計算できなかった動画は
+ * 動画ブロックに添付ファイル ID が無い動画や、動画ファイルを読み込めない・サイズの上限を超えるためハッシュ値を計算しなかった動画は
  * Integrityメタデータが無いため、この一覧に含まれる。
  *
  * @param string $html HTML
