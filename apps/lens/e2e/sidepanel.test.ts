@@ -1,4 +1,4 @@
-import { mergeTests } from "@playwright/test";
+import { mergeTests, type Route } from "@playwright/test";
 import { subDays } from "date-fns";
 import privateKey from "./account-key.example.priv.json" with { type: "json" };
 import publicKey from "./account-key.example.pub.json" with { type: "json" };
@@ -40,6 +40,138 @@ test("Site Profile だけがあれば運営者と、コンテンツの提供者�
   ).toBeVisible();
   await expect(ext.getByRole("heading", { name: "コンテンツ" })).toBeVisible();
   await expect(ext.getByText("提供者の情報を確認できません")).toBeVisible();
+});
+
+test("Site Profile を取得している文書が応答する前に入れ替わっても、入れ替わった文書で運営者を示す", async ({
+  context,
+  page,
+  validSiteProfile,
+  credentialsMissingPage,
+}) => {
+  await validSiteProfile(
+    { privateKey, publicKey },
+    credentialsMissingPage.issuer,
+    credentialsMissingPage.holder,
+  );
+  // 最初の文書からの取得だけを、文書が入れ替わるまで止める
+  const spUrl = "http://localhost:8080/.well-known/sp.json";
+  const { promise: replaced, resolve: replace } = Promise.withResolvers<void>();
+  let holding = false;
+  await page.route(spUrl, async (route) => {
+    if (holding) return route.fallback();
+    holding = true;
+    await replaced;
+    await route.fallback().catch(() => {});
+  });
+  const requested = page.waitForRequest(spUrl);
+  await page.goto(credentialsMissingPage.endpoint);
+  await requested;
+  await page.goto(credentialsMissingPage.endpoint);
+  replace();
+  const ext = await sidepanel(context);
+
+  const header = ext.getByTestId("site-header");
+  await expect(header.getByRole("heading", { name: siteName })).toBeVisible();
+  await expect(
+    header.locator("summary", { hasText: organizationName }),
+  ).toBeVisible();
+});
+
+test("同じオリジンの別のウィンドウでも Site Profile を取得できなかったとき、先のタブで運営者を確認できないことを示し続ける", async ({
+  context,
+  page,
+  credentialsMissingPage,
+}) => {
+  const { endpoint, contents } = credentialsMissingPage;
+  await context.route("http://localhost:8080/.well-known/sp.json", (route) =>
+    route.abort(),
+  );
+  await context.route(endpoint, (route) =>
+    route.fulfill({ body: contents, contentType: "text/html" }),
+  );
+  await page.goto(endpoint);
+  const ext = await sidepanel(context);
+  const header = ext.getByTestId("site-header");
+  await expect(header).toHaveText("サイト運営者の情報を確認できません");
+
+  // サイドパネルが追いかけないよう、別のウィンドウで開く
+  const popup = page.waitForEvent("popup");
+  await page.evaluate((url) => window.open(url, "_blank", "popup"), endpoint);
+  await (await popup).waitForLoadState();
+  const worker =
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker"));
+  await expect
+    .poll(() =>
+      worker.evaluate(async () =>
+        Object.entries(await chrome.storage.session.get(null)).filter(
+          ([key, value]) =>
+            key.startsWith("verification:document:") &&
+            (value as { state: string }).state === "settled",
+        ),
+      ),
+    )
+    .toHaveLength(2);
+
+  await expect(ext.getByTestId("sidepanel")).toBeVisible();
+  await expect(header).toHaveText("サイト運営者の情報を確認できません");
+});
+
+test("Site Profile を取得できなかったタブも、同じオリジンの別のウィンドウで取得できたら、提供者を示す", async ({
+  context,
+  page,
+  siteProfileWithOriginators,
+  validCas,
+  missingOps: _,
+  credentialsPage,
+}) => {
+  const publisher = "dns:publisher.example.com";
+  await siteProfileWithOriginators(
+    { privateKey, publicKey },
+    credentialsPage.issuer,
+    credentialsPage.holder,
+    [{ holder: publisher }],
+  );
+  await validCas({ privateKey }, credentialsPage.contents, publisher);
+  // 最初のタブからの最初の取得だけを失敗させる
+  const spUrl = "http://localhost:8080/.well-known/sp.json";
+  let failed = false;
+  await page.route(spUrl, (route) => {
+    if (failed) return route.fallback();
+    failed = true;
+    return route.abort();
+  });
+  await page.goto(credentialsPage.endpoint);
+  const ext = await sidepanel(context);
+  await expect(ext.getByText("提供者の情報を確認できません")).toBeVisible();
+
+  // ページ単位のルートは別のウィンドウに届かないため、応答をコンテキストに移す
+  const casUrl = "http://localhost:8080/examples/cas.json";
+  const bodyOf = (url: string) =>
+    page.evaluate((u) => fetch(u).then((r) => r.text()), url);
+  const json = (body: string) => (route: Route) =>
+    route.fulfill({ body, contentType: "application/json" });
+  await context.route(spUrl, json(await bodyOf(spUrl)));
+  await context.route(casUrl, json(await bodyOf(casUrl)));
+  await context.route("http://localhost:8080/examples/ops.json", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await context.route(credentialsPage.endpoint, (route) =>
+    route.fulfill({ body: credentialsPage.contents, contentType: "text/html" }),
+  );
+  // サイドパネルが追いかけないよう、別のウィンドウで開く
+  const popup = page.waitForEvent("popup");
+  await page.evaluate(
+    (url) => window.open(url, "_blank", "popup"),
+    credentialsPage.endpoint,
+  );
+  await (await popup).waitForLoadState();
+
+  await expect(
+    ext
+      .getByTestId("content-card")
+      .locator("summary", { hasText: organizationName }),
+  ).toBeVisible();
 });
 
 test("運営者がメインのコンテンツの提供者と同じなら、サイト名と提供者を示す", async ({

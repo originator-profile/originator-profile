@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   documentKey,
+  documentSiteProfileKey,
+  getSiteProfileEntryFor,
   removeCachedEntries,
+  removeDocumentSiteProfiles,
+  restoreSiteProfileEntry,
+  setDocumentSiteProfileEntry,
   setSiteProfileEntry,
   setVerificationEntry,
   siteProfileKey,
@@ -414,5 +419,146 @@ describe("Site Profile の検証結果", () => {
     await trackDocument(1, 0, "b", "https://other.example.com");
 
     expect(fake.storage.has(siteProfileKey(origin))).toBe(false);
+  });
+  test("文書だけに用いる結果は、その文書でオリジンの結果より優先し、文書とともに破棄する", async () => {
+    const fake = fakeChrome();
+    fake.frames.push({
+      tabId: 1,
+      frameId: 0,
+      documentId: "a",
+      documentLifecycle: "active",
+    });
+    await trackDocument(1, 0, "a", origin);
+    await setSiteProfileEntry(entry);
+    const bound = { ...entry, fetchedBy: "a" };
+    expect(await setDocumentSiteProfileEntry(subject(1, 0, "a"), bound)).toBe(
+      true,
+    );
+
+    expect(await getSiteProfileEntryFor(origin, "a")).toEqual(bound);
+    expect(await getSiteProfileEntryFor(origin, "b")).toEqual(entry);
+
+    fake.frames.splice(0, 1, {
+      tabId: 1,
+      frameId: 0,
+      documentId: "b",
+      documentLifecycle: "active",
+    });
+    await trackDocument(1, 0, "b", origin);
+    expect(fake.storage.has(documentSiteProfileKey("a"))).toBe(false);
+  });
+
+  test("フレームから外れた文書には、文書だけに用いる結果を書き込まない", async () => {
+    const fake = fakeChrome();
+    fake.frames.push({
+      tabId: 1,
+      frameId: 0,
+      documentId: "b",
+      documentLifecycle: "active",
+    });
+    await trackDocument(1, 0, "b", origin);
+
+    expect(
+      await setDocumentSiteProfileEntry(subject(1, 0, "a"), {
+        ...entry,
+        fetchedBy: "a",
+      }),
+    ).toBe(false);
+    expect(fake.storage.has(documentSiteProfileKey("a"))).toBe(false);
+  });
+
+  test("容量が足りずに文書自身が追い出されたら、文書だけに用いる結果を残さない", async () => {
+    const fake = fakeChrome({ quota: 1_300 });
+    fake.active.add(1);
+    const padding = "x".repeat(200);
+    fake.frames.push(
+      {
+        tabId: 1,
+        frameId: 0,
+        documentId: "shown",
+        documentLifecycle: "active",
+      },
+      {
+        tabId: 2,
+        frameId: 0,
+        documentId: "hidden",
+        documentLifecycle: "active",
+      },
+    );
+    await trackDocument(1, 0, "shown", origin);
+    await trackDocument(2, 0, "hidden", origin);
+    await Promise.all(
+      [subject(1, 0, "shown"), subject(2, 0, "hidden")].map((s) =>
+        setVerificationEntry({
+          state: "unverified",
+          subject: { ...s, url: padding },
+        }),
+      ),
+    );
+
+    const written = await setDocumentSiteProfileEntry(subject(2, 0, "hidden"), {
+      ...entry,
+      result: {
+        ...entry.result,
+        errors: [{ type: "about:blank", title: padding }],
+      },
+      fetchedBy: "hidden",
+    });
+
+    expect(written).toBe(false);
+    expect(fake.storage.has(documentKey("hidden"))).toBe(false);
+    expect(fake.storage.has(documentSiteProfileKey("hidden"))).toBe(false);
+  });
+
+  test("オリジンの文書だけに用いる結果を破棄する", async () => {
+    const fake = fakeChrome();
+    fake.frames.push(
+      { tabId: 1, frameId: 0, documentId: "a", documentLifecycle: "active" },
+      { tabId: 2, frameId: 0, documentId: "b", documentLifecycle: "active" },
+    );
+    await trackDocument(1, 0, "a", origin);
+    await trackDocument(2, 0, "b", "https://other.example.com");
+    await setDocumentSiteProfileEntry(subject(1, 0, "a"), {
+      ...entry,
+      fetchedBy: "a",
+    });
+    await setDocumentSiteProfileEntry(subject(2, 0, "b"), {
+      ...entry,
+      origin: "https://other.example.com",
+      fetchedBy: "b",
+    });
+
+    expect(await removeDocumentSiteProfiles(origin)).toEqual(["a"]);
+    expect(fake.storage.has(documentSiteProfileKey("a"))).toBe(false);
+    expect(fake.storage.has(documentSiteProfileKey("b"))).toBe(true);
+  });
+
+  test("検証を始める前の値には、その検証が書き込んだ verifying のときだけ戻す", async () => {
+    const fake = fakeChrome();
+    const verifying = (startedAt: string) => ({
+      state: "verifying" as const,
+      origin,
+      startedAt,
+    });
+
+    await setSiteProfileEntry(verifying("2026-10-08T00:00:00.000Z"));
+    await restoreSiteProfileEntry(origin, "2026-10-08T00:00:00.000Z", entry);
+    expect(fake.storage.get(siteProfileKey(origin))).toEqual(entry);
+
+    await setSiteProfileEntry(verifying("2026-10-08T00:00:01.000Z"));
+    await restoreSiteProfileEntry(
+      origin,
+      "2026-10-08T00:00:01.000Z",
+      undefined,
+    );
+    expect(fake.storage.has(siteProfileKey(origin))).toBe(false);
+
+    await setSiteProfileEntry(entry);
+    await restoreSiteProfileEntry(
+      origin,
+      "2026-10-08T00:00:02.000Z",
+      undefined,
+    );
+    expect(fake.storage.get(siteProfileKey(origin))).toEqual(entry);
   });
 });

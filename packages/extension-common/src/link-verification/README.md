@@ -152,6 +152,17 @@ URL の search params で渡す
 `window.open()` を呼ぶ実装は拾えない
 ([#517](https://github.com/originator-profile/originator-profile/issues/517))。
 
+遷移先の Site Profile の検証結果は、照合を始めたときのトップレベル文書のオリジンの
+ものを待つ。待つあいだに同じオリジンの別の文書に入れ替わったら、その文書に用いる
+結果を待つ。別のオリジンの文書に入れ替わっても (遷移先からのリダイレクトなど)、
+照合を始めたときのオリジンの結果で照合する。照合に用いる材料を、照合の途中で
+変えないためである。
+
+照合の結果は、履歴のナビゲーションで復元するために、タブごとに URL をキーとして
+保持する。Site Profile を取得できなかったことによる不一致も保持し、同じ URL へ
+戻ったときに復元する。取得できなかったのが一時的な通信の失敗や遷移による取り消し
+であっても、復元した結果は取得し直さない。
+
 > **Note**\
 > MV3 chrome.webNavigation, chrome.scripting, chrome.storage API 必須
 

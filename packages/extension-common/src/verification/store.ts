@@ -3,6 +3,7 @@ import type {
   RegistryEntry,
   SiteProfileEntry,
   VerificationEntry,
+  VerificationSubject,
 } from "./types";
 
 /**
@@ -14,6 +15,7 @@ import type {
 
 const DOCUMENT_PREFIX = "verification:document:";
 const SITE_PROFILE_PREFIX = "verification:site-profile:";
+const DOCUMENT_SITE_PROFILE_PREFIX = "verification:document-site-profile:";
 const TAB_PREFIX = "verification:tab:";
 export const registryKey = "verification:registry";
 
@@ -21,6 +23,12 @@ export const documentKey = (documentId: string) =>
   `${DOCUMENT_PREFIX}${documentId}`;
 export const siteProfileKey = (origin: string) =>
   `${SITE_PROFILE_PREFIX}${origin}`;
+export const documentSiteProfileKey = (documentId: string) =>
+  `${DOCUMENT_SITE_PROFILE_PREFIX}${documentId}`;
+/** Site Profile の検証の状態のキーか。オリジンの結果と、文書だけに用いる結果の両方 */
+export const isSiteProfileKey = (key: string) =>
+  key.startsWith(SITE_PROFILE_PREFIX) ||
+  key.startsWith(DOCUMENT_SITE_PROFILE_PREFIX);
 const tabKey = (tabId: number) => `${TAB_PREFIX}${tabId}`;
 
 /** タブ内の文書 */
@@ -53,9 +61,12 @@ async function getTabIndex(tabId: number): Promise<TabIndex> {
   };
 }
 
+/** 文書の結果を、その文書だけに用いる Site Profile の結果とともに破棄する */
 async function removeDocuments(documentIds: string[]) {
   if (documentIds.length === 0) return;
-  await chrome.storage.session.remove(documentIds.map(documentKey));
+  await chrome.storage.session.remove(
+    documentIds.flatMap((id) => [documentKey(id), documentSiteProfileKey(id)]),
+  );
 }
 
 /** どのタブのトップレベル文書のオリジンでもなくなった Site Profile の結果を破棄する */
@@ -325,6 +336,31 @@ async function setWithEviction(
 }
 
 /**
+ * フレームに読み込まれている文書の値を書き込む。直列化した中で呼ぶ
+ *
+ * NOTE: 容量が足りなければ、書き込む文書自身が索引から追い出されうる。追い出された
+ * ら書き込んだ値も消す。残すと、文書を破棄するときに破棄されない
+ * @returns 書き込んだか
+ */
+async function setForLoadedDocument(
+  {
+    tabId,
+    frameId,
+    documentId,
+  }: Pick<VerificationSubject, "tabId" | "frameId" | "documentId">,
+  key: string,
+  value: unknown,
+): Promise<boolean> {
+  const isLoaded = async () =>
+    (await getTabIndex(tabId)).frames[frameId] === documentId;
+  if (!(await isLoaded())) return false;
+  await setWithEviction({ [key]: value });
+  if (await isLoaded()) return true;
+  await chrome.storage.session.remove(key);
+  return false;
+}
+
+/**
  * 文書の検証の状態を書き込む
  *
  * 文書がすでにフレームから外れていれば書き込まない。fenced frame の中の文書
@@ -334,7 +370,7 @@ async function setWithEviction(
 export async function setVerificationEntry(
   entry: VerificationEntry,
 ): Promise<boolean> {
-  const { tabId, frameId, documentId, frameType } = entry.subject;
+  const { tabId, documentId, frameType } = entry.subject;
   if (frameType === "fenced_frame") return false;
   if (
     frameType === "sub_frame" &&
@@ -342,12 +378,9 @@ export async function setVerificationEntry(
   ) {
     return false;
   }
-  return serialize(async () => {
-    const index = await getTabIndex(tabId);
-    if (index.frames[frameId] !== documentId) return false;
-    await setWithEviction({ [documentKey(documentId)]: entry });
-    return true;
-  });
+  return serialize(() =>
+    setForLoadedDocument(entry.subject, documentKey(documentId), entry),
+  );
 }
 
 export async function getVerificationEntry(
@@ -383,6 +416,92 @@ export async function getSiteProfileEntry(
 
 export async function removeSiteProfileEntry(origin: string) {
   await chrome.storage.session.remove(siteProfileKey(origin));
+}
+
+/** 文書だけに用いる Site Profile の検証結果を破棄する */
+export async function removeDocumentSiteProfileEntry(documentId: string) {
+  await chrome.storage.session.remove(documentSiteProfileKey(documentId));
+}
+
+/**
+ * オリジンの Site Profile の検証の状態を、検証を始める前の値に戻す
+ *
+ * その検証が書き込んだ `verifying` のままの場合に限る。別の書き込みが後に
+ * あれば、それを残す。
+ * @param startedAt その検証が書き込んだ `verifying` の開始時刻
+ * @param previous 検証を始める前の値。無ければエントリを消す
+ */
+export function restoreSiteProfileEntry(
+  origin: string,
+  startedAt: string,
+  previous: SiteProfileEntry | undefined,
+): Promise<void> {
+  return serialize(async () => {
+    const current = await getSiteProfileEntry(origin);
+    if (current?.state !== "verifying" || current.startedAt !== startedAt) {
+      return;
+    }
+    if (previous) await setWithEviction({ [siteProfileKey(origin)]: previous });
+    else await removeSiteProfileEntry(origin);
+  });
+}
+
+/**
+ * 文書だけに用いる Site Profile の検証結果を書き込む
+ *
+ * 文書がすでにフレームから外れていれば書き込まない。文書の結果と同じく、文書を
+ * 破棄するときに破棄する。
+ * @returns 書き込んだか
+ */
+export function setDocumentSiteProfileEntry(
+  {
+    tabId,
+    frameId,
+    documentId,
+  }: Pick<VerificationSubject, "tabId" | "frameId" | "documentId">,
+  entry: SiteProfileEntry,
+): Promise<boolean> {
+  return serialize(() =>
+    setForLoadedDocument(
+      { tabId, frameId, documentId },
+      documentSiteProfileKey(documentId),
+      entry,
+    ),
+  );
+}
+
+/**
+ * 文書に用いる Site Profile の検証の状態。文書だけに用いる結果があれば、それを
+ * オリジンの結果より優先する
+ */
+export async function getSiteProfileEntryFor(
+  origin: string,
+  documentId: string,
+): Promise<SiteProfileEntry | undefined> {
+  const forDocument = documentSiteProfileKey(documentId);
+  const forOrigin = siteProfileKey(origin);
+  const stored = await chrome.storage.session.get([forDocument, forOrigin]);
+  return (stored[forDocument] ?? stored[forOrigin]) as
+    | SiteProfileEntry
+    | undefined;
+}
+
+/**
+ * オリジンの文書だけに用いる Site Profile の検証結果を破棄する
+ * @returns 結果を破棄した文書
+ */
+export function removeDocumentSiteProfiles(origin: string): Promise<string[]> {
+  return serialize(async () => {
+    const stored = await chrome.storage.session.get(null);
+    const keys = Object.entries(stored).flatMap(([key, value]) =>
+      key.startsWith(DOCUMENT_SITE_PROFILE_PREFIX) &&
+      (value as SiteProfileEntry).origin === origin
+        ? [key]
+        : [],
+    );
+    if (keys.length > 0) await chrome.storage.session.remove(keys);
+    return keys.map((key) => key.slice(DOCUMENT_SITE_PROFILE_PREFIX.length));
+  });
 }
 
 /** レジストリの検証結果を書き込む */

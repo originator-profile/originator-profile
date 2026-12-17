@@ -6,7 +6,12 @@ import {
   resolveEntry,
   resolveSiteProfileEntry,
 } from "./identity";
-import { documentKey, registryKey, siteProfileKey } from "./store";
+import {
+  documentKey,
+  getSiteProfileEntryFor,
+  isSiteProfileKey,
+  registryKey,
+} from "./store";
 import type {
   FrameVerification,
   RegistryEntry,
@@ -31,7 +36,8 @@ export const topFrameOf = (
 /**
  * タブが表示している文書群の検証の状態を読む
  *
- * 表示中の文書の documentId と一致する結果だけを返す。
+ * 表示中の文書の documentId と一致する結果だけを返す。Site Profile の結果は、
+ * トップレベル文書に用いるものを返す。
  * @param tabId タブID
  */
 export async function readTabVerification(
@@ -43,15 +49,11 @@ export async function readTabVerification(
     registryKey,
     ...frames.map(({ documentId }) => documentKey(documentId)),
   ];
-  if (top) keys.push(siteProfileKey(originOf(top.url)));
   const stored = keys.length > 0 ? await chrome.storage.session.get(keys) : {};
+  const siteProfile =
+    top && (await getSiteProfileEntryFor(originOf(top.url), top.documentId));
 
   const now = new Date();
-  const siteProfile = top
-    ? (stored[siteProfileKey(originOf(top.url))] as
-        | SiteProfileEntry
-        | undefined)
-    : undefined;
   return {
     frames: frames.map((frame) => {
       const entry = stored[documentKey(frame.documentId)] as
@@ -145,6 +147,10 @@ export const SITE_PROFILE_TIMEOUT_MS = 10_000;
 
 /**
  * タブのトップレベル文書のオリジンの Site Profile の検証結果を待って読む
+ *
+ * 待つあいだにトップレベル文書が同じオリジンの別の文書に入れ替わったら、その文書に
+ * 用いる結果を待つ。結果の書き込みに加え、トップレベル文書の入れ替わりでも読み直す。別のオリジンの文書に入れ替わっても、待ち始めたときのオリジンの
+ * 結果を待つ。
  * @param tabId タブID
  * @param timeoutMs 待つ上限 (ミリ秒)
  */
@@ -152,20 +158,48 @@ export async function waitForTabSiteProfile(
   tabId: number,
   timeoutMs = SITE_PROFILE_TIMEOUT_MS,
 ): Promise<SettledSiteProfile> {
-  const top = await chrome.webNavigation.getFrame({ tabId, frameId: 0 });
-  if (!top) throw new Error("No response from top level frame");
-  const key = siteProfileKey(originOf(top.url));
+  const initial = await chrome.webNavigation.getFrame({ tabId, frameId: 0 });
+  if (!initial) throw new Error("No response from top level frame");
+  const origin = originOf(initial.url);
+
+  /** 結果を用いるトップレベル文書 */
+  const targetDocument = async () => {
+    const current = await chrome.webNavigation
+      .getFrame({ tabId, frameId: 0 })
+      .catch(() => null);
+    return current && originOf(current.url) === origin
+      ? current.documentId
+      : initial.documentId;
+  };
+  const read = async (): Promise<SettledSiteProfile | undefined> => {
+    const documentId = await targetDocument();
+    const entry = await getSiteProfileEntryFor(origin, documentId);
+    // NOTE: 読み出すあいだに入れ替わったら、入れ替わった文書について読み直す
+    if ((await targetDocument()) !== documentId) return read();
+    // NOTE: 確定していない結果と時刻の境界を過ぎた結果は使わず、Service Worker
+    // が検証するのを待つ
+    return isSiteProfileReusable(entry, new Date()) ? entry : undefined;
+  };
 
   let cleanup = () => {};
   const changed = new Promise<SettledSiteProfile>((resolve, reject) => {
+    const reread = () => {
+      read().then((entry) => entry && resolve(entry), reject);
+    };
     const onChanged = (
       changes: Record<string, chrome.storage.StorageChange>,
       area: string,
     ) => {
-      const entry = area === "session" ? changes[key]?.newValue : undefined;
-      if (isSiteProfileReusable(entry as SiteProfileEntry, new Date())) {
-        resolve(entry as SettledSiteProfile);
+      if (area === "session" && Object.keys(changes).some(isSiteProfileKey)) {
+        reread();
       }
+    };
+    // NOTE: 結果のある文書 (bfcache から復元したものなど) に入れ替わっても、
+    // 結果は書き込まれない。入れ替わりでも読み直す
+    const onCommitted = (
+      details: chrome.webNavigation.WebNavigationTransitionCallbackDetails,
+    ) => {
+      if (details.tabId === tabId && details.frameId === 0) reread();
     };
     const timer = setTimeout(() => {
       reject(
@@ -173,18 +207,16 @@ export async function waitForTabSiteProfile(
       );
     }, timeoutMs);
     chrome.storage.onChanged.addListener(onChanged);
+    chrome.webNavigation.onCommitted.addListener(onCommitted);
     cleanup = () => {
       clearTimeout(timer);
       chrome.storage.onChanged.removeListener(onChanged);
+      chrome.webNavigation.onCommitted.removeListener(onCommitted);
     };
   });
 
   try {
-    const stored = await chrome.storage.session.get(key);
-    // NOTE: 確定していない結果と時刻の境界を過ぎた結果は使わず、Service Worker
-    // が検証するのを待つ
-    const entry = stored[key] as SiteProfileEntry | undefined;
-    return isSiteProfileReusable(entry, new Date()) ? entry : await changed;
+    return (await read()) ?? (await changed);
   } finally {
     cleanup();
   }

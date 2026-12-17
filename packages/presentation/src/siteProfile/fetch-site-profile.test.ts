@@ -80,7 +80,7 @@ test("Site Profile が設置されていないとき Site Profile の取得に�
   );
 });
 
-test("Site Profile の JSON parse に失敗したときエラーが返る", async () => {
+test("Site Profile の JSON parse に失敗したとき無効", async () => {
   const profileEndpoint = "https://error.example.org/.well-known/sp.json";
   server.use(
     http.get(profileEndpoint, () => HttpResponse.text("<html></html>")),
@@ -90,7 +90,5 @@ test("Site Profile の JSON parse に失敗したときエラーが返る", asyn
   window.document.body.innerHTML = `
     <body></body>`;
   const result = await fetchSiteProfile(window.document as unknown as Document);
-  expect(result).toBeInstanceOf(SiteProfileFetchFailed);
-  // @ts-expect-error result is WebsiteMetadataFetchFailed
-  expect(result.message).toContain(`Site Profile fetch failed:`);
+  expect(result).toBeInstanceOf(SiteProfileFetchInvalid);
 });
