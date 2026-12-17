@@ -77,7 +77,7 @@ function useHighlight(props: Props, openKey: string | undefined) {
  * NOTE: アコーディオンは同時に 1 つしか開かない
  */
 export function ContentList(props: Props) {
-  const { site, contents, issuers, originators } = props;
+  const { site, contents, issuers, originators, registry } = props;
   // NOTE: 開いているアコーディオン。Web サイトの運営者は "site"、コンテンツは key
   const [openKey, setOpenKey] = useState<string>();
   const [detailId, setDetailId] = useState<string>();
@@ -184,7 +184,7 @@ export function ContentList(props: Props) {
       </div>
       {detailOrganization && (
         <OrganizationDetail
-          detail={detailOf(detailOrganization, originators)}
+          detail={detailOf(detailOrganization, originators, registry)}
           onBack={() => setDetailId(undefined)}
         />
       )}

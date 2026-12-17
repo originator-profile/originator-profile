@@ -1,10 +1,13 @@
 import type { WebMediaProfile } from "@originator-profile/model";
+import type { Certificate } from "@originator-profile/verify";
 import { describe, expect, test } from "vitest";
 import {
   hasJpExistenceCertificate,
   hasMissingCharacter,
+  hasRegistryAccreditation,
   normalizeJpCorporateText,
   orgNameOf,
+  profileAnnotatorNameOf,
 } from "./org-name";
 
 // NOTE: 実在する法人と重ならないよう、商号に使えない符号 `＃` と実在しない地名を使う
@@ -90,5 +93,94 @@ describe("orgNameOf", () => {
   test("日本の組織実在証を持たない発信者の組織名はそのまま", () => {
     expect(orgNameOf(wmp, [membership])).toBe("株式会社＃ＯＰテスト");
     expect(orgNameOf(wmp, undefined)).toBe("株式会社＃ＯＰテスト");
+  });
+});
+
+const registry = ["dns:registry.example"];
+const issued = (type: string, issuer: string) =>
+  ({ issuer, credentialSubject: { type } }) as unknown as Certificate;
+
+describe("hasRegistryAccreditation", () => {
+  test("レジストリが発行した認定証 PA があれば true", () => {
+    expect(
+      hasRegistryAccreditation(
+        [null, issued("IssuerAccreditation", "dns:registry.example")],
+        registry,
+      ),
+    ).toBe(true);
+  });
+
+  test("旧名称の登録証 PA も認定証 PA として扱う", () => {
+    expect(
+      hasRegistryAccreditation(
+        [issued("ProfileAnnotationIssuerRegistration", "dns:registry.example")],
+        registry,
+      ),
+    ).toBe(true);
+  });
+
+  test("レジストリ以外が発行した認定証 PA なら false", () => {
+    expect(
+      hasRegistryAccreditation(
+        [issued("IssuerAccreditation", "dns:other.example")],
+        registry,
+      ),
+    ).toBe(false);
+  });
+
+  test("レジストリが発行した認定証 PA 以外の PA なら false", () => {
+    expect(
+      hasRegistryAccreditation(
+        [issued("Membership", "dns:registry.example")],
+        registry,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("profileAnnotatorNameOf", () => {
+  const wmp = {
+    credentialSubject: { name: "＃ＯＰ　テスト協会" },
+  } as unknown as WebMediaProfile;
+
+  test("レジストリが認定した PA 発行者の組織名は正規化する", () => {
+    expect(
+      profileAnnotatorNameOf(
+        wmp,
+        [issued("IssuerAccreditation", "dns:registry.example")],
+        registry,
+      ),
+    ).toBe("#OP テスト協会");
+  });
+
+  test("日本の組織実在証を持つ PA 発行者の組織名は正規化する", () => {
+    expect(
+      profileAnnotatorNameOf(
+        wmp,
+        [issued("JP-OrganizationExistenceCertificate", "dns:pa.example")],
+        registry,
+      ),
+    ).toBe("#OP テスト協会");
+  });
+
+  test("どちらも持たない PA 発行者の組織名はそのまま", () => {
+    expect(
+      profileAnnotatorNameOf(
+        wmp,
+        [issued("IssuerAccreditation", "dns:other.example")],
+        registry,
+      ),
+    ).toBe("＃ＯＰ　テスト協会");
+  });
+});
+
+describe("orgNameOf と認定証 PA", () => {
+  test("PA 発行者以外の組織名は、認定証 PA があっても正規化しない", () => {
+    const wmp = {
+      credentialSubject: { name: "＃ＯＰ　テスト協会" },
+    } as unknown as WebMediaProfile;
+    expect(
+      orgNameOf(wmp, [issued("IssuerAccreditation", "dns:registry.example")]),
+    ).toBe("＃ＯＰ　テスト協会");
   });
 });

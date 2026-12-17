@@ -1,4 +1,5 @@
 import IconFa6SolidArrowUpRightFromSquare from "@iconify-react/fa6-solid/arrow-up-right-from-square";
+import type { VerifiedOpsWithSource } from "@originator-profile/extension-common";
 import {
   CertificateDetail,
   CertificateSummary,
@@ -9,7 +10,7 @@ import {
   useModalDialog,
 } from "@originator-profile/extension-common/ui";
 import { WebMediaProfile, WebsiteProfile } from "@originator-profile/model";
-import { Certificate, VerifiedOps } from "@originator-profile/verify";
+import { Certificate } from "@originator-profile/verify";
 import { useMemo, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import BackHeader from "../components/BackHeader";
@@ -39,7 +40,7 @@ function ExternalLink(props: React.ComponentProps<"a">) {
 function ReliabilityInfo(props: {
   wmp: WebMediaProfile;
   certificates: Certificate[];
-  ops?: VerifiedOps;
+  ops?: VerifiedOpsWithSource;
 }) {
   const dialog = useModalDialog();
   const sortedCertificates = useMemo(
@@ -135,7 +136,7 @@ type Props = {
     pathname: string;
     search: string;
   };
-  ops?: VerifiedOps;
+  ops?: VerifiedOpsWithSource;
   certificates: Certificate[];
   contentType: string;
   wmp: WebMediaProfile;

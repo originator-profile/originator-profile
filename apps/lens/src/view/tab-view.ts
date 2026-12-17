@@ -48,6 +48,8 @@ export type TabView =
       issuers: Map<string, Organization>;
       /** 検証に成功した発信者。PA 発行者の組織を引くのに用いる */
       originators: OriginatorPayload[];
+      /** レジストリの OP ID。PA 発行者の認定証 PA の発行者と照らし合わせる */
+      registry: string[];
       /**
        * Site Profile を取得できなかったか、Site Profile かいずれかの文書の検証に
        * 失敗したか、検証し直さないまま結果が無効になった
@@ -290,6 +292,9 @@ function readyOf(
     contents,
     issuers: issuersOf(contents, originators),
     originators,
+    registry: originatorsOf([registry]).flatMap(({ core }) =>
+      core ? [core.credentialSubject.id] : [],
+    ),
     failed:
       site.state === "failed" || frames.some(({ entry }) => isFailed(entry)),
     pending: frames.some(({ entry }) => isPending(entry)),

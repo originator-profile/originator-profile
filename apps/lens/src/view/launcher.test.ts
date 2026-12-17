@@ -36,6 +36,7 @@ const view = ({
   contents,
   issuers: new Map(),
   originators: [],
+  registry: [],
   failed,
   pending,
 });

@@ -1,4 +1,8 @@
 import type { WebMediaProfile } from "@originator-profile/model";
+import {
+  isIssuerAccreditation,
+  type Certificate,
+} from "@originator-profile/verify";
 
 /** 種類 (credentialSubject.type) を判別できる Profile Annotation */
 type TypedAnnotation = { credentialSubject: { type: string } };
@@ -62,6 +66,44 @@ export const orgNameOf = (
 ): string => {
   const { name } = wmp.credentialSubject;
   return hasJpExistenceCertificate(annotations)
+    ? normalizeJpCorporateText(name)
+    : name;
+};
+
+/**
+ * レジストリが発行した Profile Annotation Issuer 認定証 PA を持つか
+ * @param annotations 発信者の Profile Annotation。null は検証できなかったもの
+ * @param registry レジストリの OP ID
+ */
+export const hasRegistryAccreditation = (
+  annotations: ReadonlyArray<Certificate | null> | undefined,
+  registry: ReadonlyArray<string>,
+): boolean =>
+  annotations?.some(
+    (annotation) =>
+      annotation !== null &&
+      isIssuerAccreditation(annotation) &&
+      registry.includes(annotation.issuer),
+  ) ?? false;
+
+/**
+ * 表示する Profile Annotation の発行者の組織名を得る
+ *
+ * PA 発行者は組織実在証 PA を持たないことがあるため、レジストリが認定した
+ * PA 発行者の組織名も正規化する。
+ * NOTE: PA 発行者の名前に限る。ほかの組織名は {@link orgNameOf} で得る。
+ * @param wmp Web Media Profile
+ * @param annotations 同じ発信者の Profile Annotation
+ * @param registry レジストリの OP ID
+ */
+export const profileAnnotatorNameOf = (
+  wmp: WebMediaProfile,
+  annotations: ReadonlyArray<Certificate | null> | undefined,
+  registry: ReadonlyArray<string>,
+): string => {
+  const { name } = wmp.credentialSubject;
+  return hasJpExistenceCertificate(annotations) ||
+    hasRegistryAccreditation(annotations, registry)
     ? normalizeJpCorporateText(name)
     : name;
 };

@@ -1,4 +1,4 @@
-import { orgNameOf } from "@originator-profile/extension-common/utils/org-name";
+import { profileAnnotatorNameOf } from "@originator-profile/extension-common/utils/org-name";
 import {
   getAnnotationPolicy,
   isIssuerAccreditation,
@@ -66,12 +66,15 @@ function toView(annotation: Certificate): AnnotationView {
 function issuerOf(
   id: string,
   originators: OriginatorPayload[],
+  registry: string[],
 ): AnnotationIssuer {
   const organization = organizationOf(id, originators);
   const media = organization?.media;
   return {
     id,
-    name: media && orgNameOf(media, organization.annotations),
+    name:
+      media &&
+      profileAnnotatorNameOf(media, organization.annotations, registry),
     logo: media?.credentialSubject.logo?.id,
   };
 }
@@ -84,10 +87,12 @@ function issuerOf(
  * 法人登記へのリンクで示すため含めない。
  * @param organization 組織
  * @param originators 検証済みの発信者。PA 発行者の組織を引くのに用いる
+ * @param registry レジストリの OP ID
  */
 export function detailOf(
   organization: Organization,
   originators: OriginatorPayload[],
+  registry: string[],
 ): OrganizationDetail {
   const displayable = organization.annotations.filter(
     (annotation) =>
@@ -98,7 +103,7 @@ export function detailOf(
   const groups = Map.groupBy(displayable, ({ issuer }) => issuer)
     .entries()
     .map(([issuer, annotations]) => ({
-      issuer: issuerOf(issuer, originators),
+      issuer: issuerOf(issuer, originators, registry),
       annotations: annotations.map(toView),
     }))
     .toArray();
