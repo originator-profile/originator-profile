@@ -396,15 +396,9 @@ export async function removeSiteProfileEntry(origin: string) {
   await chrome.storage.session.remove(siteProfileKey(origin));
 }
 
-/** 文書に用いる Site Profile の検証の状態を、オリジンの結果とともに破棄する */
-export async function removeSiteProfileEntryFor(
-  origin: string,
-  documentId: string,
-) {
-  await chrome.storage.session.remove([
-    documentSiteProfileKey(documentId),
-    siteProfileKey(origin),
-  ]);
+/** 文書だけに用いる Site Profile の検証結果を破棄する */
+export async function removeDocumentSiteProfileEntry(documentId: string) {
+  await chrome.storage.session.remove(documentSiteProfileKey(documentId));
 }
 
 /**
