@@ -21,6 +21,9 @@ require_once __DIR__ . '/diagnostics.php';
 require_once __DIR__ . '/settings-check.php';
 use function Profile\SettingsCheck\render_notice as render_settings_notice;
 
+require_once __DIR__ . '/media-ca.php';
+use const Profile\MediaCa\ENABLED_OPTION as MEDIA_CA_ENABLED_OPTION;
+
 /** 管理者画面の初期化 */
 function init() {
 	\add_action( 'admin_menu', '\Profile\Admin\add_options_page' );
@@ -113,6 +116,14 @@ function register_settings() {
 	\register_setting( 'ca-manager', 'profile_ca_target_html', array( 'default' => PROFILE_DEFAULT_CA_TARGET_HTML ) );
 	\register_setting( 'ca-manager', 'profile_ca_embedded_or_external', array( 'default' => 'embedded' ) );
 	\register_setting( 'ca-manager', 'profile_ca_log_option', array( 'default' => '0' ) );
+	\register_setting(
+		'ca-manager',
+		MEDIA_CA_ENABLED_OPTION,
+		array(
+			'default'           => '0',
+			'sanitize_callback' => static fn ( $value ) => '1' === (string) $value ? '1' : '0',
+		)
+	);
 	\add_settings_section( 'profile_settings', '設定', '\Profile\Admin\profile_settings_section', 'ca-manager' );
 	\add_settings_field( 'profile_ca_issuer_id', 'CA issuer\'s Originator Profile ID', '\Profile\Admin\profile_ca_issuer_id_field', 'ca-manager', 'profile_settings' );
 	\add_settings_field( 'profile_ca_server_hostname', 'CAサーバーホスト名', '\Profile\Admin\profile_ca_server_hostname_field', 'ca-manager', 'profile_settings' );
@@ -121,6 +132,7 @@ function register_settings() {
 	\add_settings_field( 'profile_ca_target_css_selector', '検証対象要素CSSセレクター', '\Profile\Admin\profile_ca_target_css_selector_field', 'ca-manager', 'profile_settings' );
 	\add_settings_field( 'profile_ca_target_html', '検証対象要素の存在するHTML', '\Profile\Admin\profile_ca_target_html_field', 'ca-manager', 'profile_settings' );
 	\add_settings_field( 'profile_ca_embedded_or_external', 'CA Presentation Type', '\Profile\Admin\profile_ca_embedded_or_external_field', 'ca-manager', 'profile_settings' );
+	\add_settings_field( MEDIA_CA_ENABLED_OPTION, '画像・動画の単体のCA', '\Profile\Admin\profile_ca_media_ca_enabled_field', 'ca-manager', 'profile_settings' );
 	\add_settings_field( 'profile_ca_log_option', 'ログの出力設定', '\Profile\Admin\profile_ca_log_option_field', 'ca-manager', 'profile_settings' );
 }
 
@@ -356,6 +368,43 @@ function profile_ca_embedded_or_external_field() {
 			<?php checked( $format, 'external' ); ?>
 		/>
 		External (URLで参照)</label>
+	</p>
+	<?php
+}
+
+/** 画像・動画の単体のCAフィールド */
+function profile_ca_media_ca_enabled_field() {
+	$enabled = '1' === (string) \get_option( MEDIA_CA_ENABLED_OPTION, '0' );
+	?>
+	<p>
+		<label for="profile_ca_media_ca_enabled_false" class="radio-item">
+		<input
+			type="radio"
+			id="profile_ca_media_ca_enabled_false"
+			name="<?php echo \esc_attr( MEDIA_CA_ENABLED_OPTION ); ?>"
+			value="0"
+			<?php checked( $enabled, false ); ?>
+		/>
+		無効化</label>
+	</p>
+	<p>
+		<label for="profile_ca_media_ca_enabled_true" class="radio-item">
+		<input
+			type="radio"
+			id="profile_ca_media_ca_enabled_true"
+			name="<?php echo \esc_attr( MEDIA_CA_ENABLED_OPTION ); ?>"
+			value="1"
+			<?php checked( $enabled, true ); ?>
+		/>
+		有効化</label>
+	</p>
+	<p class="description">
+		有効にすると、記事の公開・更新時に、記事のCAの対象に含めた画像ブロックの画像と動画ブロックの動画に、単体のCA（Image CA / Video CA）を発行します。
+		単体のCAは、その画像や動画を掲載した記事のページのCASに加えて配信します。
+	</p>
+	<p class="description">
+		他者が権利を持つ素材など、自社名義で署名しないメディアは、メディアライブラリの添付ファイルの詳細で「単体の CA」を「発行しない」にしてください。
+		既存の記事の画像・動画に発行するには、一括発行の対象で「全件（既存CAを再発行）」を選んでください。
 	</p>
 	<?php
 }

@@ -26,6 +26,9 @@ require_once __DIR__ . '/includes/delivery.php';
 require_once __DIR__ . '/includes/issue.php';
 \Profile\Issue\init();
 
+require_once __DIR__ . '/includes/media-ca.php';
+\Profile\MediaCa\init();
+
 require_once __DIR__ . '/includes/bulk.php';
 \Profile\Bulk\init();
 require_once __DIR__ . '/includes/bulk-admin.php';

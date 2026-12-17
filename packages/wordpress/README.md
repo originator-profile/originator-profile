@@ -248,6 +248,13 @@ $ curl -sSf https://example.com/wp-json/ca-manager/v1/cas/1/1
 これらの設定が完了しないと Content Attestation の発行機能は正しく動作しません。
 正しく設定が反映されると、それ以降に更新した投稿と新規投稿は自動的にCAサーバーに送信されます。
 
+**画像・動画の単体のCA**
+
+デフォルトは無効となっています。
+
+有効にすると、記事の公開・更新時に、記事の CA の対象に含めた画像と動画に単体の CA（Image CA / Video CA）を発行し、その画像や動画を掲載した記事のページの CAS に加えて配信します。
+詳しくは[画像・動画の単体のCA](#画像動画の単体のca)を参照してください。
+
 **ログの出力設定**
 
 デフォルトは無効となっています。
@@ -457,6 +464,81 @@ WordPress-->>利用者: CAS
 アップロード時と CA 発行時に計算するため、大きな動画ではアップロードや記事の公開・更新に時間がかかります。
 検証者も動画ファイル全体を取得してハッシュ値を計算するため、拡張機能での検証にも時間がかかります。
 
+### 画像・動画の単体のCA
+
+設定「画像・動画の単体のCA」を有効にすると、記事の公開・更新時に、記事の CA の target に含めた画像と動画に単体の CA（[Image CA](https://docs.originator-profile.org/ja/opb/ca-model/image/) / [Video CA](https://docs.originator-profile.org/ja/opb/ca-model/video/)）を発行します。
+記事の CA から独立して、その画像や動画自体の発行者を示せます。
+
+#### 発行の対象
+
+- 記事の CA に `img.wp-image-{添付ID}` または `video.wp-video-{添付ID}` の `cssSelector` で含めた画像と動画（[画像と動画の署名](#画像と動画の署名)を参照）。
+  Integrity が付与されない画像・動画は、記事の CA と同様に対象外です
+- メディアライブラリの添付ファイルの詳細で「単体の CA」を「発行しない」にした画像・動画は対象外です。
+  他者が権利を持つ素材など、自社名義で署名しないメディアは「発行しない」にしてください
+- 除外ルールに一致した記事など、記事の CA を発行しない場合は単体の CA も発行しません
+
+#### CA の内容
+
+| プロパティ                                       | 値                                                                                                 |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `credentialSubject.type`                         | `Image` または `Video`                                                                             |
+| `credentialSubject.name`                         | 添付ファイルのタイトル。空ならファイル名                                                           |
+| `credentialSubject.description`                  | 添付ファイルの説明、キャプション、代替テキストのうち、最初に空でないもの。いずれも空なら空文字列   |
+| `credentialSubject.image`                        | 動画のアイキャッチ画像（設定されている場合）                                                       |
+| `credentialSubject.dateCreated` / `dateModified` | 添付ファイルの作成日時・更新日時                                                                   |
+| `credentialSubject.creator`                      | WordPress が画像のメタデータから読み取ったクレジット（ある場合）                                   |
+| `credentialSubject.encodingFormat`               | 添付ファイルの MIME タイプ                                                                         |
+| `allowedUrl`                                     | サイト全体の URL Pattern（例: `https://example.com/*`）。ホーム URL がサブディレクトリならその配下 |
+| `target`                                         | 記事の CA の target と同じ `integrity` と `cssSelector` の External Resource Target                |
+
+同じ画像や動画を複数の記事に掲載しても 1 つの CA で検証できるよう、`allowedUrl` はサイト全体にしています。
+ほかのサイトのページに転載した場合は、`allowedUrl` に一致しないため検証に失敗します。
+
+#### 配信
+
+単体の CA は、その画像や動画を掲載した記事のページの CAS に加えて配信します（CA Presentation Type が Embedded・External のどちらでも）。
+次の場合は配信しません。
+
+- 設定「画像・動画の単体のCA」が無効
+- 添付ファイルを「発行しない」にした
+- 単体の CA の有効期限が切れている
+- 単体の CA の target が、そのページの記事の CA の target と異なる（画像ファイルの再生成などで Integrity が変わり、別の記事の更新で単体の CA だけ更新された場合など）
+
+拡張機能はページの CAS のうち 1 つでも検証に失敗するとページ全体を検証失敗として扱うため、記事の CA と target が一致する単体の CA だけを配信します。
+
+#### 更新と削除
+
+- 記事の公開・更新のたびに発行内容（CA ID を除く）を前回と比べ、変わっていれば同じ CA ID のまま更新します
+- 発行内容が同じでも、単体の CA の有効期限が記事の CA の有効期限より 1 日以上早い場合は更新します。単体の CA が先に失効して配信されなくなるのを防ぐためです
+- 添付ファイルのタイトルや説明などを変更したときは、発行済みの単体の CA を更新します。未発行の場合は発行しません
+- 同じ添付ファイルの単体の CA を別の処理が発行している間は、重複して登録しないようその回の発行をスキップします
+- 添付ファイルを「発行しない」にしたときと、添付ファイルを削除したときは、CA サーバーから単体の CA を削除します。CA サーバーが `404 Not Found` を返した場合は削除済みとして扱います
+- 記事を非公開・削除しても、単体の CA は削除しません。ほかの記事でも同じ CA を配信するためです
+
+単体の CA は添付ファイルのメタデータ `_profile_media_cas` に保存します。
+
+#### 既存の記事
+
+設定を有効にしただけでは、既存の記事の画像・動画には発行しません。
+記事を更新するか、[既存記事のCA一括発行](#既存記事のca一括発行)で「全件（既存CAを再発行）」を選んでください。
+
+#### 発行に失敗した場合
+
+単体の CA の発行に失敗しても、記事の CA は発行・保存します。
+このとき発行結果のメッセージを「CAを発行しました。画像・動画の単体のCAの一部を発行できませんでした。」とし、一括発行のログとログファイルに記録します。
+編集画面の[CA発行の失敗の通知](#ca発行の失敗の通知)には表示しません。
+次に記事を公開・更新したときに、あらためて発行します。
+
+**確認方法**: ログ出力を有効にすると、単体の CA を発行・配信・削除しなかった理由を記録します。
+
+```
+Attachment ID <添付ID>: failed to issue a non-empty media CA
+Attachment ID <添付ID>: another process is issuing the media CA, skipping
+Attachment ID <添付ID>: the media CA has expired, not delivering it
+Attachment ID <添付ID>: the media CA target differs from the article CA, not delivering it
+Attachment ID <添付ID>: failed to delete the media CA <CA ID>
+```
+
 ## CA サーバー API の認証
 
 CA サーバー API の Basic 認証をサポートしています。
@@ -593,10 +675,10 @@ Attachment ID <添付ID>: failed to compute integrity for size '<サイズ>' (<�
 現在のコードのままでは動きません。
 PHP 7.4 への移植には、例えば次の構文や関数への対応が必要です。これは網羅的な移植手順ではなく、PHP 7.4 上での動作確認も行っていません。
 
-1. コンストラクタプロパティプロモーション (PHP 8.0+): `includes/class-uca.php` クラスコンストラクタ引数 `public string $issuer`
+1. コンストラクタプロパティプロモーション (PHP 8.0+): `includes/class-uca.php`・`includes/class-mediauca.php` クラスコンストラクタ引数 `public string $issuer`
 2. ユニオン型 (PHP 8.0+): `includes/class-uca.php` の `to_json()` (`string|false`)、`includes/issue.php` の `expand_more_tag()` (`string|false`) と `prepare_post_pages()` (`array|false`)
 3. `mixed` 型 (PHP 8.0+): `includes/issue.php` と `includes/class-uca.php` の一部
-4. 名前付き引数 (PHP 8.0+): `includes/issue.php` の `new Uca()` 呼び出し
+4. 名前付き引数 (PHP 8.0+): `includes/issue.php` の `new Uca()` 呼び出し、`includes/media-ca.php` の `new MediaUca()` 呼び出し
 5. `str_contains()` (PHP 8.0+): `includes/issue.php` の `prepare_post_pages()`
 
 依存ライブラリの互換性も含めて、別途動作確認が必要です。
@@ -694,6 +776,9 @@ test
 
 test:integration:bulk
 : 既存記事のCA一括発行に関する結合テスト
+
+test:integration:media-ca
+: 画像・動画の単体のCAの発行・更新・配信・除外・削除に関する結合テスト
 
 test:integration:exclusion
 : CA発行対象の除外と既存CAの配信停止に関する結合テスト

@@ -11,6 +11,9 @@ use function Profile\Exclusion\is_excluded;
 use function Profile\Debug\debug;
 use const Profile\Config\PROFILE_DEFAULT_CA_EXTERNAL_DIR;
 
+require_once __DIR__ . '/media-ca.php';
+use function Profile\MediaCa\page_media_cas;
+
 const BLOCKED_META = '_profile_ca_delivery_blocked';
 
 /** 配信の初期化。設定の初回保存と更新の両方を処理する。 */
@@ -109,7 +112,8 @@ function get_cas( int $post_id, int $page ): array {
 			return array();
 		}
 	}
-	return $cas;
+	// 記事の CA の target に含めた画像・動画の単体の CA を加える.
+	return array_merge( array_values( $cas ), page_media_cas( $cas ) );
 }
 
 /**
