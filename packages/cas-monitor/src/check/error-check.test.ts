@@ -401,6 +401,46 @@ describe("diagnose: OPS", () => {
     );
   });
 
+  test("SP と OPS の両方で失敗したレジストリの OP は 1 件にまとめる", async () => {
+    // レジストリの OP は SP の発信者と OPS の両方の先頭に連結される
+    const registryFailed = () =>
+      opFailed({
+        core: jwtExpired(daysLater(-1), "dns:registry.example.org"),
+      });
+    const result = {
+      ...verified,
+      spResult: new SiteProfileVerifyFailed("Website Profile verify failed", {
+        originators: opsFailed(registryFailed()),
+        sites: [],
+      }),
+      opsResult: opsFailed(registryFailed(), coreOf("dns:media.example.org")),
+    };
+    const findings = await diagnose(result, { url, now });
+    assert.deepStrictEqual(
+      findings.map((f) => [f.checkId, f.stage, f.opId]),
+      [["OP_EXPIRED", "registry", "dns:registry.example.org"]],
+    );
+  });
+
+  test("同じ種類の失敗でも、OP が異なれば別の Finding とする", async () => {
+    const result = {
+      ...verified,
+      opsResult: opsFailed(
+        registryOp,
+        opFailed({ core: jwtExpired(daysLater(-1), "dns:a.example.org") }),
+        opFailed({ core: jwtExpired(daysLater(-1), "dns:b.example.org") }),
+      ),
+    };
+    const findings = await diagnose(result, { url, now });
+    assert.deepStrictEqual(
+      findings.map((f) => [f.checkId, f.opId]),
+      [
+        ["OP_EXPIRED", "dns:a.example.org"],
+        ["OP_EXPIRED", "dns:b.example.org"],
+      ],
+    );
+  });
+
   test("Core Profile の exp 切れは、JWT のペイロードから OP の ID を取り出す", async () => {
     const result = {
       ...verified,

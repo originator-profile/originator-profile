@@ -66,7 +66,7 @@ pnpm build
 
 主なフラグ:
 
-- `--logAll`: 成功・失敗にかかわらず、各段階の検証結果を詳細に表示します。
+- `--logAll`: 成功・失敗にかかわらず、各段階の検証結果を詳細に表示します。 あわせて、検証中の通知 (Check に対応しないものを含む) を `problems` にそのまま表示します。
 - `--expiringWithinDays <日数>`: 期限が近いとみなす日数です (デフォルト: 30)。
 
 ### 出力の見方
@@ -84,7 +84,7 @@ URL ごとに次の JSON を出力します。
   - `causedBy`: この問題の原因となった上流 (SP / OPS) の Check ID
 - `registryOpsResult` / `fetchHtmlResult` / `spResult` / `opsResult` / `casResult`: 各段階の検証結果
   - `"OK"`: 正常に終了
-  - Error オブジェクト: 検証に失敗 (詳細なエラー情報)
+  - `"NG"`: 異常終了
   - `null`: その処理に到達する前にエラーが発生
 
 ### 終了コード

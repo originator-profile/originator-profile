@@ -922,6 +922,27 @@ function linkCauses(findings: Finding[], upstreams: Upstream[]): Finding[] {
   });
 }
 
+/**
+ * 重複した Finding を除く
+ *
+ * レジストリの OP は SP と OPS の両方に連結しているため、その失敗は両方から同じ
+ * Finding として得られる。別の失敗をまとめないよう、detail (元のエラー) 以外の
+ * すべての項目が一致するものだけを重複とみなす
+ */
+function uniqueFindings(findings: Finding[]): Finding[] {
+  const seen = new Set<string>();
+  return findings.filter((f) => {
+    const key = JSON.stringify(
+      Object.entries(f)
+        .filter(([name, value]) => name !== "detail" && value !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /** 前提 (REGISTRY_OPS・URL・HTML) の判定。成立していれば undefined */
 function diagnosePreconditions(
   result: CasMonitorVerificationResult,
@@ -984,7 +1005,7 @@ export async function diagnose(
     [sp, ops],
   );
 
-  return findings.sort(
+  return uniqueFindings(findings).sort(
     (a, b) =>
       severityOrder[a.severity] - severityOrder[b.severity] ||
       stageOrder[a.stage] - stageOrder[b.stage],
