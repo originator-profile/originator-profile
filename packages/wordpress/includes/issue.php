@@ -6,6 +6,26 @@ namespace Profile\Issue;
 /** 画像ブロック(wp-block-image クラス)配下の img 要素を選択する XPath */
 const WP_BLOCK_IMAGE_XPATH = '//*[contains(@class, "wp-block-image")]//img';
 
+/** 動画ブロック(wp-block-video クラス)配下の video 要素を選択する XPath */
+const WP_BLOCK_VIDEO_XPATH = '//*[contains(@class, "wp-block-video")]//video';
+
+/** External Resource Target として署名する要素 (integrity 属性のある画像ブロックの img 要素と動画ブロックの video 要素) を選択する XPath */
+const EXTERNAL_RESOURCE_XPATH = WP_BLOCK_IMAGE_XPATH . '[@integrity] | ' . WP_BLOCK_VIDEO_XPATH . '[@integrity]';
+
+/**
+ * 動画ブロックの video 要素に付与する、添付ファイル ID を表すクラスの接頭辞
+ *
+ * 画像ブロックの img 要素には WordPress が `wp-image-{添付ID}` クラスを付けるが、動画ブロックの video 要素には無い。
+ * 署名時に CSS セレクターで要素を特定できるよう、描画時にこのクラスを付与する。
+ */
+const VIDEO_ATTACHMENT_CLASS_PREFIX = 'wp-video-';
+
+/** 添付ファイル ID を表すクラスの接頭辞 (要素名ごと) */
+const ATTACHMENT_CLASS_PREFIXES = array(
+	'img'   => 'wp-image-',
+	'video' => VIDEO_ATTACHMENT_CLASS_PREFIX,
+);
+
 require_once __DIR__ . '/class-uca.php';
 use Profile\Uca\Uca;
 
@@ -202,7 +222,7 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 			'permalink'    => $url,
 		);
 
-		foreach ( collect_image_attachment_ids( $post ) as $attachment_id ) {
+		foreach ( collect_media_attachment_ids( $post ) as $attachment_id ) {
 			$metadata = \wp_get_attachment_metadata( $attachment_id );
 			if ( ! \is_array( $metadata ) ) {
 				debug( "Post ID {$post->ID}: attachment ID {$attachment_id} has no metadata, skipping integrity update" );
@@ -351,41 +371,42 @@ function delete_post( int $post_id ) {
 }
 
 /**
- * 投稿の画像の添付ファイル ID の一覧
+ * 投稿の画像と動画の添付ファイル ID の一覧
  *
  * 投稿に添付された画像を返す get_attached_media() だけでは、他の投稿に添付された画像を再利用した場合などを取得できないため、
- * 本文の画像ブロックが参照する添付ファイル ID も含める。
+ * 本文の画像ブロックと動画ブロックが参照する添付ファイル ID も含める。
+ * 動画は、本文で使っていない動画のファイル全体のハッシュ計算を避けるため、動画ブロックが参照するものだけを含める。
  *
  * @param \WP_Post $post Post object.
  * @return list<int> 添付ファイル ID の一覧
  */
-function collect_image_attachment_ids( \WP_Post $post ): array {
+function collect_media_attachment_ids( \WP_Post $post ): array {
 	$ids = array();
 
 	foreach ( \get_attached_media( 'image', $post->ID ) as $attachment ) {
 		$ids[] = (int) $attachment->ID;
 	}
 
-	$ids = \array_merge( $ids, image_block_attachment_ids( \parse_blocks( $post->post_content ) ) );
+	$ids = \array_merge( $ids, media_block_attachment_ids( \parse_blocks( $post->post_content ) ) );
 
 	return \array_values( \array_unique( $ids ) );
 }
 
 /**
- * 画像ブロックが参照する添付ファイル ID の一覧
+ * 画像ブロックと動画ブロックが参照する添付ファイル ID の一覧
  *
  * @param array $blocks parse_blocks() の結果
  * @return list<int> 添付ファイル ID の一覧
  */
-function image_block_attachment_ids( array $blocks ): array {
+function media_block_attachment_ids( array $blocks ): array {
 	$ids = array();
 
 	foreach ( $blocks as $block ) {
-		if ( 'core/image' === ( $block['blockName'] ?? null ) && isset( $block['attrs']['id'] ) && (int) $block['attrs']['id'] > 0 ) {
+		if ( \in_array( $block['blockName'] ?? null, array( 'core/image', 'core/video' ), true ) && isset( $block['attrs']['id'] ) && (int) $block['attrs']['id'] > 0 ) {
 			$ids[] = (int) $block['attrs']['id'];
 		}
 		if ( ! empty( $block['innerBlocks'] ) ) {
-			$ids = \array_merge( $ids, image_block_attachment_ids( $block['innerBlocks'] ) );
+			$ids = \array_merge( $ids, media_block_attachment_ids( $block['innerBlocks'] ) );
 		}
 	}
 
@@ -395,7 +416,7 @@ function image_block_attachment_ids( array $blocks ): array {
 /**
  * 添付ファイルの整合性メタデータの更新
  *
- * 画像以外の添付ファイルは対象外とする。ハッシュ値を計算できなかったサイズは保存しない。
+ * 画像と動画以外の添付ファイルは対象外とする。ハッシュ値を計算できなかったサイズは保存しない。
  * 1 つも計算できなかった場合はメタデータを削除する。
  *
  * @param array $metadata Attachment metadata.
@@ -403,8 +424,9 @@ function image_block_attachment_ids( array $blocks ): array {
  * @return array Attachment metadata.
  */
 function update_attachment_integrity_metadata( array $metadata, int $attachment_id ): array {
-	// 動画や PDF などのファイル全体のハッシュ計算を避けるため、画像ブロックで使われる画像のみを対象とする.
-	if ( ! \wp_attachment_is_image( $attachment_id ) ) {
+	// PDF などのファイル全体のハッシュ計算を避けるため、画像ブロックと動画ブロックで使われる画像と動画のみを対象とする.
+	$is_image = \wp_attachment_is_image( $attachment_id );
+	if ( ! $is_image && ! \wp_attachment_is( 'video', $attachment_id ) ) {
 		return $metadata;
 	}
 
@@ -417,10 +439,11 @@ function update_attachment_integrity_metadata( array $metadata, int $attachment_
 		return $metadata;
 	}
 
-	// 'full' は画像のオリジナルサイズ
+	// 'full' はオリジナルのファイル
 	$files = array( 'full' => $original_file );
 
-	$sizes = isset( $metadata['sizes'] ) && \is_array( $metadata['sizes'] ) ? $metadata['sizes'] : array();
+	// 動画はサイズ違いを持たないため、オリジナルのファイルだけを計算する.
+	$sizes = $is_image && isset( $metadata['sizes'] ) && \is_array( $metadata['sizes'] ) ? $metadata['sizes'] : array();
 	foreach ( $sizes as $size => $data ) {
 		if ( ! isset( $data['file'] ) ) {
 			debug( "Size '{$size}' has no file data for attachment ID: {$attachment_id}" );
@@ -653,11 +676,15 @@ function create_uca_list( \WP_Post $post, string $issuer_id, mixed $saved_cas = 
 
 		$content            = \apply_filters( 'the_content', $content );
 		$html               = content_to_html( $content, \get_option( 'profile_ca_target_html', PROFILE_DEFAULT_CA_TARGET_HTML ), $title );
-		$external_resources = external_resources_from_html( $html, WP_BLOCK_IMAGE_XPATH . '[@integrity]' );
+		$external_resources = external_resources_from_html( $html, EXTERNAL_RESOURCE_XPATH );
 
 		$images_without_integrity = find_images_without_integrity( $html );
 		if ( ! empty( $images_without_integrity ) ) {
 			debug( "Post ID {$post->ID}, page {$page}: image(s) with missing or invalid integrity (the image block has no attachment ID, or the image file could not be read): " . implode( ', ', $images_without_integrity ) );
+		}
+		$videos_without_integrity = find_videos_without_integrity( $html );
+		if ( ! empty( $videos_without_integrity ) ) {
+			debug( "Post ID {$post->ID}, page {$page}: video(s) with missing or invalid integrity (the video block has no attachment ID, or the video file could not be read): " . implode( ', ', $videos_without_integrity ) );
 		}
 
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
@@ -795,7 +822,8 @@ function expand_more_tag( string $content, int $post_id, bool $strip_teaser = fa
 /**
  * HTMLから外部リソースのIntegrityを取得
  *
- * 要素に `wp-image-{添付ID}` クラスがあれば、その要素を特定する CSS セレクターも返す。
+ * 要素に添付ファイル ID を表すクラス (img 要素は `wp-image-{添付ID}`、video 要素は `wp-video-{添付ID}`) があれば、
+ * その要素を特定する CSS セレクターも返す。
  *
  * @link https://docs.originator-profile.org/ja/opb/content-integrity-descriptor/external-resource/
  *
@@ -817,9 +845,10 @@ function external_resources_from_html( string $html, string $xpath_query ): arra
 				continue;
 			}
 
-			$resource = array( 'integrity' => $integrity );
-			if ( preg_match( '/(?:^|\s)wp-image-(\d+)(?:\s|$)/', $element->getAttribute( 'class' ), $matches ) ) {
-				$resource['css_selector'] = "img.wp-image-{$matches[1]}";
+			$resource     = array( 'integrity' => $integrity );
+			$css_selector = attachment_css_selector( $element );
+			if ( null !== $css_selector ) {
+				$resource['css_selector'] = $css_selector;
 			}
 			array_push( $resources, $resource );
 		}
@@ -828,6 +857,27 @@ function external_resources_from_html( string $html, string $xpath_query ): arra
 	}
 
 	return $resources;
+}
+
+/**
+ * 添付ファイル ID を表すクラスから、要素を特定する CSS セレクターを求める
+ *
+ * @param \DOMElement $element img 要素または video 要素
+ * @return ?string CSS セレクター (例: `img.wp-image-123`、`video.wp-video-456`)。求められない場合は null
+ */
+function attachment_css_selector( \DOMElement $element ): ?string {
+	// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement のプロパティ名.
+	$tag    = \strtolower( $element->nodeName );
+	$prefix = ATTACHMENT_CLASS_PREFIXES[ $tag ] ?? null;
+	if ( null === $prefix ) {
+		return null;
+	}
+
+	if ( ! preg_match( '/(?:^|\s)' . preg_quote( $prefix, '/' ) . '(\d+)(?:\s|$)/', $element->getAttribute( 'class' ), $matches ) ) {
+		return null;
+	}
+
+	return "{$tag}.{$prefix}{$matches[1]}";
 }
 
 /**
@@ -840,25 +890,49 @@ function external_resources_from_html( string $html, string $xpath_query ): arra
  * @return array<string> Integrityが付与されていない、または壊れている画像のsrc一覧
  */
 function find_images_without_integrity( string $html ): array {
+	return find_elements_without_integrity( $html, WP_BLOCK_IMAGE_XPATH );
+}
+
+/**
+ * 署名対象HTMLの中で、Integrityが付与されていない、または壊れている動画のsrc一覧を取得
+ *
+ * 動画ブロックに添付ファイル ID が無い動画や、動画ファイルを読み込めずハッシュ値を計算できなかった動画は
+ * Integrityメタデータが無いため、この一覧に含まれる。
+ *
+ * @param string $html HTML
+ * @return array<string> Integrityが付与されていない、または壊れている動画のsrc一覧
+ */
+function find_videos_without_integrity( string $html ): array {
+	return find_elements_without_integrity( $html, WP_BLOCK_VIDEO_XPATH );
+}
+
+/**
+ * 署名対象HTMLの中で、Integrityが付与されていない、または壊れている要素のsrc一覧を取得
+ *
+ * @param string $html HTML
+ * @param string $xpath_query 対象の要素を選択する XPath クエリ
+ * @return array<string> Integrityが付与されていない、または壊れている要素のsrc一覧
+ */
+function find_elements_without_integrity( string $html, string $xpath_query ): array {
 	$document = new \DOMDocument();
 	$document->loadHTML( $html );
 	$xpath    = new \DOMXpath( $document );
-	$elements = $xpath->query( WP_BLOCK_IMAGE_XPATH );
+	$elements = $xpath->query( $xpath_query );
 
-	$images = array();
+	$sources = array();
 
 	if ( $elements ) {
 		foreach ( $elements as $element ) {
 			$integrity = $element->getAttribute( 'integrity' );
 			if ( '' === $integrity || preg_match( '/\bsha\d+-(?=\s|$)/', $integrity ) ) {
-				array_push( $images, $element->getAttribute( 'src' ) );
+				array_push( $sources, $element->getAttribute( 'src' ) );
 			}
 		}
 	} else {
-		debug( 'No images found matching Xpath query: ' . WP_BLOCK_IMAGE_XPATH );
+		debug( "No elements found matching Xpath query: {$xpath_query}" );
 	}
 
-	return $images;
+	return $sources;
 }
 
 /**
