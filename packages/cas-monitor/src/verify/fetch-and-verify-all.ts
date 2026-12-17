@@ -5,7 +5,7 @@ import {
 import { VerifiedOps, type Logger } from "@originator-profile/verify";
 import dotenv from "dotenv";
 import { decodeRegistry } from "../decode/decode-registry.js";
-import { buildVerificationDocument, prepareHtml } from "../fetch/fetch-html.js";
+import { buildVerificationDocument, loadHtml } from "../fetch/fetch-html.js";
 import {
   CasMonitorVerificationResult,
   CoreProfileIssuersDebugResult,
@@ -35,6 +35,10 @@ export async function runVerificationPipeline(
   url: string,
   options: {
     /**
+     * 検証する HTML。指定がなければ url から取得する。
+     */
+    html?: string;
+    /**
      * 段階ごとの検証中の通知の出力先。collectProblems() のロガーを返すと、
      * 通知を発生箇所ごとに収集できる
      */
@@ -54,8 +58,8 @@ export async function runVerificationPipeline(
   result.registryOpsResult = registryOps;
   if (registryOps instanceof Error) return result;
 
-  // HTML の取得
-  const html = await prepareHtml(url);
+  // HTML の用意 (受け取っていなければ取得)
+  const html = await loadHtml(url, options.html);
   result.fetchHtmlResult = html;
   if (html instanceof Error) return result;
 

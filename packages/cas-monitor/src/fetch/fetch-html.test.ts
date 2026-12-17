@@ -1,6 +1,11 @@
 import assert from "assert";
 import { describe, test } from "node:test";
-import { buildVerificationDocument, transformEndpoint } from "./fetch-html.js";
+import { UrlInvalid } from "../errors.js";
+import {
+  buildVerificationDocument,
+  loadHtml,
+  transformEndpoint,
+} from "./fetch-html.js";
 
 describe("transformEndpoint", () => {
   test("https が存在しない場合に https と well-known を補完する", () => {
@@ -67,5 +72,41 @@ describe("buildVerificationDocument", () => {
       doc.querySelector("img")?.getAttribute("src"),
       "http://",
     );
+  });
+});
+
+describe("loadHtml", () => {
+  /** 取得が行われないことを確かめるため、fetch を呼ぶと失敗させる */
+  const withoutFetch = async (run: () => Promise<void>) => {
+    const original = globalThis.fetch;
+    globalThis.fetch = () => assert.fail("fetch が呼ばれた");
+    try {
+      await run();
+    } finally {
+      globalThis.fetch = original;
+    }
+  };
+
+  test("HTML を受け取った場合は取得せず、そのまま使う", async () => {
+    await withoutFetch(async () => {
+      const html = "<html><body>rendered</body></html>";
+      assert.strictEqual(
+        await loadHtml("https://ad.example.com/frame", html),
+        html,
+      );
+    });
+  });
+
+  test("HTML を受け取った場合も、不正な URL は UrlInvalid", async () => {
+    await withoutFetch(async () => {
+      const result = await loadHtml("not a url", "<html></html>");
+      assert.ok(result instanceof UrlInvalid);
+    });
+  });
+
+  test("HTML を受け取らない場合も、不正な URL は取得せず UrlInvalid", async () => {
+    await withoutFetch(async () => {
+      assert.ok((await loadHtml("not a url")) instanceof UrlInvalid);
+    });
   });
 });

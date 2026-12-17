@@ -38,6 +38,14 @@ export async function prepareHtml(url: string) {
 }
 
 /**
+ * 検証に用いる HTML を用意する
+ */
+export async function loadHtml(url: string, html?: string) {
+  if (!URL.canParse(url)) return new UrlInvalid(url);
+  return html ?? (await prepareHtml(url));
+}
+
+/**
  * 検証用 HTML から Document を構築する。
  */
 export function buildVerificationDocument(html: string, url: string): Document {
