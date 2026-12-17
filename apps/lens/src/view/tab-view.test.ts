@@ -582,6 +582,23 @@ describe("tabViewOf", () => {
     });
   });
 
+  test("レジストリの発信者の OP ID を持つ", () => {
+    const view = tabViewOf(
+      1,
+      subscribed({
+        frames: [{ frame: topFrame, entry: settled(topFrame, topDocument) }],
+        siteProfile: site(),
+        registry: success({
+          originators: [originator("dns:registry.example"), { core: null }],
+        }),
+      }),
+    );
+    expect(view).toMatchObject({
+      state: "ready",
+      registry: ["dns:registry.example"],
+    });
+  });
+
   test("トップレベル文書に届かなければ、運営者もコンテンツも無いことを示す", () => {
     const unreachable: SubscribedTabVerification = { error: new Error() };
     expect(tabViewOf(1, unreachable)).toMatchObject({

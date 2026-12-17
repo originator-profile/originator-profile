@@ -16,14 +16,22 @@ const accreditation = {
   },
 };
 
-const detail = (annotations: unknown[]) => {
+const registry = ["dns:registry.example"];
+
+const detail = (
+  annotations: unknown[],
+  { issuerName = "association", issuerAnnotations = [] as unknown[] } = {},
+) => {
   const originators = [
     originator(id, { name: "publisher", annotations }),
-    originator("dns:association.example", { name: "association" }),
+    originator("dns:association.example", {
+      name: issuerName,
+      annotations: issuerAnnotations,
+    }),
   ];
   const organization = organizationOf(id, originators);
   if (!organization) throw new Error("organization not found");
-  return detailOf(organization, originators);
+  return detailOf(organization, originators, registry);
 };
 
 describe("detailOf", () => {
@@ -44,6 +52,41 @@ describe("detailOf", () => {
   test("PA 発行者の名前をその組織の WMP から得る", () => {
     const { groups } = detail([membershipPa(id, "urn:uuid:policy")]);
     expect(groups[0]?.issuer).toMatchObject({ name: "association" });
+  });
+
+  describe("PA 発行者の名前の正規化", () => {
+    const issuerName = "＃ＯＰ　テスト協会";
+    const issuerNameOf = (issuerAnnotations: unknown[]) =>
+      detail([membershipPa(id, "urn:uuid:policy")], {
+        issuerName,
+        issuerAnnotations,
+      }).groups[0]?.issuer.name;
+    const accreditationOf = (issuer: string) => ({
+      ...accreditation,
+      issuer,
+      credentialSubject: {
+        ...accreditation.credentialSubject,
+        id: "dns:association.example",
+      },
+    });
+
+    test("レジストリが発行した認定証 PA を持つ発行者の名前は正規化する", () => {
+      expect(issuerNameOf([accreditationOf("dns:registry.example")])).toBe(
+        "#OP テスト協会",
+      );
+    });
+
+    test("組織実在証 PA を持つ発行者の名前は正規化する", () => {
+      expect(issuerNameOf([existencePa("dns:association.example", "JP")])).toBe(
+        "#OP テスト協会",
+      );
+    });
+
+    test("レジストリ以外が発行した認定証 PA では正規化しない", () => {
+      expect(issuerNameOf([accreditationOf("dns:other.example")])).toBe(
+        issuerName,
+      );
+    });
   });
 
   test("組織実在証 PA は含めない", () => {

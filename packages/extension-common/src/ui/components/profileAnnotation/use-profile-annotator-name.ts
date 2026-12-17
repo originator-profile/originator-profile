@@ -1,15 +1,15 @@
 import { selectByLocale } from "@originator-profile/core";
-import type { VerifiedOps } from "@originator-profile/verify";
 import { useMemo } from "react";
-import { orgNameOf } from "../../../utils/org-name";
+import type { VerifiedOpsWithSource } from "../../../credentials/types";
+import { profileAnnotatorNameOf } from "../../../utils/org-name";
 
 /**
  * Profile Annotation の発行者の組織名を得る
- * @param ops 検証済みの発信者
+ * @param ops 取得経路付きの検証済みの発信者。レジストリの発信者を含む
  * @param profileAnnotatorOpId Profile Annotation の発行者の OP ID
  */
 export function useProfileAnnotatorName(
-  ops: VerifiedOps,
+  ops: VerifiedOpsWithSource,
   profileAnnotatorOpId: string,
 ): string | undefined {
   return useMemo(() => {
@@ -19,11 +19,15 @@ export function useProfileAnnotatorName(
       ),
     );
     const wmp = op?.media && selectByLocale(op.media.map((m) => m.doc));
+    const registry = ops
+      .filter(({ source }) => source.kind === "registry")
+      .map(({ core }) => core.doc.credentialSubject.id);
     return (
       wmp &&
-      orgNameOf(
+      profileAnnotatorNameOf(
         wmp,
         op.annotations?.map((a) => a.doc),
+        registry,
       )
     );
   }, [ops, profileAnnotatorOpId]);

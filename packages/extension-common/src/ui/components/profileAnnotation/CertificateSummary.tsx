@@ -1,9 +1,6 @@
-import {
-  Certificate,
-  getAnnotationPolicy,
-  VerifiedOps,
-} from "@originator-profile/verify";
+import { Certificate, getAnnotationPolicy } from "@originator-profile/verify";
 import { twMerge } from "tailwind-merge";
+import type { VerifiedOpsWithSource } from "../../../credentials/types";
 import placeholderLogoMainUrl from "../../assets/placeholder-logo-main.png";
 import { _ } from "../../utils";
 import Image from "../Image";
@@ -13,7 +10,7 @@ type Props = {
   className?: string;
   certificate: Certificate;
   onClick: (certificate: Certificate) => void;
-  ops?: VerifiedOps;
+  ops?: VerifiedOpsWithSource;
 };
 
 export function CertificateSummary({
