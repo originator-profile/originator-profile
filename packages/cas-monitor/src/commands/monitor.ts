@@ -105,9 +105,17 @@ SP/OPS/CAS の検証を行います。`;
       const status = statusOf(findings);
       statuses.push(status);
       const output = formatResult(result, flags.logAll);
+      // 通知は findings で示すため、元の通知は logAll の場合のみ表示
+      const details = flags.logAll ? { problems } : {};
       this.log(
         JSON.stringify(
-          { url, status, findings: findings.map(formatFinding), ...output },
+          {
+            url,
+            status,
+            findings: findings.map(formatFinding),
+            ...details,
+            ...output,
+          },
           null,
           2,
         ),
