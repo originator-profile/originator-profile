@@ -154,6 +154,17 @@ documentId と一致しないメッセージを拒否する。documentId は `re
 ボタンで取得し直すまで再利用する。取得か検証が例外で終わったら、エントリを消して
 次に必要になったときに検証し直す。
 
+取得を求めた文書の事情で取得を終えられなかった結果は、別の文書に持ち越さない。
+取得の途中で文書が遷移すると、文書から応答が返らないか、取り消された取得が
+通信の失敗として返る。
+
+- 文書から応答を得られなければ、取得の失敗とせずに例外で終える
+- HTTP の応答を得られなかった取得の失敗 (`isSiteProfileUnanswered`) は、取得した
+  文書の documentId (`fetchedBy`) とともに保持し、その文書にだけ用いる。遷移で
+  取り消されたものは通信の失敗と区別できないため、通信の失敗もこれに含める
+
+いずれの場合も、その結果を待っていた同じオリジンの別の文書は、自身から取得し直す。
+
 時刻の境界 (`result.validUntil`) を過ぎた結果は書き換えず、読み出すときに
 `invalidated` として扱う ([identity.ts](./identity.ts) の `resolveEntry` と
 `resolveSiteProfileEntry`)。提示する側は、無効を検証失敗と区別する
@@ -187,9 +198,9 @@ URL で評価し直す。
 - CAS・OPS の取得経路ごとのダイジェストと、target の入力依存対象が一致する
 - allowedUrl の評価結果が、検証時の URL と現在の URL とで一致する
 
-Site Profile の結果は、`settled` で時刻の境界を過ぎていなければ再利用する。
-`presented` では、加えて Website Profile の選択に用いた言語が同じ場合に限る
-(`isSiteProfileReusable`)。
+Site Profile の結果は、`settled` で時刻の境界を過ぎておらず、`fetchedBy` を
+持つなら同じ文書の場合に再利用する。`presented` では、加えて Website Profile の
+選択に用いた言語が同じ場合に限る (`isSiteProfileReusable`)。
 
 次の契機で検証し直す。
 
@@ -280,8 +291,8 @@ VC の原文は保持しない。結果には復号したペイロードを残�
 
 `readTabVerification` は、`webNavigation.getAllFrames` が返すフレームの文書の結果
 と、トップレベル文書のオリジンの Site Profile、レジストリの検証結果を返す。
-`waitForTabSiteProfile` は、時刻の境界を過ぎていない `settled` の結果が書き込まれる
-まで待つ。
+Site Profile の結果は、トップレベル文書に用いてよいものだけを返す (`isSiteProfileFor`)。
+`waitForTabSiteProfile` は、トップレベル文書に再利用できる結果が書き込まれるまで待つ。
 `watchTabVerification` は、`storage.onChanged` に加えてタブの遷移
 (`webNavigation` の `onCommitted`・`onDOMContentLoaded`・`onCompleted`) でも
 読み直す。フレームの構成は、エントリが変わらなくても変わるため。
@@ -350,10 +361,11 @@ Sub-->>Panel: 新しいスナップショット
 - `response`・`rendered-result` に依存する target は、文書の読み込みの完了
   (`complete`) まで期限なしに待つ。読み込みの終わらない文書では、トップレベル
   文書の結果が確定せず、サイドパネルは読み込み中のままになる
-- Site Profile の取得の失敗は、ネットワークの一時的な失敗や、取得の途中で文書が
-  入れ替わって要求が拒否された場合も保持する。そのオリジンのタブがなくなるか
-  再読み込みボタンを押すまで、前者では Site Profile の発信者を用いずに、後者では
-  Site Profile の検証失敗としてトップレベル文書を検証する
+- Site Profile の取得で HTTP のエラー (5xx など) が返った結果は、一時的なもので
+  あっても保持する。そのオリジンのタブがなくなるか再読み込みボタンを押すまで、
+  Site Profile の発信者を用いずにトップレベル文書を検証する
+- Site Profile の応答の本文を JSON として読めなかった結果は、HTTP の応答を得られ
+  なかった失敗と区別できない。オリジンでは保持せず、文書ごとに取得し直す
 - オーバーレイは iframe を `body` に追加する。`body`・`html` を target にした CA は、
   オーバーレイを開くと target の変化として検証し直される。
   `HtmlTargetIntegrity` ではオーバーレイを含む DOM でダイジェストを求めるため、

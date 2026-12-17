@@ -2,6 +2,7 @@ import { getAllFrames } from "../utils/frames";
 import { originOf } from "../utils/origin";
 import { verificationMessenger } from "./events";
 import {
+  isSiteProfileFor,
   isSiteProfileReusable,
   resolveEntry,
   resolveSiteProfileEntry,
@@ -31,7 +32,8 @@ export const topFrameOf = (
 /**
  * タブが表示している文書群の検証の状態を読む
  *
- * 表示中の文書の documentId と一致する結果だけを返す。
+ * 表示中の文書の documentId と一致する結果だけを返す。Site Profile の結果は、
+ * トップレベル文書に用いてよいものだけを返す。
  * @param tabId タブID
  */
 export async function readTabVerification(
@@ -47,11 +49,15 @@ export async function readTabVerification(
   const stored = keys.length > 0 ? await chrome.storage.session.get(keys) : {};
 
   const now = new Date();
-  const siteProfile = top
-    ? (stored[siteProfileKey(originOf(top.url))] as
-        | SiteProfileEntry
-        | undefined)
-    : undefined;
+  const storedSiteProfile =
+    top &&
+    (stored[siteProfileKey(originOf(top.url))] as SiteProfileEntry | undefined);
+  const siteProfile =
+    top &&
+    storedSiteProfile &&
+    isSiteProfileFor(storedSiteProfile, top.documentId)
+      ? storedSiteProfile
+      : undefined;
   return {
     frames: frames.map((frame) => {
       const entry = stored[documentKey(frame.documentId)] as
@@ -163,7 +169,13 @@ export async function waitForTabSiteProfile(
       area: string,
     ) => {
       const entry = area === "session" ? changes[key]?.newValue : undefined;
-      if (isSiteProfileReusable(entry as SiteProfileEntry, new Date())) {
+      if (
+        isSiteProfileReusable(
+          entry as SiteProfileEntry,
+          new Date(),
+          top.documentId,
+        )
+      ) {
         resolve(entry as SettledSiteProfile);
       }
     };
@@ -181,10 +193,12 @@ export async function waitForTabSiteProfile(
 
   try {
     const stored = await chrome.storage.session.get(key);
-    // NOTE: 確定していない結果と時刻の境界を過ぎた結果は使わず、Service Worker
-    // が検証するのを待つ
+    // NOTE: 確定していない結果、時刻の境界を過ぎた結果、別の文書が HTTP の応答を
+    // 得られなかった結果は使わず、Service Worker が検証するのを待つ
     const entry = stored[key] as SiteProfileEntry | undefined;
-    return isSiteProfileReusable(entry, new Date()) ? entry : await changed;
+    return isSiteProfileReusable(entry, new Date(), top.documentId)
+      ? entry
+      : await changed;
   } finally {
     cleanup();
   }

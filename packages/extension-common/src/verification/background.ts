@@ -19,6 +19,7 @@ import {
 import { injectContentScripts } from "../content-script-injection";
 import {
   isSiteProfileFetchError,
+  isSiteProfileUnanswered,
   verifyFetchedWebsite,
 } from "../site-profile/verify-website";
 import { getAllFrames, getFrame } from "../utils/frames";
@@ -33,6 +34,7 @@ import {
   InvalidationType,
   isAllowedUrlConsistent,
   isReusable,
+  isSiteProfileFor,
   isSiteProfileReusable,
   isStillValid,
   toInputIdentity,
@@ -234,21 +236,32 @@ const sharedOriginatorsOf = (
     ? { registry, site: site.result }
     : { registry };
 
-/** 文書のオリジンの Site Profile を、その文書から取得する */
+/** 文書に要求が届かなかったか、文書が応答する前に入れ替わった */
+class DocumentUnreachable extends Error {
+  constructor(
+    readonly documentId: string,
+    options: ErrorOptions,
+  ) {
+    super(`Document ${documentId} did not respond`, options);
+  }
+}
+
+/**
+ * 文書のオリジンの Site Profile を、その文書から取得する
+ * @returns 取得した Site Profile。取得に失敗したら、その理由のエラー
+ * @throws {DocumentUnreachable} 文書から応答を得られなかった
+ */
 async function fetchSiteProfileOf({
   tabId,
   frameId,
   documentId,
-}: Destination): Promise<FetchSiteProfileSuccess> {
-  const result = deserializeIfError(
-    await verificationMessenger.sendMessage(
-      "fetchDocumentSiteProfile",
-      { documentId },
-      { tabId, frameId },
-    ),
-  );
-  if (result instanceof Error) throw result;
-  return result;
+}: Destination): Promise<FetchSiteProfileSuccess | Error> {
+  const response = await verificationMessenger
+    .sendMessage("fetchDocumentSiteProfile", { documentId }, { tabId, frameId })
+    .catch((cause: unknown) => {
+      throw new DocumentUnreachable(documentId, { cause });
+    });
+  return deserializeIfError(response);
 }
 
 /**
@@ -341,15 +354,19 @@ export function setupVerificationPipeline(
 
   /**
    * 再利用できる保存済みの結果を得る
+   * @param documentId 結果を用いるトップレベル文書
    * @param prefetched 取得し直した Site Profile。渡すと、これを入力とする結果だけを再利用する
    */
   const reusableSiteProfileOf = async (
     origin: string,
+    documentId: string,
     language: string | undefined,
     prefetched?: FetchSiteProfileSuccess,
   ): Promise<SettledSiteProfile | undefined> => {
     const stored = await getSiteProfileEntry(origin);
-    if (!isSiteProfileReusable(stored, new Date(), language)) return undefined;
+    if (!isSiteProfileReusable(stored, new Date(), documentId, language)) {
+      return undefined;
+    }
     if (!prefetched) return stored;
     const digest = await digestOf(prefetched.result);
     return stored.digest === digest ? stored : undefined;
@@ -375,6 +392,7 @@ export function setupVerificationPipeline(
       const presentation = presentationOf();
       const reusable = await reusableSiteProfileOf(
         origin,
+        destination.documentId,
         presentation?.language,
         prefetched,
       );
@@ -387,10 +405,13 @@ export function setupVerificationPipeline(
         startedAt: new Date().toISOString(),
       });
       const registry = await verifiedRegistry();
-      let fetched = prefetched;
+      // NOTE: 文書から応答を得られなければ、取得の失敗として確定させずに例外で
+      // 終える。確定させると、文書が入れ替わっただけでオリジンの結果が失敗のまま
+      // 再利用される
+      const fetched = prefetched ?? (await fetchSiteProfileOf(destination));
       const verification = await verifyFetchedWebsite(
         async () => {
-          fetched ??= await fetchSiteProfileOf(destination);
+          if (fetched instanceof Error) throw fetched;
           return fetched;
         },
         { verifiedRegistry: registry, presentation },
@@ -399,7 +420,12 @@ export function setupVerificationPipeline(
         state: "settled",
         origin,
         result: withoutSources(verification),
-        ...(fetched && { digest: await digestOf(fetched.result) }),
+        ...(!(fetched instanceof Error) && {
+          digest: await digestOf(fetched.result),
+        }),
+        ...(isSiteProfileUnanswered(verification.errors?.[0]) && {
+          fetchedBy: destination.documentId,
+        }),
       };
       await setSiteProfileEntry(entry);
       invalidateSiteProfileUsers(origin).catch((error: unknown) => {
@@ -420,6 +446,34 @@ export function setupVerificationPipeline(
       });
     siteProfiles.set(origin, verifying);
     return verifying;
+  };
+
+  /**
+   * トップレベル文書の検証に用いる、オリジンの Site Profile の検証結果を待つ
+   *
+   * NOTE: 進行中の検証は、同じオリジンの別の文書から Site Profile を取得している
+   * ことがある。その文書から応答を得られないか、その文書が HTTP の応答を得られ
+   * なければ、この文書に用いてよい結果を得るまで取得し直す。この文書から取得
+   * すれば、結果はこの文書に用いてよいものになるか例外で終わるため、繰り返しは止まる
+   */
+  const siteProfileOfDocument = async (
+    destination: Destination,
+    origin: string,
+  ): Promise<SettledSiteProfile> => {
+    const site = await verifySiteProfile(destination, origin).catch(
+      (error: unknown) => {
+        if (
+          error instanceof DocumentUnreachable &&
+          error.documentId !== destination.documentId
+        ) {
+          return undefined;
+        }
+        throw error;
+      },
+    );
+    return site && isSiteProfileFor(site, destination.documentId)
+      ? site
+      : siteProfileOfDocument(destination, origin);
   };
 
   /**
@@ -449,7 +503,7 @@ export function setupVerificationPipeline(
 
     // NOTE: 取得できなければ、見つからない発行者の CA は検証に失敗する
     const fetched = await fetchSiteProfileOf(destination).catch(() => null);
-    if (!fetched) return unchanged;
+    if (!fetched || fetched instanceof Error) return unchanged;
     const siteProfile = fetched.result;
     if ((await digestOf(siteProfile)) === site.digest) {
       return { site, presentation: { siteProfile } };
@@ -540,7 +594,7 @@ export function setupVerificationPipeline(
     const isTopLevel = subject.frameType === "outermost_frame";
     // NOTE: 失敗は、文書の検証で結果を待つときに扱う
     if (isTopLevel) {
-      verifySiteProfile(destination, subject.origin).catch(() => {});
+      siteProfileOfDocument(destination, subject.origin).catch(() => {});
     }
 
     const response = await verificationMessenger.sendMessage(
@@ -586,7 +640,9 @@ export function setupVerificationPipeline(
     const [registry, registryResult, verifiedSite] = await Promise.all([
       getRegistry(),
       verifiedRegistry(),
-      isTopLevel ? verifySiteProfile(destination, subject.origin) : undefined,
+      isTopLevel
+        ? siteProfileOfDocument(destination, subject.origin)
+        : undefined,
     ]);
     const { site, presentation } = await siteProfileForDocument(
       destination,

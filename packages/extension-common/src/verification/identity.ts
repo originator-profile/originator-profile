@@ -243,15 +243,30 @@ export function resolveSiteProfileEntry(
 }
 
 /**
- * 再利用できる Site Profile の検証結果か。時刻の境界を過ぎていない確定した結果に限る
+ * Site Profile の検証結果を、その文書に用いてよいか
+ *
+ * HTTP の応答を得られなかった結果は、取得した文書にだけ用いる。
+ * @param documentId 結果を用いるトップレベル文書
+ */
+export const isSiteProfileFor = (entry: SiteProfileEntry, documentId: string) =>
+  entry.state === "verifying" ||
+  entry.fetchedBy === undefined ||
+  entry.fetchedBy === documentId;
+
+/**
+ * 再利用できる Site Profile の検証結果か。時刻の境界を過ぎていない確定した結果で、
+ * その文書に用いてよいものに限る
+ * @param documentId 結果を用いるトップレベル文書
  * @param language 提示対象を絞り込む検証で、Website Profile の選択に用いる言語。
  * 指定すると、同じ言語で選んだ結果に限る (検証範囲の同一性)
  */
 export const isSiteProfileReusable = (
   entry: SiteProfileEntry | undefined,
   now: Date,
+  documentId: string,
   language?: string,
 ): entry is Extract<SiteProfileEntry, { state: "settled" }> =>
   entry?.state === "settled" &&
   !isPastValidUntil(entry, now) &&
+  isSiteProfileFor(entry, documentId) &&
   (language === undefined || entry.result.range?.language === language);

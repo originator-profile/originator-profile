@@ -42,6 +42,41 @@ test("Site Profile だけがあれば運営者と、コンテンツの提供者�
   await expect(ext.getByText("提供者の情報を確認できません")).toBeVisible();
 });
 
+test("Site Profile を取得している文書が応答する前に入れ替わっても、入れ替わった文書で運営者を示す", async ({
+  context,
+  page,
+  validSiteProfile,
+  credentialsMissingPage,
+}) => {
+  await validSiteProfile(
+    { privateKey, publicKey },
+    credentialsMissingPage.issuer,
+    credentialsMissingPage.holder,
+  );
+  // 最初の文書からの取得だけを、文書が入れ替わるまで止める
+  const spUrl = "http://localhost:8080/.well-known/sp.json";
+  const { promise: replaced, resolve: replace } = Promise.withResolvers<void>();
+  let holding = false;
+  await page.route(spUrl, async (route) => {
+    if (holding) return route.fallback();
+    holding = true;
+    await replaced;
+    await route.fallback().catch(() => {});
+  });
+  const requested = page.waitForRequest(spUrl);
+  await page.goto(credentialsMissingPage.endpoint);
+  await requested;
+  await page.goto(credentialsMissingPage.endpoint);
+  replace();
+  const ext = await sidepanel(context);
+
+  const header = ext.getByTestId("site-header");
+  await expect(header.getByRole("heading", { name: siteName })).toBeVisible();
+  await expect(
+    header.locator("summary", { hasText: organizationName }),
+  ).toBeVisible();
+});
+
 test("運営者がメインのコンテンツの提供者と同じなら、サイト名と提供者を示す", async ({
   context,
   page,

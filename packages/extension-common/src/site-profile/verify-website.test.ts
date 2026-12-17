@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   isSiteProfileFetchError,
   isSiteProfileNotFound,
+  isSiteProfileUnanswered,
 } from "./verify-website";
 
 const document = { location: { origin: "https://media.example" } } as Document;
@@ -59,5 +60,33 @@ describe("isSiteProfileNotFound", () => {
 
   test("問題が無ければ、置かれていないとはしない", () => {
     expect(isSiteProfileNotFound(undefined)).toBe(false);
+  });
+});
+
+describe("isSiteProfileUnanswered", () => {
+  test("通信の失敗は、HTTP の応答を得られなかったとする", async () => {
+    const problem = await problemOf(() =>
+      Promise.reject(new TypeError("Failed to fetch")),
+    );
+    expect(isSiteProfileUnanswered(problem)).toBe(true);
+  });
+
+  test.each([404, 500])(
+    "%d の応答は、HTTP の応答を得たとする",
+    async (status) => {
+      const problem = await problemOf(
+        async () => new Response(null, { status }),
+      );
+      expect(isSiteProfileUnanswered(problem)).toBe(false);
+    },
+  );
+
+  test("不正な形式の Site Profile での応答は、HTTP の応答を得たとする", async () => {
+    const problem = await problemOf(async () => Response.json([]));
+    expect(isSiteProfileUnanswered(problem)).toBe(false);
+  });
+
+  test("取得に成功しているなら、HTTP の応答を得たとする", () => {
+    expect(isSiteProfileUnanswered(undefined)).toBe(false);
   });
 });

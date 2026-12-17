@@ -112,6 +112,13 @@ type SiteProfileSettled = {
    * 文書の検証で取り直した Site Profile が、この結果の入力と同じか確かめる。
    */
   digest?: string;
+  /**
+   * 取得した文書の documentId。HTTP の応答を得られなかった結果だけが持つ
+   *
+   * この結果は、取得した文書にだけ用いる。応答を得られなかったのは、取得の途中で
+   * 文書が遷移したなど、その文書の事情によりうるため。
+   */
+  fetchedBy?: string;
 };
 
 /**

@@ -77,18 +77,40 @@ export function isSiteProfileFetchError(problem?: ProblemDetails): boolean {
 }
 
 /**
+ * Site Profile の取得の失敗が持つ HTTP のステータス
+ *
+ * NOTE: HTTP のステータスは、取得の失敗の detail (`HTTP status code <n>`) からしか
+ * 読めない (presentation の fetchSiteProfile)
+ * @returns HTTP の応答を得られなかった失敗なら undefined
+ */
+function httpStatusOf(problem: ProblemDetails): number | undefined {
+  const matched = /^HTTP status code (\d+)$/.exec(problem.detail ?? "");
+  return matched ? Number(matched[1]) : undefined;
+}
+
+const isFetchFailed = (problem?: ProblemDetails): problem is ProblemDetails =>
+  problem !== undefined && codeOf(problem.type) === SiteProfileFetchFailed.code;
+
+/**
  * Site Profile が置かれていないことを表す問題か。
  *
  * 404 と 410 の応答だけを、置かれていないとみなす。そのほかの HTTP のエラー、
  * 通信の失敗、中身の不正は、取得できなかったものとして区別する。
- *
- * NOTE: HTTP のステータスは、取得の失敗の detail (`HTTP status code <n>`) からしか
- * 読めない (presentation の fetchSiteProfile)
  */
 export function isSiteProfileNotFound(problem?: ProblemDetails): boolean {
-  return (
-    problem !== undefined &&
-    codeOf(problem.type) === SiteProfileFetchFailed.code &&
-    /^HTTP status code (404|410)$/.test(problem.detail ?? "")
-  );
+  if (!isFetchFailed(problem)) return false;
+  const status = httpStatusOf(problem);
+  return status === 404 || status === 410;
+}
+
+/**
+ * Site Profile の取得で、HTTP の応答を得られなかったことを表す問題か。
+ *
+ * 通信の失敗のほか、取得を求めた文書の遷移で取得が取り消された場合もこれに当たる。
+ *
+ * NOTE: 応答の本文を JSON として読めなかった場合も、応答を得られなかった失敗と
+ * 区別できずに含まれる
+ */
+export function isSiteProfileUnanswered(problem?: ProblemDetails): boolean {
+  return isFetchFailed(problem) && httpStatusOf(problem) === undefined;
 }
