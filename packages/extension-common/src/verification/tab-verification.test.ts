@@ -17,15 +17,22 @@ function fakeChrome(top: { documentId: string; url: string }) {
       area: string,
     ) => void
   >();
+  const navigationListeners = new Set<
+    (details: { tabId: number; frameId: number }) => void
+  >();
+  /** ストアを読み出すたびに呼ばれる */
+  let onGet = () => {};
   vi.stubGlobal("chrome", {
     storage: {
       session: {
-        get: async (keys: string | string[]) =>
-          Object.fromEntries(
+        get: async (keys: string | string[]) => {
+          onGet();
+          return Object.fromEntries(
             [keys]
               .flat()
               .flatMap((k) => (storage.has(k) ? [[k, storage.get(k)]] : [])),
-          ),
+          );
+        },
       },
       onChanged: {
         addListener: (listener: never) => listeners.add(listener),
@@ -34,6 +41,11 @@ function fakeChrome(top: { documentId: string; url: string }) {
     },
     webNavigation: {
       getFrame: async () => ({ ...top }),
+      onCommitted: {
+        addListener: (listener: never) => navigationListeners.add(listener),
+        removeListener: (listener: never) =>
+          navigationListeners.delete(listener),
+      },
     },
   });
   const set = (key: string, value: unknown) => {
@@ -42,7 +54,22 @@ function fakeChrome(top: { documentId: string; url: string }) {
       listener({ [key]: { newValue: value } }, "session");
     }
   };
-  return { top, set };
+  return {
+    top,
+    storage,
+    set,
+    setOnGet: (callback: () => void) => {
+      onGet = callback;
+    },
+    /** 待ち合わせが変化の購読を始めるまで待つ */
+    listening: () => vi.waitFor(() => expect(listeners.size).toBe(1)),
+    /** トップレベル文書の入れ替わりを通知する */
+    commit: () => {
+      for (const listener of navigationListeners) {
+        listener({ tabId: 1, frameId: 0 });
+      }
+    },
+  };
 }
 
 const settled = (verifiedAt: string, fetchedBy?: string): SiteProfileEntry => ({
@@ -96,5 +123,29 @@ describe("waitForTabSiteProfile", () => {
     fake.set(documentSiteProfileKey("a"), settled("1", "a"));
 
     await expect(waiting).resolves.toMatchObject({ fetchedBy: "a" });
+  });
+
+  test("読み出すあいだに同じオリジンの別の文書に入れ替わったら、入れ替わった文書について読み直す", async () => {
+    const fake = fakeChrome({ documentId: "a", url: `${origin}/` });
+    fake.storage.set(documentSiteProfileKey("a"), settled("1", "a"));
+    fake.storage.set(siteProfileKey(origin), settled("2"));
+    fake.setOnGet(() => {
+      fake.top.documentId = "b";
+    });
+
+    await expect(waitForTabSiteProfile(1)).resolves.toMatchObject({
+      result: { verifiedAt: "2" },
+    });
+  });
+
+  test("結果の書き込みがなくても、トップレベル文書が入れ替わったら読み直す", async () => {
+    const fake = fakeChrome({ documentId: "a", url: `${origin}/` });
+    const waiting = waitForTabSiteProfile(1, 1_000);
+    await fake.listening();
+    fake.storage.set(documentSiteProfileKey("b"), settled("1", "b"));
+    fake.top.documentId = "b";
+    fake.commit();
+
+    await expect(waiting).resolves.toMatchObject({ fetchedBy: "b" });
   });
 });

@@ -336,6 +336,31 @@ async function setWithEviction(
 }
 
 /**
+ * フレームに読み込まれている文書の値を書き込む。直列化した中で呼ぶ
+ *
+ * NOTE: 容量が足りなければ、書き込む文書自身が索引から追い出されうる。追い出された
+ * ら書き込んだ値も消す。残すと、文書を破棄するときに破棄されない
+ * @returns 書き込んだか
+ */
+async function setForLoadedDocument(
+  {
+    tabId,
+    frameId,
+    documentId,
+  }: Pick<VerificationSubject, "tabId" | "frameId" | "documentId">,
+  key: string,
+  value: unknown,
+): Promise<boolean> {
+  const isLoaded = async () =>
+    (await getTabIndex(tabId)).frames[frameId] === documentId;
+  if (!(await isLoaded())) return false;
+  await setWithEviction({ [key]: value });
+  if (await isLoaded()) return true;
+  await chrome.storage.session.remove(key);
+  return false;
+}
+
+/**
  * 文書の検証の状態を書き込む
  *
  * 文書がすでにフレームから外れていれば書き込まない。fenced frame の中の文書
@@ -345,7 +370,7 @@ async function setWithEviction(
 export async function setVerificationEntry(
   entry: VerificationEntry,
 ): Promise<boolean> {
-  const { tabId, frameId, documentId, frameType } = entry.subject;
+  const { tabId, documentId, frameType } = entry.subject;
   if (frameType === "fenced_frame") return false;
   if (
     frameType === "sub_frame" &&
@@ -353,12 +378,9 @@ export async function setVerificationEntry(
   ) {
     return false;
   }
-  return serialize(async () => {
-    const index = await getTabIndex(tabId);
-    if (index.frames[frameId] !== documentId) return false;
-    await setWithEviction({ [documentKey(documentId)]: entry });
-    return true;
-  });
+  return serialize(() =>
+    setForLoadedDocument(entry.subject, documentKey(documentId), entry),
+  );
 }
 
 export async function getVerificationEntry(
@@ -439,12 +461,13 @@ export function setDocumentSiteProfileEntry(
   }: Pick<VerificationSubject, "tabId" | "frameId" | "documentId">,
   entry: SiteProfileEntry,
 ): Promise<boolean> {
-  return serialize(async () => {
-    const index = await getTabIndex(tabId);
-    if (index.frames[frameId] !== documentId) return false;
-    await setWithEviction({ [documentSiteProfileKey(documentId)]: entry });
-    return true;
-  });
+  return serialize(() =>
+    setForLoadedDocument(
+      { tabId, frameId, documentId },
+      documentSiteProfileKey(documentId),
+      entry,
+    ),
+  );
 }
 
 /**

@@ -467,6 +467,49 @@ describe("Site Profile の検証結果", () => {
     expect(fake.storage.has(documentSiteProfileKey("a"))).toBe(false);
   });
 
+  test("容量が足りずに文書自身が追い出されたら、文書だけに用いる結果を残さない", async () => {
+    const fake = fakeChrome({ quota: 1_300 });
+    fake.active.add(1);
+    const padding = "x".repeat(200);
+    fake.frames.push(
+      {
+        tabId: 1,
+        frameId: 0,
+        documentId: "shown",
+        documentLifecycle: "active",
+      },
+      {
+        tabId: 2,
+        frameId: 0,
+        documentId: "hidden",
+        documentLifecycle: "active",
+      },
+    );
+    await trackDocument(1, 0, "shown", origin);
+    await trackDocument(2, 0, "hidden", origin);
+    await Promise.all(
+      [subject(1, 0, "shown"), subject(2, 0, "hidden")].map((s) =>
+        setVerificationEntry({
+          state: "unverified",
+          subject: { ...s, url: padding },
+        }),
+      ),
+    );
+
+    const written = await setDocumentSiteProfileEntry(subject(2, 0, "hidden"), {
+      ...entry,
+      result: {
+        ...entry.result,
+        errors: [{ type: "about:blank", title: padding }],
+      },
+      fetchedBy: "hidden",
+    });
+
+    expect(written).toBe(false);
+    expect(fake.storage.has(documentKey("hidden"))).toBe(false);
+    expect(fake.storage.has(documentSiteProfileKey("hidden"))).toBe(false);
+  });
+
   test("オリジンの文書だけに用いる結果を破棄する", async () => {
     const fake = fakeChrome();
     fake.frames.push(

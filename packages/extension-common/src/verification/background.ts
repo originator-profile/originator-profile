@@ -611,6 +611,23 @@ export function setupVerificationPipeline(
     }
   };
 
+  /** 確定した結果が用いた Site Profile の結果が、すでに置き換わったか */
+  const isSiteProfileReplaced = async (
+    entry: SettledEntry,
+    site: SettledSiteProfile,
+  ) => {
+    const { origin, documentId } = entry.subject;
+    const current = await getSiteProfileEntryFor(origin, documentId);
+    const settled = current?.state === "settled";
+    const unchanged =
+      settled && current.result.verifiedAt === site.result.verifiedAt;
+    // NOTE: 文書だけに用いる結果は、破棄されていれば、オリジンの結果がまだ
+    // 確定していなくても置き換わったとする。破棄した時点では、この文書の検証は
+    // 確定しておらず、検証し直す対象から漏れている
+    if (site.fetchedBy !== undefined) return !unchanged;
+    return usesSiteProfileOf(origin)(entry) && settled && !unchanged;
+  };
+
   /**
    * 確定した結果を書き込み、検証のあいだの変化を確かめる
    *
@@ -626,20 +643,9 @@ export function setupVerificationPipeline(
     startUrl: string,
   ) => {
     const written = await setVerificationEntry(entry);
-    const { origin, documentId } = entry.subject;
-    if (
-      written &&
-      site &&
-      (usesSiteProfileOf(origin)(entry) || site.fetchedBy !== undefined)
-    ) {
-      const current = await getSiteProfileEntryFor(origin, documentId);
-      if (
-        current?.state === "settled" &&
-        current.result.verifiedAt !== site.result.verifiedAt
-      ) {
-        await reverifyWithUpdatedSiteProfile(entry, new Date());
-        return;
-      }
+    if (written && site && (await isSiteProfileReplaced(entry, site))) {
+      await reverifyWithUpdatedSiteProfile(entry, new Date());
+      return;
     }
     await reevaluateSinceStart(destination, startUrl);
   };
