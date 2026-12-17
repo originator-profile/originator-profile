@@ -636,6 +636,43 @@ test("Site Profile を取得し直したら、それを用いて検証した文�
   await other.close();
 });
 
+test("Site Profile を取得できなかった文書でも、再読み込みボタンで取得し直す", async ({
+  context,
+  page,
+  validSiteProfile,
+  credentialsMissingPage,
+}) => {
+  await validSiteProfile(
+    { publicKey, privateKey },
+    credentialsMissingPage.issuer,
+    credentialsMissingPage.holder,
+  );
+  // 最初の取得だけを失敗させる
+  const spUrl = "http://localhost:8080/.well-known/sp.json";
+  let failed = false;
+  await page.route(spUrl, (route) => {
+    if (failed) return route.fallback();
+    failed = true;
+    return route.abort();
+  });
+  await page.goto("about:blank");
+  const worker = await backgroundWorker(context);
+  await page.goto(credentialsMissingPage.endpoint);
+  await settledResult(worker, credentialsMissingPage.endpoint, 0);
+  const ext = await sidepanel(context);
+
+  await ext.getByRole("button", { name: "再読み込み" }).click();
+  await expect
+    .poll(() =>
+      worker.evaluate(async (key) => {
+        const stored = await chrome.storage.session.get(key);
+        return (stored[key] as { result?: { status: boolean } } | undefined)
+          ?.result?.status;
+      }, "verification:site-profile:http://localhost:8080"),
+    )
+    .toBe(true);
+});
+
 test("時刻の境界を過ぎた Site Profile の検証結果は、検証失敗とは別に無効として示す", async ({
   context,
   page,

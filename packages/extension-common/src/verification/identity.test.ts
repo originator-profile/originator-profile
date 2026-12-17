@@ -258,7 +258,6 @@ describe("isStillValid", () => {
 });
 
 describe("Site Profile の検証の状態", () => {
-  const documentId = "DOCUMENT";
   const settledAt = (validUntil?: string): SiteProfileEntry => ({
     state: "settled",
     origin: "https://www.example.org",
@@ -282,14 +281,14 @@ describe("Site Profile の検証の状態", () => {
       state: "invalidated",
       reason: { type: InvalidationType.Expired },
     });
-    expect(isSiteProfileReusable(entry, now, documentId)).toBe(false);
+    expect(isSiteProfileReusable(entry, now)).toBe(false);
   });
 
   test("時刻の境界より前の結果はそのまま再利用する", () => {
     const entry = settledAt("2026-10-09T00:00:00.000Z");
 
     expect(resolveSiteProfileEntry(entry, now)).toBe(entry);
-    expect(isSiteProfileReusable(entry, now, documentId)).toBe(true);
+    expect(isSiteProfileReusable(entry, now)).toBe(true);
   });
 
   test("提示対象を絞り込んだ結果は、同じ言語で選んだときだけ再利用する", () => {
@@ -308,12 +307,10 @@ describe("Site Profile の検証の状態", () => {
       },
     };
 
-    expect(isSiteProfileReusable(presented, now, documentId, "ja")).toBe(true);
-    expect(isSiteProfileReusable(presented, now, documentId, "en-US")).toBe(
-      false,
-    );
+    expect(isSiteProfileReusable(presented, now, "ja")).toBe(true);
+    expect(isSiteProfileReusable(presented, now, "en-US")).toBe(false);
     // 言語を指定しなければ範囲を比べない
-    expect(isSiteProfileReusable(presented, now, documentId)).toBe(true);
+    expect(isSiteProfileReusable(presented, now)).toBe(true);
   });
 
   test("検証中の結果は再利用しない", () => {
@@ -325,20 +322,8 @@ describe("Site Profile の検証の状態", () => {
           startedAt: "2026-10-08T00:00:00.000Z",
         },
         now,
-        documentId,
       ),
     ).toBe(false);
-  });
-
-  test("HTTP の応答を得られなかった結果は、取得した文書にだけ再利用する", () => {
-    const entry = settledAt("2026-10-09T00:00:00.000Z");
-    assert(entry.state === "settled");
-    const unanswered: SiteProfileEntry = { ...entry, fetchedBy: documentId };
-
-    expect(isSiteProfileReusable(unanswered, now, documentId)).toBe(true);
-    expect(isSiteProfileReusable(unanswered, now, "ANOTHER-DOCUMENT")).toBe(
-      false,
-    );
   });
 });
 

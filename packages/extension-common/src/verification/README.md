@@ -151,19 +151,23 @@ documentId と一致しないメッセージを拒否する。documentId は `re
 除く 3 つの状態をとる。取得し直すあいだは、無効を経ずに `verifying` とする。
 取得に失敗した結果 (設置されていない場合を含む) も `settled` として保持する。
 この結果は時刻の境界を持たないため、そのオリジンのタブがなくなるか、再読み込み
-ボタンで取得し直すまで再利用する。取得か検証が例外で終わったら、エントリを消して
-次に必要になったときに検証し直す。
+ボタンで取得し直すまで再利用する。
 
 取得を求めた文書の事情で取得を終えられなかった結果は、別の文書に持ち越さない。
 取得の途中で文書が遷移すると、文書から応答が返らないか、取り消された取得が
 通信の失敗として返る。
 
 - 文書から応答を得られなければ、取得の失敗とせずに例外で終える
-- HTTP の応答を得られなかった取得の失敗 (`isSiteProfileUnanswered`) は、取得した
-  文書の documentId (`fetchedBy`) とともに保持し、その文書にだけ用いる。遷移で
-  取り消されたものは通信の失敗と区別できないため、通信の失敗もこれに含める
+- HTTP の応答を得られなかった取得の失敗 (`isSiteProfileUnanswered`) は、オリジン
+  ではなく取得した文書のキーに置き、その文書にだけ用いる。遷移で取り消された
+  ものは通信の失敗と区別できないため、通信の失敗もこれに含める
 
 いずれの場合も、その結果を待っていた同じオリジンの別の文書は、自身から取得し直す。
+文書に用いる結果は、その文書だけに用いる結果があればそれを、なければオリジンの
+結果とする (`getSiteProfileEntryFor`)。
+
+オリジンの結果を得ずに終わったら (例外で終わった場合を含む)、オリジンのエントリを
+取得を始める前の値に戻す。ほかの文書が用いている結果を失わないためである。
 
 時刻の境界 (`result.validUntil`) を過ぎた結果は書き換えず、読み出すときに
 `invalidated` として扱う ([identity.ts](./identity.ts) の `resolveEntry` と
@@ -198,9 +202,9 @@ URL で評価し直す。
 - CAS・OPS の取得経路ごとのダイジェストと、target の入力依存対象が一致する
 - allowedUrl の評価結果が、検証時の URL と現在の URL とで一致する
 
-Site Profile の結果は、`settled` で時刻の境界を過ぎておらず、`fetchedBy` を
-持つなら同じ文書の場合に再利用する。`presented` では、加えて Website Profile の
-選択に用いた言語が同じ場合に限る (`isSiteProfileReusable`)。
+Site Profile の結果は、文書に用いる結果が `settled` で時刻の境界を過ぎていなければ
+再利用する。`presented` では、加えて Website Profile の選択に用いた言語が同じ場合に
+限る (`isSiteProfileReusable`)。
 
 次の契機で検証し直す。
 
@@ -216,8 +220,11 @@ Site Profile の結果は、`settled` で時刻の境界を過ぎておらず、
 ※ 結果が `rendered-result` に依存していれば再利用しない。
 
 再読み込みボタンでは、トップレベル文書のオリジンの Site Profile も取得し直す。
+トップレベル文書だけに用いる結果も破棄する。
 Site Profile を取得し直したら、そのオリジンで Site Profile を用いて確定した
 トップレベル文書の結果を `invalidated` にし、文書に `resync` を送って検証し直す。
+そのオリジンの文書だけに用いる結果は破棄し、それを用いて確定した文書も同じく
+検証し直す。オリジンの結果を用いさせるためである。
 bfcache にある文書の結果は破棄し、復元されたときに検証し直す。検証のあいだに
 Site Profile が取得し直されていたら、確定を書き込んだ後に気づいて検証し直す。
 
@@ -246,17 +253,19 @@ script 要素の検知と同じ `MutationObserver` で受ける。
 
 ## 保持
 
-| キー                                 | 値                                                           |
-| ------------------------------------ | ------------------------------------------------------------ |
-| `verification:document:<documentId>` | 文書の検証の状態                                             |
-| `verification:site-profile:<origin>` | オリジンの Site Profile の検証の状態                         |
-| `verification:registry`              | レジストリの検証結果                                         |
-| `verification:tab:<tabId>`           | タブの索引。フレームごとの文書、bfcache にある文書、オリジン |
+| キー                                              | 値                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------ |
+| `verification:document:<documentId>`              | 文書の検証の状態                                             |
+| `verification:site-profile:<origin>`              | オリジンの Site Profile の検証の状態                         |
+| `verification:document-site-profile:<documentId>` | 文書だけに用いる Site Profile の検証結果                     |
+| `verification:registry`                           | レジストリの検証結果                                         |
+| `verification:tab:<tabId>`                        | タブの索引。フレームごとの文書、bfcache にある文書、オリジン |
 
 VC の原文は保持しない。結果には復号したペイロードを残し、クレデンシャルは取得経路
 だけを残す。
 
-文書の結果は、次のときに破棄する。
+文書の結果は、次のときに破棄する。文書だけに用いる Site Profile の結果も、文書の
+結果とともに破棄する。
 
 - フレームの文書が入れ替わった。ただし、bfcache に入ったトップレベル文書は
   復元されたときに再利用できるよう残す
@@ -291,8 +300,9 @@ VC の原文は保持しない。結果には復号したペイロードを残�
 
 `readTabVerification` は、`webNavigation.getAllFrames` が返すフレームの文書の結果
 と、トップレベル文書のオリジンの Site Profile、レジストリの検証結果を返す。
-Site Profile の結果は、トップレベル文書に用いてよいものだけを返す (`isSiteProfileFor`)。
+Site Profile の結果は、トップレベル文書に用いる結果を返す。
 `waitForTabSiteProfile` は、トップレベル文書に再利用できる結果が書き込まれるまで待つ。
+待つあいだに同じオリジンの別の文書に入れ替わったら、その文書に用いる結果を待つ。
 `watchTabVerification` は、`storage.onChanged` に加えてタブの遷移
 (`webNavigation` の `onCommitted`・`onDOMContentLoaded`・`onCompleted`) でも
 読み直す。フレームの構成は、エントリが変わらなくても変わるため。

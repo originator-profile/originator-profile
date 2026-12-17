@@ -34,7 +34,6 @@ import {
   InvalidationType,
   isAllowedUrlConsistent,
   isReusable,
-  isSiteProfileFor,
   isSiteProfileReusable,
   isStillValid,
   toInputIdentity,
@@ -43,10 +42,14 @@ import {
 import {
   getRegistryEntry,
   getSiteProfileEntry,
+  getSiteProfileEntryFor,
   getVerificationEntry,
   listVerificationEntries,
   removeCachedEntries,
-  removeSiteProfileEntry,
+  removeDocumentSiteProfiles,
+  removeSiteProfileEntryFor,
+  restoreSiteProfileEntry,
+  setDocumentSiteProfileEntry,
   setRegistryEntry,
   setSiteProfileEntry,
   setVerificationEntry,
@@ -337,16 +340,22 @@ export function setupVerificationPipeline(
   };
 
   /**
-   * オリジンの Site Profile を用いて確定した結果を、検証し直させる
+   * オリジンの Site Profile を用いて確定した結果と、文書だけに用いる Site Profile
+   * の結果を用いて確定した結果を、検証し直させる
    *
-   * フレームにある文書は結果を無効にして検証し直しを求める。bfcache にある文書は
-   * 結果を破棄し、復元されたときに検証し直させる。
+   * 文書だけに用いる結果は破棄し、オリジンの結果を用いさせる。フレームにある文書は
+   * 結果を無効にして検証し直しを求める。bfcache にある文書は結果を破棄し、復元
+   * されたときに検証し直させる。
    */
   const invalidateSiteProfileUsers = async (origin: string) => {
     const usesSiteProfile = usesSiteProfileOf(origin);
-    forget(await removeCachedEntries(usesSiteProfile));
+    const bound = new Set(await removeDocumentSiteProfiles(origin));
+    const affected = (entry: VerificationEntry): entry is SettledEntry =>
+      entry.state === "settled" &&
+      (bound.has(entry.subject.documentId) || usesSiteProfile(entry));
+    forget(await removeCachedEntries(affected));
     const now = new Date();
-    const users = (await listVerificationEntries()).filter(usesSiteProfile);
+    const users = (await listVerificationEntries()).filter(affected);
     await Promise.all(
       users.map((entry) => reverifyWithUpdatedSiteProfile(entry, now)),
     );
@@ -363,13 +372,40 @@ export function setupVerificationPipeline(
     language: string | undefined,
     prefetched?: FetchSiteProfileSuccess,
   ): Promise<SettledSiteProfile | undefined> => {
-    const stored = await getSiteProfileEntry(origin);
-    if (!isSiteProfileReusable(stored, new Date(), documentId, language)) {
-      return undefined;
-    }
+    const stored = await getSiteProfileEntryFor(origin, documentId);
+    if (!isSiteProfileReusable(stored, new Date(), language)) return undefined;
     if (!prefetched) return stored;
     const digest = await digestOf(prefetched.result);
     return stored.digest === digest ? stored : undefined;
+  };
+
+  /**
+   * 文書のオリジンの Site Profile を取得して検証する
+   * @param prefetched 取得し直した Site Profile。渡すと、取得せずにこれを検証する
+   * @returns 検証結果と、検証に用いた Site Profile のダイジェスト (取得できた場合)
+   */
+  const fetchAndVerifySiteProfile = async (
+    destination: Destination,
+    presentation: ReturnType<typeof presentationOf>,
+    prefetched?: FetchSiteProfileSuccess,
+  ) => {
+    const registry = await verifiedRegistry();
+    // NOTE: verifyFetchedWebsite に渡す関数の中で取得しない。DocumentUnreachable
+    // が取得の失敗として確定し、文書が入れ替わっただけでオリジンの結果が失敗の
+    // まま再利用される
+    const fetched = prefetched ?? (await fetchSiteProfileOf(destination));
+    const verification = await verifyFetchedWebsite(
+      async () => {
+        if (fetched instanceof Error) throw fetched;
+        return fetched;
+      },
+      { verifiedRegistry: registry, presentation },
+    );
+    return {
+      result: withoutSources(verification),
+      digest:
+        fetched instanceof Error ? undefined : await digestOf(fetched.result),
+    };
   };
 
   /**
@@ -398,52 +434,51 @@ export function setupVerificationPipeline(
       );
       if (reusable) return reusable;
 
-      // NOTE: 取得し直すあいだは、無効を経ずに検証中とする
-      await setSiteProfileEntry({
-        state: "verifying",
-        origin,
-        startedAt: new Date().toISOString(),
-      });
-      const registry = await verifiedRegistry();
-      // NOTE: verifyFetchedWebsite に渡す関数の中で取得しない。DocumentUnreachable
-      // が取得の失敗として確定し、文書が入れ替わっただけでオリジンの結果が失敗の
-      // まま再利用される
-      const fetched = prefetched ?? (await fetchSiteProfileOf(destination));
-      const verification = await verifyFetchedWebsite(
-        async () => {
-          if (fetched instanceof Error) throw fetched;
-          return fetched;
-        },
-        { verifiedRegistry: registry, presentation },
-      );
-      const entry: SettledSiteProfile = {
-        state: "settled",
-        origin,
-        result: withoutSources(verification),
-        ...(!(fetched instanceof Error) && {
-          digest: await digestOf(fetched.result),
-        }),
-        ...(isSiteProfileUnanswered(verification.errors?.[0]) && {
-          fetchedBy: destination.documentId,
-        }),
-      };
-      await setSiteProfileEntry(entry);
-      invalidateSiteProfileUsers(origin).catch((error: unknown) => {
-        console.warn(
-          `[verification] Failed to invalidate results using the Site Profile of ${origin}:`,
-          error,
+      // NOTE: 取得し直すあいだは、無効を経ずに検証中とする。オリジンの結果を
+      // 得ずに終わったら、ほかの文書が用いている結果を失わないよう始める前の値に
+      // 戻す。Service Worker の停止で残った verifying には戻さない
+      const stored = await getSiteProfileEntry(origin);
+      const previous = stored?.state === "verifying" ? undefined : stored;
+      const startedAt = new Date().toISOString();
+      await setSiteProfileEntry({ state: "verifying", origin, startedAt });
+      try {
+        const { result, digest } = await fetchAndVerifySiteProfile(
+          destination,
+          presentation,
+          prefetched,
         );
-      });
-      return entry;
-    })()
-      .catch(async (error: unknown) => {
-        // NOTE: 検証中のまま残さず、次に必要になったときに検証し直す
-        await removeSiteProfileEntry(origin);
+        if (isSiteProfileUnanswered(result.errors?.[0])) {
+          const entry: SettledSiteProfile = {
+            state: "settled",
+            origin,
+            result,
+            fetchedBy: destination.documentId,
+          };
+          await setDocumentSiteProfileEntry(destination, entry);
+          await restoreSiteProfileEntry(origin, startedAt, previous);
+          return entry;
+        }
+        const entry: SettledSiteProfile = {
+          state: "settled",
+          origin,
+          result,
+          ...(digest && { digest }),
+        };
+        await setSiteProfileEntry(entry);
+        invalidateSiteProfileUsers(origin).catch((error: unknown) => {
+          console.warn(
+            `[verification] Failed to invalidate results using the Site Profile of ${origin}:`,
+            error,
+          );
+        });
+        return entry;
+      } catch (error) {
+        await restoreSiteProfileEntry(origin, startedAt, previous);
         throw error;
-      })
-      .finally(() => {
-        if (siteProfiles.get(origin) === verifying) siteProfiles.delete(origin);
-      });
+      }
+    })().finally(() => {
+      if (siteProfiles.get(origin) === verifying) siteProfiles.delete(origin);
+    });
     siteProfiles.set(origin, verifying);
     return verifying;
   };
@@ -471,7 +506,9 @@ export function setupVerificationPipeline(
         throw error;
       },
     );
-    return site && isSiteProfileFor(site, destination.documentId)
+    return site &&
+      (site.fetchedBy === undefined ||
+        site.fetchedBy === destination.documentId)
       ? site
       : siteProfileOfDocument(destination, origin);
   };
@@ -566,9 +603,13 @@ export function setupVerificationPipeline(
     startUrl: string,
   ) => {
     const written = await setVerificationEntry(entry);
-    const { origin } = entry.subject;
-    if (written && site && usesSiteProfileOf(origin)(entry)) {
-      const current = await getSiteProfileEntry(origin);
+    const { origin, documentId } = entry.subject;
+    if (
+      written &&
+      site &&
+      (usesSiteProfileOf(origin)(entry) || site.fetchedBy !== undefined)
+    ) {
+      const current = await getSiteProfileEntryFor(origin, documentId);
       if (
         current?.state === "settled" &&
         current.result.verifiedAt !== site.result.verifiedAt
@@ -792,7 +833,9 @@ export function setupVerificationPipeline(
         const top = frames.find(
           ({ frameType }) => frameType === "outermost_frame",
         );
-        if (top) await removeSiteProfileEntry(originOf(top.url));
+        if (top) {
+          await removeSiteProfileEntryFor(originOf(top.url), top.documentId);
+        }
       }
       const resync = (targets: typeof frames) =>
         Promise.all(
