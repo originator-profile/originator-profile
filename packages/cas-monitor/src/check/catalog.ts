@@ -334,7 +334,7 @@ export const catalog = {
     severity: "deprecation",
     title: "非推奨の証明書を使用",
     remediation: "証明書の発行者に、推奨される形式での再発行を依頼してください",
-    // Certficate のデータモデルを使用している場合の通知
+    // Certificate のデータモデルを使用している場合の通知
     source: { kind: "problem", type: ProblemType.CertificateDeprecated },
   },
   CERT_EXPIRING: {
