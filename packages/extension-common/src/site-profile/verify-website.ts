@@ -107,9 +107,6 @@ export function isSiteProfileNotFound(problem?: ProblemDetails): boolean {
  * Site Profile の取得で、HTTP の応答を得られなかったことを表す問題か。
  *
  * 通信の失敗のほか、取得を求めた文書の遷移で取得が取り消された場合もこれに当たる。
- *
- * NOTE: 応答の本文を JSON として読めなかった場合も、応答を得られなかった失敗と
- * 区別できずに含まれる
  */
 export function isSiteProfileUnanswered(problem?: ProblemDetails): boolean {
   return isFetchFailed(problem) && httpStatusOf(problem) === undefined;

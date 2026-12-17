@@ -86,6 +86,13 @@ describe("isSiteProfileUnanswered", () => {
     expect(isSiteProfileUnanswered(problem)).toBe(false);
   });
 
+  test("JSON として読めない応答も、HTTP の応答を得たとする", async () => {
+    const problem = await problemOf(
+      async () => new Response("<html></html>", { status: 200 }),
+    );
+    expect(isSiteProfileUnanswered(problem)).toBe(false);
+  });
+
   test("取得に成功しているなら、HTTP の応答を得たとする", () => {
     expect(isSiteProfileUnanswered(undefined)).toBe(false);
   });
