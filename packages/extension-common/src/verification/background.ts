@@ -289,10 +289,13 @@ export function setupVerificationPipeline(
   /** 進行中のオリジンごとの Site Profile の検証 */
   const siteProfiles = new Map<string, Promise<SettledSiteProfile>>();
   /**
-   * 次の検証で、保持している結果を再利用せずに取得し直すオリジン
+   * 次の検証で、保持している Site Profile の結果を再利用せずに取得し直す
+   * トップレベル文書
    *
    * NOTE: 再読み込みボタンでも、オリジンの結果は消さずに残す。取得し直しが
-   * オリジンの結果を得ずに終わったら、ほかの文書がそれを使い続けられるよう戻す
+   * オリジンの結果を得ずに終わったら、ほかの文書がそれを使い続けられるよう戻す。
+   * 印はオリジンでなく文書に付ける。同じオリジンの別の文書の検証が先に消費すると、
+   * ボタンを押した文書が取得し直さないため
    */
   const refetching = new Set<string>();
   /** 進行中のレジストリの検証 */
@@ -325,7 +328,10 @@ export function setupVerificationPipeline(
   };
 
   const forget = (documentIds: string[]) => {
-    for (const id of documentIds) generations.delete(id);
+    for (const id of documentIds) {
+      generations.delete(id);
+      refetching.delete(id);
+    }
   };
 
   /** Site Profile が取得し直された結果を無効にし、検証し直しを求める */
@@ -481,7 +487,8 @@ export function setupVerificationPipeline(
     prefetched?: FetchSiteProfileSuccess,
   ) => {
     const pending = siteProfiles.get(origin);
-    if (pending && !prefetched && !refetching.has(origin)) return pending;
+    const { documentId } = destination;
+    if (pending && !prefetched && !refetching.has(documentId)) return pending;
 
     const verifying = (async (): Promise<SettledSiteProfile> => {
       // NOTE: 取得し直した Site Profile も、同じオリジンの検証の後に検証する。
@@ -489,7 +496,7 @@ export function setupVerificationPipeline(
       await pending?.catch(() => undefined);
       const presentation = presentationOf();
       const reusable =
-        !refetching.delete(origin) &&
+        !refetching.delete(documentId) &&
         (await reusableSiteProfileOf(
           origin,
           destination.documentId,
@@ -863,7 +870,7 @@ export function setupVerificationPipeline(
           ({ frameType }) => frameType === "outermost_frame",
         );
         if (top) {
-          refetching.add(originOf(top.url));
+          refetching.add(top.documentId);
           await removeDocumentSiteProfileEntry(top.documentId);
         }
       }
