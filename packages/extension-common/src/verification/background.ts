@@ -405,9 +405,9 @@ export function setupVerificationPipeline(
         startedAt: new Date().toISOString(),
       });
       const registry = await verifiedRegistry();
-      // NOTE: 文書から応答を得られなければ、取得の失敗として確定させずに例外で
-      // 終える。確定させると、文書が入れ替わっただけでオリジンの結果が失敗のまま
-      // 再利用される
+      // NOTE: verifyFetchedWebsite に渡す関数の中で取得しない。DocumentUnreachable
+      // が取得の失敗として確定し、文書が入れ替わっただけでオリジンの結果が失敗の
+      // まま再利用される
       const fetched = prefetched ?? (await fetchSiteProfileOf(destination));
       const verification = await verifyFetchedWebsite(
         async () => {
