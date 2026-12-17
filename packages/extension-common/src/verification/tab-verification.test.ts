@@ -96,6 +96,8 @@ describe("waitForTabSiteProfile", () => {
   test("トップレベル文書だけに用いる結果を、オリジンの結果より優先する", async () => {
     const fake = fakeChrome({ documentId: "a", url: `${origin}/` });
     const waiting = waitForTabSiteProfile(1);
+    await fake.listening();
+    fake.storage.set(siteProfileKey(origin), settled("2"));
     fake.set(documentSiteProfileKey("a"), settled("1", "a"));
 
     await expect(waiting).resolves.toMatchObject({ fetchedBy: "a" });
@@ -104,6 +106,7 @@ describe("waitForTabSiteProfile", () => {
   test("同じオリジンの別の文書に入れ替わったら、前の文書だけに用いる結果は使わない", async () => {
     const fake = fakeChrome({ documentId: "a", url: `${origin}/` });
     const waiting = waitForTabSiteProfile(1);
+    await fake.listening();
     fake.top.documentId = "b";
     fake.set(documentSiteProfileKey("a"), settled("1", "a"));
     fake.set(siteProfileKey(origin), settled("2"));
@@ -116,6 +119,7 @@ describe("waitForTabSiteProfile", () => {
   test("別のオリジンの文書に入れ替わっても、待ち始めた文書の結果を待つ", async () => {
     const fake = fakeChrome({ documentId: "a", url: `${origin}/` });
     const waiting = waitForTabSiteProfile(1);
+    await fake.listening();
     Object.assign(fake.top, {
       documentId: "b",
       url: "https://other.example.com/",
