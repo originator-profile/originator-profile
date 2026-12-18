@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Advertisement - Cases - Demo Page</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        font-family: sans-serif;
+      }
+      figure {
+        margin: 0;
+      }
+      img {
+        display: block;
+      }
+      figcaption {
+        padding: 4px 8px;
+        font-size: 14px;
+        background-color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="application/op-set+json" src="/ops/ad.json"></script>
+    <script type="application/prs.originator-profile.unsigned-ca-set+json">
+      [
+        {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://originator-profile.org/ns/credentials/v1",
+            "https://originator-profile.org/ns/cip/v1",
+            {
+              "@language": "en"
+            }
+          ],
+          "type": ["VerifiableCredential", "ContentAttestation"],
+          "issuer": "dns:ad.oprexpt.example",
+          "credentialSubject": {
+            "id": "urn:uuid:7b205c4c-8834-4a73-abdb-54e001d91059",
+            "type": "OnlineAd",
+            "name": "Demo Advertisement",
+            "image": {
+              "id": "https://demo.exp.originator-profile.org/ads/ad-iframe-demo.png",
+              "content": "./public/ads/ad-iframe-demo.png"
+            },
+            "description": "This advertisement is a demo content.",
+            "genre": "Demo",
+            "landingPageUrl": "https://advertiser.example.com",
+            "adReportContact": {
+              "id": "https://ad.example.com/contact",
+              "name": "Reporting Contact Point"
+            },
+            "adReviewGuidelines": {
+              "id": "https://ad.example.com/guidelines",
+              "name": "Advertising Review Guidelines"
+            },
+            "targetingPolicy": {
+              "id": "https://ad.example.com/targeting",
+              "name": "Targeted Advertising Policy"
+            },
+            "adDataHandlingPolicy": {
+              "id": "https://ad.example.com/datahandling",
+              "name": "Handling of Information"
+            },
+            "adDisplayRationale": {
+              "page": {
+                "id": "https://ad.example.com/rationale",
+                "name": "Why This Ad Is Being Displayed"
+              },
+              "description": "Because It Is Highly Relevant to the Content You Are Currently Viewing"
+            }
+          },
+          "allowedUrl": [
+            "https://demo.exp.originator-profile.org/*",
+            "https://demo-sp-none.exp.originator-profile.org/*",
+            "https://demo-sp-invalid.exp.originator-profile.org/*",
+            "https://demo-sp-error.exp.originator-profile.org/*",
+            "http://localhost:*/*"
+          ],
+          "target": [
+            {
+              "type": "TextTargetIntegrity",
+              "cssSelector": "#ad"
+            }
+          ]
+        }
+      ]
+    </script>
+    <figure id="ad">
+      <img src="/ads/ad-iframe-demo.png" width="300" height="450" alt="" />
+      <figcaption data-demo-tamper="[TAMPERED] The ad copy was replaced.">
+        This advertisement is demo content.
+      </figcaption>
+    </figure>
+  </body>
+</html>

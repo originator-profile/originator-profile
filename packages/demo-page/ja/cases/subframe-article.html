@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>サブフレームの記事だけ - ケース - デモページ</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <header>
+      <p><a href="./">ケース一覧</a></p>
+      <h1>サブフレームの記事だけ</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          トップレベルの文書には CA がなく、iframe で埋め込んだ記事にだけ CA
+          があるページです。改ざん版では埋め込んだ記事の本文を書き換えます。
+        </p>
+      </div>
+      <div class="frame">
+        <iframe
+          src="frames/article.html"
+          data-demo-tamper
+          width="400"
+          height="440"
+          title="埋め込み記事"
+          sandbox="allow-same-origin"
+        ></iframe>
+      </div>
+    </main>
+    <footer>
+      <p>© %BUILD_YEAR% デモページ</p>
+    </footer>
+  </body>
+</html>

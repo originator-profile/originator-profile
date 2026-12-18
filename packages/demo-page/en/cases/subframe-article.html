@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Subframe Article Only - Cases - Demo Page</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <header>
+      <p><a href="./">Cases</a></p>
+      <h1>Subframe Article Only</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          The top-level document has no CA; only the article embedded in an
+          iframe has a CA. The tampered version rewrites the embedded article
+          text.
+        </p>
+      </div>
+      <div class="frame">
+        <iframe
+          src="frames/article.html"
+          data-demo-tamper
+          width="400"
+          height="440"
+          title="Embedded article"
+          sandbox="allow-same-origin"
+        ></iframe>
+      </div>
+    </main>
+    <footer>
+      <p>© %BUILD_YEAR% Demo Page</p>
+    </footer>
+  </body>
+</html>

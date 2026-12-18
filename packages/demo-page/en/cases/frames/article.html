@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Embedded Article - Cases - Demo Page</title>
+    <link rel="stylesheet" href="/cases.css" />
+    <style>
+      body {
+        min-height: 0;
+        background-color: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="application/op-set+json" src="/ops/demo.json"></script>
+    <script type="application/prs.originator-profile.unsigned-ca-set+json">
+      [
+        {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://originator-profile.org/ns/credentials/v1",
+            "https://originator-profile.org/ns/cip/v1",
+            {
+              "@language": "en"
+            }
+          ],
+          "type": ["VerifiableCredential", "ContentAttestation"],
+          "issuer": "dns:another-originator.exp.originator-profile.org",
+          "credentialSubject": {
+            "id": "urn:uuid:955be9a2-2a65-41a1-9686-e6148af3101a",
+            "type": "Article",
+            "headline": "Soul-Healing Forest Walk",
+            "image": {
+              "id": "https://demo.exp.originator-profile.org/images/demo-2.png",
+              "content": "./public/images/demo-2.png"
+            },
+            "description": "Article embedded in a subframe demo",
+            "author": ["Hanako Yamada"],
+            "editor": ["Taro Yamada"],
+            "datePublished": "2026-12-18T00:00:00Z",
+            "dateModified": "2026-12-18T00:00:00Z",
+            "genre": "Arts & Entertainment"
+          },
+          "allowedUrl": [
+            "https://demo.exp.originator-profile.org/*",
+            "https://demo-sp-none.exp.originator-profile.org/*",
+            "https://demo-sp-invalid.exp.originator-profile.org/*",
+            "https://demo-sp-error.exp.originator-profile.org/*",
+            "http://localhost:*/*"
+          ],
+          "target": [
+            {
+              "type": "TextTargetIntegrity",
+              "cssSelector": "#frame-article"
+            }
+          ]
+        }
+      ]
+    </script>
+    <article id="frame-article" class="article-card">
+      <img src="/images/demo-2.png" alt="" />
+      <div class="article-card-content">
+        <h2>Soul-Healing Forest Walk</h2>
+        <p
+          data-demo-tamper="[TAMPERED] This text was rewritten by a third party after publication."
+        >
+          With leaves rustling in the trees and gentle light streaming in, the
+          forest paths are the perfect place to get away from the hustle and
+          bustle of daily life and enjoy some quiet time. This article is demo
+          content.
+        </p>
+      </div>
+    </article>
+  </body>
+</html>
