@@ -118,6 +118,7 @@ demo-page/
 ├── en/index.html              # 英語ページ（未署名 CAS を含む）
 ├── ja/index.html              # 日本語ページ（未署名 CAS を含む）
 ├── {en,ja}/cases/             # Site Profile と CA の状態別のケースページ
+├── examples/verify-link.html # リンク先確認のデモ
 ├── sp.json                    # 未署名 Site Profile（originators + sites）
 ├── public/
 │   ├── images/                # 画像アセット

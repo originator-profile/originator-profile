@@ -28,6 +28,10 @@ export default defineConfig(({ mode }) => {
                 import.meta.dirname,
                 "ja/ad-iframe-demo.html",
               ),
+              "examples/verify-link": resolve(
+                import.meta.dirname,
+                "examples/verify-link.html",
+              ),
               ...Object.fromEntries(
                 globSync(["en/cases/**/*.html", "ja/cases/**/*.html"], {
                   cwd: import.meta.dirname,
@@ -42,6 +46,15 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      {
+        name: "build-year",
+        // NOTE: CA の署名より前に置き換え、署名する HTML と配信する HTML を揃える
+        transformIndexHtml: {
+          order: "pre",
+          handler: (html) =>
+            html.replaceAll("%BUILD_YEAR%", String(new Date().getFullYear())),
+        },
+      },
       originatorProfile({
         issuers: {
           "dns:demo.exp.originator-profile.org": env.SIGNING_KEY_DEMO ?? "",
