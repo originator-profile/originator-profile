@@ -40,8 +40,7 @@ interface Env {
  * オリジンごとの Site Profile の状態
  *
  * 同じページを Site Profile の状態だけ変えて見せるため、ホスト名の先頭のラベル
- * (例: demo-sp-none.exp.originator-profile.org) で振り分ける。localhost では
- * ポートで振り分ける。
+ * (例: demo-sp-none.exp.originator-profile.org) で振り分ける。
  */
 type SiteProfileMode = "valid" | "none" | "invalid" | "error";
 
