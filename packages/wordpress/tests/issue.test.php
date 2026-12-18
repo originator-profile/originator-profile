@@ -11,9 +11,11 @@ require_once __DIR__ . '/../includes/issue.php';
 use function Profile\Issue\content_to_html;
 use function Profile\Issue\external_resources_from_html;
 use const Profile\Issue\WP_BLOCK_IMAGE_XPATH;
+use const Profile\Issue\EXTERNAL_RESOURCE_XPATH;
 use function Profile\Issue\find_images_without_integrity;
+use function Profile\Issue\find_videos_without_integrity;
 use function Profile\Issue\create_integrity;
-use function Profile\Issue\image_block_attachment_ids;
+use function Profile\Issue\media_block_attachment_ids;
 use function Profile\Issue\valid_integrity_values;
 
 final class Issue extends TestCase {
@@ -146,6 +148,94 @@ EOD;
 		);
 	}
 
+	public function test_external_resources_from_html関数はwp_videoクラスからCSSセレクターを返す() {
+		$html = <<<'EOD'
+<div class="wp-block-post-content">
+<figure class="wp-block-video"><video controls src="https://example.com/a.mp4" class="wp-video-456" integrity="sha256-zzz"></video></figure>
+</div>
+EOD;
+
+		$this->assertSame(
+			array(
+				array(
+					'integrity'    => 'sha256-zzz',
+					'css_selector' => 'video.wp-video-456',
+				),
+			),
+			external_resources_from_html( $html, EXTERNAL_RESOURCE_XPATH )
+		);
+	}
+
+	public function test_external_resources_from_html関数は画像と動画を文書順に返す() {
+		$html = <<<'EOD'
+<div class="wp-block-post-content">
+<figure class="wp-block-video"><video controls src="https://example.com/a.mp4" class="wp-video-456" integrity="sha256-zzz"></video></figure>
+<figure class="wp-block-image size-full"><img src="https://example.com/a.png" class="wp-image-123" integrity="sha256-xxx" /></figure>
+<figure class="wp-block-video"><video controls src="https://example.com/b.mp4" integrity="sha256-www"></video></figure>
+</div>
+EOD;
+
+		$this->assertSame(
+			array(
+				array(
+					'integrity'    => 'sha256-zzz',
+					'css_selector' => 'video.wp-video-456',
+				),
+				array(
+					'integrity'    => 'sha256-xxx',
+					'css_selector' => 'img.wp-image-123',
+				),
+				array( 'integrity' => 'sha256-www' ),
+			),
+			external_resources_from_html( $html, EXTERNAL_RESOURCE_XPATH )
+		);
+	}
+
+	public function test_external_resources_from_html関数は要素の種類と合わないクラスからCSSセレクターを返さない() {
+		$html = <<<'EOD'
+<div class="wp-block-post-content">
+<figure class="wp-block-video"><video controls src="https://example.com/a.mp4" class="wp-image-456" integrity="sha256-zzz"></video></figure>
+<figure class="wp-block-image size-full"><img src="https://example.com/a.png" class="wp-video-123" integrity="sha256-xxx" /></figure>
+</div>
+EOD;
+
+		$this->assertSame(
+			array(
+				array( 'integrity' => 'sha256-zzz' ),
+				array( 'integrity' => 'sha256-xxx' ),
+			),
+			external_resources_from_html( $html, EXTERNAL_RESOURCE_XPATH )
+		);
+	}
+
+	public function test_external_resources_from_html関数はブロック外やintegrity属性の無い動画を含めない() {
+		$html = <<<'EOD'
+<div class="wp-block-post-content">
+<video controls src="https://example.com/outside.mp4" class="wp-video-1" integrity="sha256-aaa"></video>
+<figure class="wp-block-video"><video controls src="https://example.com/a.mp4"></video></figure>
+</div>
+EOD;
+
+		$this->assertSame( array(), external_resources_from_html( $html, EXTERNAL_RESOURCE_XPATH ) );
+	}
+
+	public function test_find_videos_without_integrity関数はintegrity属性の無い動画と壊れた動画のsrcを返す() {
+		$html = <<<'EOD'
+<div class="wp-block-post-content">
+<figure class="wp-block-video"><video controls src="https://example.com/a.mp4"></video></figure>
+<figure class="wp-block-video"><video controls src="https://example.com/b.mp4" integrity="sha256-"></video></figure>
+<figure class="wp-block-video"><video controls src="https://example.com/c.mp4" integrity="sha256-xxx"></video></figure>
+<figure class="wp-block-image size-full"><img src="https://example.com/a.png" /></figure>
+<video controls src="https://example.com/outside.mp4"></video>
+</div>
+EOD;
+
+		$this->assertSame(
+			array( 'https://example.com/a.mp4', 'https://example.com/b.mp4' ),
+			find_videos_without_integrity( $html )
+		);
+	}
+
 	public function test_create_integrity関数はファイルのSHA256ハッシュを返す() {
 		$file = tempnam( sys_get_temp_dir(), 'integrity' );
 		file_put_contents( $file, 'hello' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
@@ -183,7 +273,7 @@ EOD;
 		$this->assertSame( array(), valid_integrity_values( 'sha256-xxx' ) );
 	}
 
-	public function test_image_block_attachment_ids関数は入れ子の画像ブロックのIDを返す() {
+	public function test_media_block_attachment_ids関数は入れ子の画像ブロックと動画ブロックのIDを返す() {
 		$blocks = array(
 			array(
 				'blockName'   => 'core/image',
@@ -193,6 +283,16 @@ EOD;
 			array(
 				'blockName'   => 'core/paragraph',
 				'attrs'       => array(),
+				'innerBlocks' => array(),
+			),
+			array(
+				'blockName'   => 'core/video',
+				'attrs'       => array( 'id' => 15 ),
+				'innerBlocks' => array(),
+			),
+			array(
+				'blockName'   => 'core/audio',
+				'attrs'       => array( 'id' => 16 ),
 				'innerBlocks' => array(),
 			),
 			array(
@@ -209,10 +309,20 @@ EOD;
 						'attrs'       => array(),
 						'innerBlocks' => array(),
 					),
+					array(
+						'blockName'   => 'core/video',
+						'attrs'       => array( 'id' => '25' ),
+						'innerBlocks' => array(),
+					),
+					array(
+						'blockName'   => 'core/video',
+						'attrs'       => array( 'src' => 'https://example.com/external.mp4' ),
+						'innerBlocks' => array(),
+					),
 				),
 			),
 		);
 
-		$this->assertSame( array( 10, 20 ), image_block_attachment_ids( $blocks ) );
+		$this->assertSame( array( 10, 15, 20, 25 ), media_block_attachment_ids( $blocks ) );
 	}
 }

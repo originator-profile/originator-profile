@@ -24,6 +24,9 @@ const PROFILE_DEFAULT_CA_TARGET_HTML = <<<'EOD'
 </html>
 EOD;
 
+/** 動画の Integrity を計算するファイルサイズの上限 (バイト) の初期値 (0 → 無制限) */
+const PROFILE_DEFAULT_VIDEO_INTEGRITY_MAX_BYTES = 0;
+
 /** 旧バージョンの静的CASファイルを移行時に削除するディレクトリ */
 const PROFILE_DEFAULT_CA_EXTERNAL_DIR = 'cas';
 
