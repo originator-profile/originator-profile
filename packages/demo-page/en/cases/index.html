@@ -16,11 +16,43 @@
       <div class="case-note">
         <p>
           These pages show how OP is displayed for each combination of Site
-          Profile (SP) and Content Attestation (CA) states. Rows are CA states
-          and columns are SP states. The same page is opened on origins that
-          differ only in their SP state.
+          Profile (SP) and Content Attestation (CA) states. The same page is
+          opened on origins that differ only in their SP state.
         </p>
       </div>
+      <h2>Key cases for discussion</h2>
+      <p>
+        For both CA and SP, compare the invalid state with the absent state.
+      </p>
+      <ol class="key-cases">
+        <li>
+          <a data-sp="valid" href="main.html"
+            >Baseline: valid SP, main article</a
+          >
+        </li>
+        <li>
+          <a data-sp="valid" href="main-tampered.html"
+            >Invalid CA: valid SP, main article (tampered)</a
+          >
+          (compare with 3)
+        </li>
+        <li>
+          <a data-sp="valid" href="none.html">No CA: valid SP, no CA</a>
+          (compare with 2)
+        </li>
+        <li>
+          <a data-sp="error" href="main.html"
+            >SP can't be confirmed: SP fetch error, main article</a
+          >
+          (compare with 5)
+        </li>
+        <li>
+          <a data-sp="none" href="main.html">No SP: no SP, main article</a>
+          (compare with 4)
+        </li>
+      </ol>
+      <h2>All cases</h2>
+      <p>Rows are CA states and columns are SP states.</p>
       <ul>
         <li>No SP: <code>/.well-known/sp.json</code> returns 404.</li>
         <li>
@@ -102,12 +134,12 @@
     </footer>
     <script>
       // NOTE: ローカルではポートでオリジンを分ける。worker/index.ts と同じ対応
-      const SITE_PROFILE_ORIGINS = [
-        { label: "demo", port: "4173" },
-        { label: "demo-sp-none", port: "4174" },
-        { label: "demo-sp-invalid", port: "4175" },
-        { label: "demo-sp-error", port: "4176" },
-      ];
+      const SITE_PROFILE_ORIGINS = {
+        valid: { label: "demo", port: "4173" },
+        none: { label: "demo-sp-none", port: "4174" },
+        invalid: { label: "demo-sp-invalid", port: "4175" },
+        error: { label: "demo-sp-error", port: "4176" },
+      };
 
       function originOf({ label, port }) {
         if (location.hostname === "localhost") {
@@ -117,14 +149,20 @@
         return `${location.protocol}//${[label, ...domain].join(".")}`;
       }
 
+      /** SP の状態が sp のオリジンで page を開く URL */
+      function urlOf(page, sp) {
+        const origin = originOf(SITE_PROFILE_ORIGINS[sp]);
+        return new URL(page, `${origin}${location.pathname}`).href;
+      }
+
+      for (const link of document.querySelectorAll("a[data-sp]")) {
+        link.href = urlOf(link.getAttribute("href"), link.dataset.sp);
+      }
+
       for (const row of document.querySelectorAll("tr[data-page]")) {
-        for (const origin of SITE_PROFILE_ORIGINS) {
-          const url = new URL(
-            row.dataset.page,
-            `${originOf(origin)}${location.pathname}`,
-          );
+        for (const sp of Object.keys(SITE_PROFILE_ORIGINS)) {
           const link = document.createElement("a");
-          link.href = url.href;
+          link.href = urlOf(row.dataset.page, sp);
           link.textContent = "Open";
           const cell = document.createElement("td");
           cell.className = "link";

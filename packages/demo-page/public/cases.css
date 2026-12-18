@@ -139,3 +139,7 @@ footer {
   background-color: #333;
   color: #fff;
 }
+
+.key-cases li {
+  margin-bottom: 4px;
+}

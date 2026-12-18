@@ -17,10 +17,37 @@
         <p>
           Site Profile（SP）と Content
           Attestation（CA）の状態の組み合わせごとに、OP
-          の表示を確かめるためのページです。行は CA の状態、列は SP
-          の状態です。同じページを、SP の状態だけが異なるオリジンで開きます。
+          の表示を確かめるためのページです。同じページを、SP
+          の状態だけが異なるオリジンで開きます。
         </p>
       </div>
+      <h2>議論で見るケース</h2>
+      <p>CA と SP のそれぞれについて、無効のときとないときを比べます。</p>
+      <ol class="key-cases">
+        <li>
+          <a data-sp="valid" href="main.html">基準: SP 有効・メイン記事</a>
+        </li>
+        <li>
+          <a data-sp="valid" href="main-tampered.html"
+            >CA 無効: SP 有効・メイン記事（改ざん）</a
+          >（3 と比べる）
+        </li>
+        <li>
+          <a data-sp="valid" href="none.html">CA なし: SP 有効・CA なし</a>（2
+          と比べる）
+        </li>
+        <li>
+          <a data-sp="error" href="main.html"
+            >SP を確認できない: SP 取得エラー・メイン記事</a
+          >（5 と比べる）
+        </li>
+        <li>
+          <a data-sp="none" href="main.html">SP なし: SP なし・メイン記事</a>（4
+          と比べる）
+        </li>
+      </ol>
+      <h2>すべてのケース</h2>
+      <p>行は CA の状態、列は SP の状態です。</p>
       <ul>
         <li>SP なし: <code>/.well-known/sp.json</code> が 404 を返します。</li>
         <li>
@@ -101,12 +128,12 @@
     </footer>
     <script>
       // NOTE: ローカルではポートでオリジンを分ける。worker/index.ts と同じ対応
-      const SITE_PROFILE_ORIGINS = [
-        { label: "demo", port: "4173" },
-        { label: "demo-sp-none", port: "4174" },
-        { label: "demo-sp-invalid", port: "4175" },
-        { label: "demo-sp-error", port: "4176" },
-      ];
+      const SITE_PROFILE_ORIGINS = {
+        valid: { label: "demo", port: "4173" },
+        none: { label: "demo-sp-none", port: "4174" },
+        invalid: { label: "demo-sp-invalid", port: "4175" },
+        error: { label: "demo-sp-error", port: "4176" },
+      };
 
       function originOf({ label, port }) {
         if (location.hostname === "localhost") {
@@ -116,14 +143,20 @@
         return `${location.protocol}//${[label, ...domain].join(".")}`;
       }
 
+      /** SP の状態が sp のオリジンで page を開く URL */
+      function urlOf(page, sp) {
+        const origin = originOf(SITE_PROFILE_ORIGINS[sp]);
+        return new URL(page, `${origin}${location.pathname}`).href;
+      }
+
+      for (const link of document.querySelectorAll("a[data-sp]")) {
+        link.href = urlOf(link.getAttribute("href"), link.dataset.sp);
+      }
+
       for (const row of document.querySelectorAll("tr[data-page]")) {
-        for (const origin of SITE_PROFILE_ORIGINS) {
-          const url = new URL(
-            row.dataset.page,
-            `${originOf(origin)}${location.pathname}`,
-          );
+        for (const sp of Object.keys(SITE_PROFILE_ORIGINS)) {
           const link = document.createElement("a");
-          link.href = url.href;
+          link.href = urlOf(row.dataset.page, sp);
           link.textContent = "開く";
           const cell = document.createElement("td");
           cell.className = "link";
