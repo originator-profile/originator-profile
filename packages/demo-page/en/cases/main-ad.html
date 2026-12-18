@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Main Article and Ad - Cases - Demo Page</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <script type="application/op-set+json" src="/ops/demo.json"></script>
+    <script type="application/prs.originator-profile.unsigned-ca-set+json">
+      [
+        {
+          "main": true,
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://originator-profile.org/ns/credentials/v1",
+            "https://originator-profile.org/ns/cip/v1",
+            {
+              "@language": "en"
+            }
+          ],
+          "type": ["VerifiableCredential", "ContentAttestation"],
+          "issuer": "dns:demo.exp.originator-profile.org",
+          "credentialSubject": {
+            "id": "urn:uuid:1531baa7-7c92-4ce1-9fd2-44f434370911",
+            "type": "Article",
+            "headline": "How to Create a Workspace That Boosts Productivity",
+            "image": {
+              "id": "https://demo.exp.originator-profile.org/images/demo-1.png",
+              "content": "./public/images/demo-1.png"
+            },
+            "description": "Main article and advertisement demo",
+            "author": ["Hanako Yamada"],
+            "editor": ["Taro Yamada"],
+            "datePublished": "2026-12-18T00:00:00Z",
+            "dateModified": "2026-12-18T00:00:00Z",
+            "genre": "Arts & Entertainment"
+          },
+          "allowedUrl": [
+            "https://demo.exp.originator-profile.org/*",
+            "https://demo-sp-none.exp.originator-profile.org/*",
+            "https://demo-sp-invalid.exp.originator-profile.org/*",
+            "https://demo-sp-error.exp.originator-profile.org/*",
+            "http://localhost:*/*"
+          ],
+          "target": [
+            {
+              "type": "TextTargetIntegrity",
+              "cssSelector": "#main-article"
+            }
+          ]
+        }
+      ]
+    </script>
+    <header>
+      <p><a href="./">Cases</a></p>
+      <h1>Main Article and Ad</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          This page has the CA of the main article and the CA of an ad in an
+          iframe. The tampered version rewrites only the ad copy and leaves the
+          main article intact.
+        </p>
+      </div>
+      <div class="layout">
+        <article id="main-article" class="article-card">
+          <img src="/images/demo-1.png" alt="" />
+          <div class="article-card-content">
+            <h2>How to Create a Workspace That Boosts Productivity</h2>
+            <p>
+              A clean workspace enhances concentration and sparks creativity.
+              This article is demo content.
+            </p>
+          </div>
+        </article>
+        <aside class="frame">
+          <iframe
+            src="frames/ad.html"
+            data-demo-tamper
+            width="300"
+            height="490"
+            title="Advertisement"
+            sandbox="allow-same-origin"
+          ></iframe>
+        </aside>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Demo Page</p>
+    </footer>
+  </body>
+</html>

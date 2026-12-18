@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>広告だけ - ケース - デモページ</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <header>
+      <p><a href="./">ケース一覧</a></p>
+      <h1>広告だけ</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          トップレベルの文書には CA がなく、iframe の広告にだけ CA
+          があるページです。改ざん版では広告の文言を書き換えます。
+        </p>
+      </div>
+      <div class="layout">
+        <div class="empty">CA のない本文</div>
+        <aside class="frame">
+          <iframe
+            src="frames/ad.html"
+            data-demo-tamper
+            width="300"
+            height="490"
+            title="広告"
+            sandbox="allow-same-origin"
+          ></iframe>
+        </aside>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 デモページ</p>
+    </footer>
+  </body>
+</html>

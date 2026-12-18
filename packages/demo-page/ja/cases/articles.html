@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>メイン記事なし・記事 - ケース - デモページ</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <script type="application/op-set+json" src="/ops/demo.json"></script>
+    <script type="application/prs.originator-profile.unsigned-ca-set+json">
+      [
+        {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://originator-profile.org/ns/credentials/v1",
+            "https://originator-profile.org/ns/cip/v1",
+            {
+              "@language": "ja"
+            }
+          ],
+          "type": ["VerifiableCredential", "ContentAttestation"],
+          "issuer": "dns:demo.exp.originator-profile.org",
+          "credentialSubject": {
+            "id": "urn:uuid:6dee2e39-602b-4b8f-8279-f38372fde5a1",
+            "type": "Article",
+            "headline": "生産性を高めるワークスペースの作り方",
+            "image": {
+              "id": "https://demo.exp.originator-profile.org/images/demo-1.png",
+              "content": "./public/images/demo-1.png"
+            },
+            "description": "メイン記事ではない記事のデモ",
+            "author": ["山田花子"],
+            "editor": ["山田太郎"],
+            "datePublished": "2026-12-18T00:00:00Z",
+            "dateModified": "2026-12-18T00:00:00Z",
+            "genre": "Arts & Entertainment"
+          },
+          "allowedUrl": [
+            "https://demo.exp.originator-profile.org/*",
+            "https://demo-sp-none.exp.originator-profile.org/*",
+            "https://demo-sp-invalid.exp.originator-profile.org/*",
+            "https://demo-sp-error.exp.originator-profile.org/*",
+            "http://localhost:*/*"
+          ],
+          "target": [
+            {
+              "type": "TextTargetIntegrity",
+              "cssSelector": "#article-1"
+            }
+          ]
+        },
+        {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://originator-profile.org/ns/credentials/v1",
+            "https://originator-profile.org/ns/cip/v1",
+            {
+              "@language": "ja"
+            }
+          ],
+          "type": ["VerifiableCredential", "ContentAttestation"],
+          "issuer": "dns:another-originator.exp.originator-profile.org",
+          "credentialSubject": {
+            "id": "urn:uuid:19788e1c-2b85-4642-b8d0-90ddee513d80",
+            "type": "Article",
+            "headline": "心を癒す森の散策",
+            "image": {
+              "id": "https://demo.exp.originator-profile.org/images/demo-2.png",
+              "content": "./public/images/demo-2.png"
+            },
+            "description": "メイン記事ではない記事のデモ",
+            "author": ["山田花子"],
+            "editor": ["山田太郎"],
+            "datePublished": "2026-12-18T00:00:00Z",
+            "dateModified": "2026-12-18T00:00:00Z",
+            "genre": "Arts & Entertainment"
+          },
+          "allowedUrl": [
+            "https://demo.exp.originator-profile.org/*",
+            "https://demo-sp-none.exp.originator-profile.org/*",
+            "https://demo-sp-invalid.exp.originator-profile.org/*",
+            "https://demo-sp-error.exp.originator-profile.org/*",
+            "http://localhost:*/*"
+          ],
+          "target": [
+            {
+              "type": "TextTargetIntegrity",
+              "cssSelector": "#article-2"
+            }
+          ]
+        }
+      ]
+    </script>
+    <header>
+      <p><a href="./">ケース一覧</a></p>
+      <h1>メイン記事なし・記事</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          メイン記事の印のない記事の CA が 2 つあるページです。改ざん版では 1
+          つ目の記事の本文だけを書き換えます。
+        </p>
+      </div>
+      <div class="article-list">
+        <article id="article-1" class="article-card">
+          <img src="/images/demo-1.png" alt="" />
+          <div class="article-card-content">
+            <h2>生産性を高めるワークスペースの作り方</h2>
+            <p
+              data-demo-tamper="【改ざん】この本文は公開後に第三者によって書き換えられました。"
+            >
+              すっきりとしたワークスペースは、集中力を高め、創造性を刺激します。この記事はデモ用コンテンツです。
+            </p>
+          </div>
+        </article>
+        <article id="article-2" class="article-card">
+          <img src="/images/demo-2.png" alt="" />
+          <div class="article-card-content">
+            <h2>心を癒す森の散策</h2>
+            <p>
+              木々の葉がざわめき、優しい光が差し込む森の小道は、日々の喧騒から離れて静かな時間を過ごすのに最適な場所です。この記事はデモ用コンテンツです。
+            </p>
+          </div>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 デモページ</p>
+    </footer>
+  </body>
+</html>

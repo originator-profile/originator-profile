@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>メイン記事 - ケース - デモページ</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <script type="application/op-set+json" src="/ops/demo.json"></script>
+    <script type="application/prs.originator-profile.unsigned-ca-set+json">
+      [
+        {
+          "main": true,
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://originator-profile.org/ns/credentials/v1",
+            "https://originator-profile.org/ns/cip/v1",
+            {
+              "@language": "ja"
+            }
+          ],
+          "type": ["VerifiableCredential", "ContentAttestation"],
+          "issuer": "dns:demo.exp.originator-profile.org",
+          "credentialSubject": {
+            "id": "urn:uuid:71a152e1-3395-4e5c-8285-f5706dba6799",
+            "type": "Article",
+            "headline": "生産性を高めるワークスペースの作り方",
+            "image": {
+              "id": "https://demo.exp.originator-profile.org/images/demo-1.png",
+              "content": "./public/images/demo-1.png"
+            },
+            "description": "メイン記事のデモ",
+            "author": ["山田花子"],
+            "editor": ["山田太郎"],
+            "datePublished": "2026-12-18T00:00:00Z",
+            "dateModified": "2026-12-18T00:00:00Z",
+            "genre": "Arts & Entertainment"
+          },
+          "allowedUrl": [
+            "https://demo.exp.originator-profile.org/*",
+            "https://demo-sp-none.exp.originator-profile.org/*",
+            "https://demo-sp-invalid.exp.originator-profile.org/*",
+            "https://demo-sp-error.exp.originator-profile.org/*",
+            "http://localhost:*/*"
+          ],
+          "target": [
+            {
+              "type": "TextTargetIntegrity",
+              "cssSelector": "#main-article"
+            }
+          ]
+        }
+      ]
+    </script>
+    <header>
+      <p><a href="./">ケース一覧</a></p>
+      <h1>メイン記事</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          メイン記事の CA
+          だけがあるページです。改ざん版ではメイン記事の本文を書き換えます。
+        </p>
+      </div>
+      <article id="main-article" class="article-card">
+        <img src="/images/demo-1.png" alt="" />
+        <div class="article-card-content">
+          <h2>生産性を高めるワークスペースの作り方</h2>
+          <p
+            data-demo-tamper="【改ざん】この本文は公開後に第三者によって書き換えられました。"
+          >
+            すっきりとしたワークスペースは、集中力を高め、創造性を刺激します。この記事はデモ用コンテンツです。
+          </p>
+        </div>
+      </article>
+    </main>
+    <footer>
+      <p>© 2026 デモページ</p>
+    </footer>
+  </body>
+</html>

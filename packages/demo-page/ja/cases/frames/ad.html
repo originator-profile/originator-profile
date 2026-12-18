@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>広告 - ケース - デモページ</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        font-family: sans-serif;
+      }
+      figure {
+        margin: 0;
+      }
+      img {
+        display: block;
+      }
+      figcaption {
+        padding: 4px 8px;
+        font-size: 14px;
+        background-color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="application/op-set+json" src="/ops/ad.json"></script>
+    <script type="application/prs.originator-profile.unsigned-ca-set+json">
+      [
+        {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://originator-profile.org/ns/credentials/v1",
+            "https://originator-profile.org/ns/cip/v1",
+            {
+              "@language": "ja"
+            }
+          ],
+          "type": ["VerifiableCredential", "ContentAttestation"],
+          "issuer": "dns:ad.oprexpt.example",
+          "credentialSubject": {
+            "id": "urn:uuid:0a79e3eb-e8d0-468a-920d-720531b971a3",
+            "type": "OnlineAd",
+            "name": "デモ広告",
+            "image": {
+              "id": "https://demo.exp.originator-profile.org/ads/ad-iframe-demo.png",
+              "content": "./public/ads/ad-iframe-demo.png"
+            },
+            "description": "この広告はデモ用のコンテンツです。",
+            "genre": "Demo",
+            "landingPageUrl": "https://advertiser.example.com",
+            "adReportContact": {
+              "id": "https://ad.example.com/contact",
+              "name": "報告窓口"
+            },
+            "adReviewGuidelines": {
+              "id": "https://ad.example.com/guidelines",
+              "name": "広告審査ガイドライン"
+            },
+            "targetingPolicy": {
+              "id": "https://ad.example.com/targeting",
+              "name": "ターゲティング広告ポリシー"
+            },
+            "adDataHandlingPolicy": {
+              "id": "https://ad.example.com/datahandling",
+              "name": "情報の取り扱いについて"
+            },
+            "adDisplayRationale": {
+              "page": {
+                "id": "https://ad.example.com/rationale",
+                "name": "なぜこの広告が表示されますか"
+              },
+              "description": "現在閲覧中のコンテンツと関連性が高いため"
+            }
+          },
+          "allowedUrl": [
+            "https://demo.exp.originator-profile.org/*",
+            "https://demo-sp-none.exp.originator-profile.org/*",
+            "https://demo-sp-invalid.exp.originator-profile.org/*",
+            "https://demo-sp-error.exp.originator-profile.org/*",
+            "http://localhost:*/*"
+          ],
+          "target": [
+            {
+              "type": "TextTargetIntegrity",
+              "cssSelector": "#ad"
+            }
+          ]
+        }
+      ]
+    </script>
+    <figure id="ad">
+      <img src="/ads/ad-iframe-demo.png" width="300" height="450" alt="" />
+      <figcaption data-demo-tamper="【改ざん】広告の文言が差し替えられました">
+        この広告はデモ用のコンテンツです。
+      </figcaption>
+    </figure>
+  </body>
+</html>

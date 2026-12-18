@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Ad Only - Cases - Demo Page</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <header>
+      <p><a href="./">Cases</a></p>
+      <h1>Ad Only</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          The top-level document has no CA; only the ad in an iframe has a CA.
+          The tampered version rewrites the ad copy.
+        </p>
+      </div>
+      <div class="layout">
+        <div class="empty">Body without a CA</div>
+        <aside class="frame">
+          <iframe
+            src="frames/ad.html"
+            data-demo-tamper
+            width="300"
+            height="490"
+            title="Advertisement"
+            sandbox="allow-same-origin"
+          ></iframe>
+        </aside>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Demo Page</p>
+    </footer>
+  </body>
+</html>
