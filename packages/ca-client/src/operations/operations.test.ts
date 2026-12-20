@@ -223,10 +223,7 @@ test("page: microdata が無ければ og: と article: の meta、最後に <tit
   expect(uca.credentialSubject.image).toStrictEqual({
     id: "https://example.com/og.png",
   });
-  expect(uca.target[1]).toStrictEqual({
-    type: "ExternalResourceTargetIntegrity",
-    integrity: "sha256-img",
-  });
+  expect(uca.target).toHaveLength(1);
   expect(
     build(config, page(`<div itemprop="articleBody">本文</div>`))
       .credentialSubject.headline,
@@ -700,7 +697,11 @@ test("inject: CAS の script タグを </head> の前に足し、他のバイト
 });
 
 test("inject: 外部リソースの integrity 属性をファイルのハッシュに合わせ、他のバイト列は変えない", async () => {
-  const s = site();
+  const s = site({
+    externalResources: [
+      { selector: ".target-integrity", identifyBy: "integrity" },
+    ],
+  });
   mkdirSync(join(s.config.distDir, "img"), { recursive: true });
   mkdirSync(join(s.config.distDir, "news"), { recursive: true });
   writeFileSync(join(s.config.distDir, "img", "logo.svg"), "<svg>logo</svg>");
@@ -1011,39 +1012,50 @@ test("parseCaConfig: externalResources の検証", () => {
   expect(() =>
     parseCaConfig({ ...base, externalResources: [{ selector: "" }] }, "/tmp"),
   ).toThrow(/externalResources/);
-  expect(() =>
-    parseCaConfig(
-      { ...base, externalResources: [{ selector: "#hero", by: "invalid" }] },
-      "/tmp",
-    ),
-  ).toThrow(/externalResources/);
+  for (const option of [
+    { by: "integrity" },
+    { identifyBy: "selector" },
+    { identifyBy: "invalid" },
+    { identfyBy: "integrity" },
+  ]) {
+    expect(() =>
+      parseCaConfig(
+        { ...base, externalResources: [{ selector: "#hero", ...option }] },
+        "/tmp",
+      ),
+    ).toThrow(/externalResources.*identifyBy/);
+  }
 
   const parsed = parseCaConfig(
     {
       ...base,
       externalResources: [
         { selector: "#hero" },
-        { match: "^/news/", selector: ".target-integrity", by: "integrity" },
+        {
+          match: "^/news/",
+          selector: ".target-integrity",
+          identifyBy: "integrity",
+        },
       ],
     },
     "/tmp",
   );
   expect(parsed.externalResources).toEqual([
-    { selector: "#hero", by: "selector" },
+    { selector: "#hero", identifyBy: "cssSelector" },
     {
       match: "^/news/",
       matchRe: /^\/news\//,
       selector: ".target-integrity",
-      by: "integrity",
+      identifyBy: "integrity",
     },
   ]);
 });
 
-test("inject: picture・srcset・video・audio・track を処理し、非対象要素と by: selector を無視する", async () => {
+test("inject: picture・srcset・video・audio・track を処理し、非対象要素と identifyBy: cssSelector を無視する", async () => {
   const s = site({
     externalResources: [
-      { selector: ".res", by: "integrity" },
-      { selector: "#by-sel", by: "selector" },
+      { selector: ".res", identifyBy: "integrity" },
+      { selector: "#by-sel", identifyBy: "cssSelector" },
     ],
   });
   const hash = (data: string) =>
@@ -1089,13 +1101,46 @@ test("inject: picture・srcset・video・audio・track を処理し、非対象�
   expect(written).toContain('<img id="by-sel" src="sel.png">');
 });
 
-test("sync: externalResources の match・by 切替・ルール追加削除で drift を検出し再署名する", async () => {
+test.each([undefined, []])(
+  "externalResources が %j の場合は属性を更新せず、既存 CA の外部リソースも引き継がない",
+  async (externalResources) => {
+    const s = site({ externalResources });
+    const html = page(`${ARTICLE_BODY}
+      <img id="hero" class="target-integrity" src="hero.png" integrity="sha256-old">`);
+    const file = s.writeHtml("news/a/index.html", html);
+    s.upsertOwnCa({
+      target: [
+        {
+          type: "TextTargetIntegrity",
+          cssSelector: SELECTOR,
+          integrity: textIntegrity(html, SELECTOR),
+        },
+        {
+          type: "ExternalResourceTargetIntegrity",
+          cssSelector: "#hero",
+          integrity: "sha256-old",
+        },
+      ],
+    });
+
+    const report = await inject(s.config, { check: false });
+    expect(report.problems).toEqual([]);
+    expect(readFileSync(file, "utf-8")).toBe(html);
+
+    const signed: UnsignedContentAttestation[] = [];
+    await sync(s.config, { check: false, signer: honestSigner(signed) });
+    expect(signed[0].target).toMatchObject([{ type: "TextTargetIntegrity" }]);
+    expect((await sync(s.config, { check: true })).pages[0].status).toBe("ok");
+  },
+);
+
+test("sync: externalResources の match・identifyBy 切替・ルール追加削除で drift を検出し再署名する", async () => {
   const hash = (data: string) =>
     `sha256-${createHash("sha256").update(data).digest("base64")}`;
   const s = site({
     externalResources: [
-      { match: "^/news/", selector: "#hero", by: "selector" },
-      { selector: ".ext", by: "integrity" },
+      { match: "^/news/", selector: "#hero", identifyBy: "cssSelector" },
+      { selector: ".ext", identifyBy: "integrity" },
     ],
   });
   s.writeHtml("news/a/hero.png", "hero");
@@ -1124,7 +1169,7 @@ test("sync: externalResources の match・by 切替・ルール追加削除で d
 
   const removedRule = {
     ...s.config,
-    externalResources: [{ selector: ".ext", by: "integrity" as const }],
+    externalResources: [{ selector: ".ext", identifyBy: "integrity" as const }],
   };
   expect((await sync(removedRule, { check: true })).pages[0]).toMatchObject({
     status: "drifted",

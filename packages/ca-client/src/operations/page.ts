@@ -8,7 +8,6 @@ import { isDeepStrictEqual } from "node:util";
 import { imageOf } from "../ca/image.ts";
 import type { Recorded } from "../cas/source.ts";
 import { isExternalTargetElement } from "../targets/external.ts";
-import { DEFAULT_EXTERNAL_SELECTOR } from "../targets/html.ts";
 import { readText } from "../utils/file.ts";
 import { parseHtml } from "../utils/html.ts";
 import type { CaConfig, ExternalResourceRule } from "./config.ts";
@@ -116,21 +115,10 @@ export const selectorFor = (
 export const externalResourcesFor = (
   config: CaConfig,
   pathname: string,
-  recorded?: Recorded,
-): ExternalResourceRule[] => {
-  if (config.externalResources !== undefined) {
-    return config.externalResources.filter(
-      (rule) => rule.matchRe === undefined || rule.matchRe.test(pathname),
-    );
-  }
-  return [
-    { selector: DEFAULT_EXTERNAL_SELECTOR, by: "integrity" },
-    ...(recorded?.externalSelectors ?? []).map((selector) => ({
-      selector,
-      by: "selector" as const,
-    })),
-  ];
-};
+): ExternalResourceRule[] =>
+  (config.externalResources ?? []).filter(
+    (rule) => rule.matchRe === undefined || rule.matchRe.test(pathname),
+  );
 
 const escapePattern = (value: string) => value.replace(/[:*?+(){}\\]/g, "\\$&");
 
@@ -175,7 +163,7 @@ const externalTargets = (
 ) => {
   const integrities = new Set(
     externalResourcesFor(config, pathname)
-      .filter((rule) => rule.by === "integrity")
+      .filter((rule) => rule.identifyBy === "integrity")
       .flatMap((rule) => queryExternalElements(document, rule.selector))
       .filter(isExternalTargetElement)
       .flatMap((element) => {

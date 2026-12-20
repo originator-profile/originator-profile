@@ -157,12 +157,8 @@ const unsignedCaOf = async (
 ): Promise<{ uca?: UnsignedContentAttestation; problem?: string }> => {
   try {
     const uca = buildUnsignedCa(input);
-    const selectors = externalResourcesFor(
-      input.config,
-      input.pathname,
-      input.recorded,
-    )
-      .filter((rule) => rule.by === "selector")
+    const selectors = externalResourcesFor(input.config, input.pathname)
+      .filter((rule) => rule.identifyBy === "cssSelector")
       .map((rule) => rule.selector);
     const targets = await Promise.all(
       [...new Set(selectors)].map(async (selector) => {
@@ -252,9 +248,10 @@ const driftOfPage = async (
   }
   let targetOk: boolean;
   try {
-    const { status } = await compareTargets({ ...comparison, jwt: cas.jwt });
+    // 設定から外れたリソースは取得せず、対象の変更だけで差分とする。
     targetOk =
-      status === "ok" && (uca === undefined || externalTargetsMatch(uca, cas));
+      (uca === undefined || externalTargetsMatch(uca, cas)) &&
+      (await compareTargets({ ...comparison, jwt: cas.jwt })).status === "ok";
   } catch (error) {
     if (
       uca !== undefined ||

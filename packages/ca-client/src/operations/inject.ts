@@ -111,7 +111,7 @@ const integrityEdits = async (
   pathname: string,
 ): Promise<{ edits: HtmlEdit[]; problems: string[] }> => {
   const rules = externalResourcesFor(config, pathname).filter(
-    (rule) => rule.by === "integrity",
+    (rule) => rule.identifyBy === "integrity",
   );
   if (rules.length === 0) {
     return { edits: [], problems: [] };

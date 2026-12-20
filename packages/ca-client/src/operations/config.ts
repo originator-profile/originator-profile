@@ -15,7 +15,7 @@ export type ExternalResourceRule = {
   /** `parseCaConfig` が `match` から作る。 */
   matchRe?: RegExp;
   selector: string;
-  by: "selector" | "integrity";
+  identifyBy: "cssSelector" | "integrity";
 };
 
 export type CaConfig = {
@@ -172,21 +172,24 @@ const parseExternalResources = (
         rule === null ||
         typeof rule.selector !== "string" ||
         rule.selector === "" ||
+        Object.keys(rule).some(
+          (key) => !["selector", "match", "identifyBy"].includes(key),
+        ) ||
         (rule.match !== undefined && typeof rule.match !== "string") ||
-        (rule.by !== undefined &&
-          rule.by !== "selector" &&
-          rule.by !== "integrity"),
+        (rule.identifyBy !== undefined &&
+          rule.identifyBy !== "cssSelector" &&
+          rule.identifyBy !== "integrity"),
     )
   ) {
     fail(
-      'externalResources must be an array of { match?, selector, by?: "selector" | "integrity" }',
+      'externalResources must be an array of { match?, selector, identifyBy?: "cssSelector" | "integrity" }',
     );
   }
   return (
     value as {
       match?: string;
       selector: string;
-      by?: "selector" | "integrity";
+      identifyBy?: "cssSelector" | "integrity";
     }[]
   ).map((rule) => {
     const match =
@@ -195,7 +198,7 @@ const parseExternalResources = (
         : undefined;
     return {
       selector: rule.selector,
-      by: rule.by ?? "selector",
+      identifyBy: rule.identifyBy ?? "cssSelector",
       ...(match !== undefined ? { match, matchRe: new RegExp(match) } : {}),
     };
   });

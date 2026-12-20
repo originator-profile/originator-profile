@@ -192,8 +192,8 @@ test("proposeConfig: externalResources をトリム・重複排除して出力�
     publicDir: "public",
     selectors: [{ selector: SELECTOR }],
     externalResources: [
-      { selector: "#hero-image" },
-      { selector: "article img" },
+      { selector: "#hero-image", identifyBy: "cssSelector" },
+      { selector: "article img", identifyBy: "cssSelector" },
     ],
     exclude: [],
   });
