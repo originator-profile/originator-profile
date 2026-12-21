@@ -198,7 +198,6 @@ export const proposeConfig = (
         ? {
             externalResources: externalResources.map((selector) => ({
               selector,
-              identifyBy: "cssSelector",
             })),
           }
         : {}),

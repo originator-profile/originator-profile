@@ -77,14 +77,10 @@ export const injectReportLines = (
   report: InjectReport,
   options: { check: boolean },
 ): string[] => {
-  const [tagVerb, integrityVerb] = options.check
-    ? ["タグなし", "古い integrity"]
-    : ["挿入した", "integrity を更新"];
+  const tagLabel = options.check ? "CAS タグ未挿入" : "CAS タグ挿入";
   return [
-    `${tagVerb}: ${report.injected.length} ページ`,
+    `${tagLabel}: ${report.injected.length} ページ`,
     ...report.injected.map((pathname) => `  - ${pathname}`),
-    `${integrityVerb}: ${report.integrity.length} ページ`,
-    ...report.integrity.map((pathname) => `  - ${pathname}`),
     ...report.problems.map(
       ({ pathname, problem }) => `  - スキップ ${pathname} [${problem}]`,
     ),

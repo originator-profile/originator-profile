@@ -28,7 +28,6 @@ export type CasContext = {
 export type Recorded = {
   id?: string;
   selector?: string;
-  externalSelectors?: string[];
 };
 
 const RELATIVE_BASE = "https://relative.invalid";
@@ -181,12 +180,6 @@ export const recordedOf = (payload: Record<string, unknown>): Recorded => {
     id: subject?.id,
     selector: targets?.find((target) => target.type === "TextTargetIntegrity")
       ?.cssSelector,
-    externalSelectors: targets?.flatMap((target) =>
-      target.type === "ExternalResourceTargetIntegrity" &&
-      typeof target.cssSelector === "string"
-        ? [target.cssSelector]
-        : [],
-    ),
   };
 };
 

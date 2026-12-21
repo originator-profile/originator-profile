@@ -265,8 +265,8 @@ test("init: 対話でカンマ区切りの外部リソースセレクタを入�
 
   const written = JSON.parse(readFileSync(configFile, "utf-8"));
   expect(written.externalResources).toStrictEqual([
-    { selector: "#hero-image", identifyBy: "cssSelector" },
-    { selector: "article img", identifyBy: "cssSelector" },
+    { selector: "#hero-image" },
+    { selector: "article img" },
   ]);
   expect(parseCaConfig(written, root).externalResources).toStrictEqual(
     written.externalResources,
@@ -298,8 +298,8 @@ test("init: フラグで externalResources を渡すと対話で聞かず ca.con
   expect(asked).toStrictEqual([]);
   const written = JSON.parse(readFileSync(configFile, "utf-8"));
   expect(written.externalResources).toStrictEqual([
-    { selector: "#hero-image", identifyBy: "cssSelector" },
-    { selector: "article img", identifyBy: "cssSelector" },
+    { selector: "#hero-image" },
+    { selector: "article img" },
   ]);
   expect(parseCaConfig(written, root).externalResources).toStrictEqual(
     written.externalResources,
