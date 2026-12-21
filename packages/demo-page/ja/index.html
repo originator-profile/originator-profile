@@ -446,8 +446,33 @@
       </iframe>
     </aside>
     <footer>
-      <p><a href="cases/">表示確認用のケース一覧</a></p>
+      <p id="cases-link"><a href="cases/">表示確認用のケース一覧</a></p>
       <p>© %BUILD_YEAR% デモページ</p>
     </footer>
+    <script>
+      // ローカルでは、pnpm preview:cases が起動していればケース一覧をそちらへ
+      // つなぎ、起動していなければ起動方法を案内する
+      if (location.hostname === "localhost") {
+        const item = document.getElementById("cases-link");
+        // NOTE: SP 取得エラー用のポートは pnpm preview:cases だけが使う。no-cors
+        // の fetch は、応答があれば状態コードによらず解決し、接続できなければ失敗する
+        fetch("http://localhost:%SP_PORT_ERROR%/", { mode: "no-cors" }).then(
+          () => {
+            const { pathname } = new URL("cases/", location.href);
+            item.querySelector("a").href =
+              `http://localhost:%SP_PORT_VALID%${pathname}`;
+          },
+          () => {
+            const command = document.createElement("code");
+            command.textContent = "pnpm preview:cases";
+            item.replaceChildren(
+              "表示確認用のケース一覧は ",
+              command,
+              " で確認できます",
+            );
+          },
+        );
+      }
+    </script>
   </body>
 </html>

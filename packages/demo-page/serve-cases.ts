@@ -11,7 +11,7 @@ import type { SiteProfileMode } from "./worker/index.ts";
 
 // NOTE: ローカルのポートはここを唯一の出所とする。CA の allowedUrl は http を
 // localhost にしか許さないため、サブドメインではなくポートでオリジンを分ける。
-// vite.config.ts がケース一覧 (cases/index.html) のリンクに注入する
+// vite.config.ts が、ケース一覧 (cases/index.html) とトップページのリンクに注入する
 export const localPorts = {
   valid: 4173,
   none: 4174,
