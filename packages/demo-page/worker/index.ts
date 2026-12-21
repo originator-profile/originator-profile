@@ -32,31 +32,27 @@ function parseAcceptLanguage(header = ""): Lang {
   return "en";
 }
 
-interface Env {
-  ASSETS: Fetcher;
-}
-
 /**
  * オリジンごとの Site Profile の状態
  *
  * 同じページを Site Profile の状態だけ変えて見せるため、ホスト名の先頭のラベル
  * (例: demo-sp-none.exp.originator-profile.org) で振り分ける。
  */
-type SiteProfileMode = "valid" | "none" | "invalid" | "error";
+export type SiteProfileMode = "valid" | "none" | "invalid" | "error";
 
-// NOTE: CA の allowedUrl は http を localhost にしか許さないため、ローカルでは
-// サブドメインではなくポートでオリジンを分ける。ケース一覧 (cases/index.html)
-// のリンクも同じ対応を使う
-const LOCAL_PORT_MODES: Record<string, SiteProfileMode> = {
-  "4174": "none",
-  "4175": "invalid",
-  "4176": "error",
-};
+interface Env {
+  ASSETS: Fetcher;
+  /**
+   * Site Profile の状態の指定。ホスト名による振り分けより優先する
+   *
+   * NOTE: ローカルではオリジンをポートで分けるため、起動スクリプト
+   * (serve-cases.ts) が wrangler dev のインスタンスごとに渡す
+   */
+  SITE_PROFILE_MODE?: SiteProfileMode;
+}
 
-function siteProfileModeOf(url: URL): SiteProfileMode {
-  if (url.hostname === "localhost") {
-    return LOCAL_PORT_MODES[url.port] ?? "valid";
-  }
+function siteProfileModeOf(url: URL, env: Env): SiteProfileMode {
+  if (env.SITE_PROFILE_MODE) return env.SITE_PROFILE_MODE;
   const [label = ""] = url.hostname.split(".");
   switch (label) {
     case "demo-sp-none":
@@ -139,7 +135,7 @@ function redirectToEntry(request: Request, mode: SiteProfileMode): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const siteProfileMode = siteProfileModeOf(url);
+    const siteProfileMode = siteProfileModeOf(url, env);
 
     if (url.pathname === "/" || url.pathname === "/index.html") {
       return redirectToEntry(request, siteProfileMode);

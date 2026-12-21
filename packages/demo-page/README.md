@@ -78,14 +78,14 @@ Site Profile と CA の状態の組み合わせごとに、拡張機能の表示
 
 拡張機能はトップレベル文書のオリジンの `/.well-known/sp.json` を見るため、Site Profile の状態はオリジンごとにしか変えられません。同じ Worker を次のオリジンに割り当て、Worker が `/.well-known/sp.json` の応答を切り替えます。
 
-| Site Profile | 本番                                         | ローカル         | `/.well-known/sp.json`                                   |
-| ------------ | -------------------------------------------- | ---------------- | -------------------------------------------------------- |
-| 有効         | `demo.exp.originator-profile.org`            | `localhost:4173` | そのまま返す                                             |
-| なし         | `demo-sp-none.exp.originator-profile.org`    | `localhost:4174` | 404                                                      |
-| 検証失敗     | `demo-sp-invalid.exp.originator-profile.org` | `localhost:4175` | そのまま返す（allowedOrigin に含まれないため検証に失敗） |
-| 取得エラー   | `demo-sp-error.exp.originator-profile.org`   | `localhost:4176` | 500                                                      |
+| Site Profile | 本番                                         | `/.well-known/sp.json`                                   |
+| ------------ | -------------------------------------------- | -------------------------------------------------------- |
+| 有効         | `demo.exp.originator-profile.org`            | そのまま返す                                             |
+| なし         | `demo-sp-none.exp.originator-profile.org`    | 404                                                      |
+| 検証失敗     | `demo-sp-invalid.exp.originator-profile.org` | そのまま返す（allowedOrigin に含まれないため検証に失敗） |
+| 取得エラー   | `demo-sp-error.exp.originator-profile.org`   | 500                                                      |
 
-CA の `allowedUrl` は http を `localhost` にしか許さないため、ローカルではサブドメインではなくポートでオリジンを分けます。ケースページの CA の `allowedUrl` には、上の 4 つの本番オリジンと `http://localhost:*/*` を列挙します。
+CA の `allowedUrl` は http を `localhost` にしか許さないため、ローカルではサブドメインではなくポートでオリジンを分けます。ポートは `serve-cases.ts` の `localPorts` で決め、Worker には状態を変数 `SITE_PROFILE_MODE` で渡します。ケースページの CA の `allowedUrl` には、上の 4 つの本番オリジンと `http://localhost:*/*` を列挙します。
 
 ### CA の無効は配信時の改ざんで作る
 
@@ -98,18 +98,13 @@ CA の対象（`TextTargetIntegrity`）のハッシュ値が一致しなくな�
 
 ### ローカルで確かめる
 
-`pnpm dev` では vite-plugin が Site Profile を返すため、オリジンによる切り替えは確かめられません。ビルドしたうえで、ポートごとに `wrangler dev` を起動します。`--local-upstream` を付けないと、Worker が受け取る URL のホストが `wrangler.toml` の routes のものに置き換わります。また、`--persist-to` と `--inspector-port` を分けないと、2 つ目以降の起動が失敗します。
+`pnpm dev` では vite-plugin が Site Profile を返すため、オリジンによる切り替えは確かめられません。次のコマンドでビルドし、Site Profile の状態ごとのオリジンで配信します。
 
 ```bash
-pnpm build
-for port in 4173 4174 4175 4176; do
-  npx wrangler dev -c dist/demo_exp/wrangler.json --port $port \
-    --local-upstream localhost:$port --inspector-port $((port + 5000)) \
-    --persist-to .wrangler/state-$port &
-done
+pnpm preview:cases
 ```
 
-http://localhost:4173/ja/cases/ からケース一覧を開けます。
+起動時に表示される URL からケース一覧を開けます。
 
 ## プロジェクト構成
 
@@ -125,7 +120,8 @@ demo-page/
 │   ├── ads/                   # 広告デモ用 HTML
 │   └── ops/                   # ケースページが参照する OPS
 ├── worker/index.ts            # Cloudflare Worker（言語リダイレクト、画像 CORS、Site Profile の切り替え、改ざん）
-├── vite.config.js             # Vite 設定
+├── serve-cases.ts             # ケースページをローカルで配信する起動スクリプト
+├── vite.config.ts             # Vite 設定
 ├── wrangler.toml              # Cloudflare Workers 設定
 └── .env.development           # 開発用署名鍵
 ```

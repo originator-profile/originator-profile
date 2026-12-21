@@ -127,12 +127,13 @@
       <p>© %BUILD_YEAR% デモページ</p>
     </footer>
     <script>
-      // NOTE: ローカルではポートでオリジンを分ける。worker/index.ts と同じ対応
+      // NOTE: ローカルではポートでオリジンを分ける。ポートはビルド時に serve-cases.ts
+      // の値で置き換わる
       const SITE_PROFILE_ORIGINS = {
-        valid: { label: "demo", port: "4173" },
-        none: { label: "demo-sp-none", port: "4174" },
-        invalid: { label: "demo-sp-invalid", port: "4175" },
-        error: { label: "demo-sp-error", port: "4176" },
+        valid: { label: "demo", port: "%SP_PORT_VALID%" },
+        none: { label: "demo-sp-none", port: "%SP_PORT_NONE%" },
+        invalid: { label: "demo-sp-invalid", port: "%SP_PORT_INVALID%" },
+        error: { label: "demo-sp-error", port: "%SP_PORT_ERROR%" },
       };
 
       function originOf({ label, port }) {
