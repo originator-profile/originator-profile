@@ -5,7 +5,6 @@ import {
   type Logger,
 } from "@originator-profile/verify";
 import { UrlInvalid } from "../errors.js";
-import { transformEndpoint } from "../fetch/fetch-html.js";
 import { CoreProfileIssuersDebugResult } from "../types.js";
 
 export async function runSpVerification(
@@ -15,7 +14,7 @@ export async function runSpVerification(
   logger?: Logger,
 ) {
   if (!URL.canParse(url)) return new UrlInvalid(url);
-  const websiteOrigin = new URL(transformEndpoint(url)).origin;
+  const websiteOrigin = new URL(url).origin;
   const [issuer, keys] = getTupledKeys(coreProfileIssuers.decoded);
   const spVerifier = SpVerifier(
     { ...sp, originators: [...coreProfileIssuers.ops, ...sp.originators] },

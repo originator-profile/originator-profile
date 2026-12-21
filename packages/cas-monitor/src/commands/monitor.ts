@@ -8,7 +8,6 @@ import { diagnose } from "../check/error-check.js";
 import { exitCodeOf, statusOf, type Status } from "../check/summary.js";
 import type { Finding } from "../check/types.js";
 import { parseInput } from "../cli/parser.js";
-import { transformEndpoint } from "../fetch/fetch-html.js";
 import { CasMonitorVerificationResult } from "../types.js";
 import {
   runVerificationPipeline,
@@ -17,10 +16,6 @@ import {
 
 /** 検証中の通知は判定結果に含めるため、標準出力には出さない */
 const silent = { warn() {}, info() {} };
-
-/** allowedUrl の評価に用いられる URL (runCasVerification と同じ変換) */
-const evaluatedUrlOf = (url: string): string =>
-  URL.canParse(url) ? transformEndpoint(url) : url;
 
 function formatFinding(f: Finding) {
   return { ...f, detail: serializeIfError(f.detail) };
@@ -97,7 +92,7 @@ SP/OPS/CAS の検証を行います。`;
         [...warnings, ...info].map((problem) => ({ ...problem, stage })),
       );
       const findings = await diagnose(result, {
-        url: evaluatedUrlOf(url),
+        url,
         problems,
         expiringWithinDays: flags.expiringWithinDays,
       });

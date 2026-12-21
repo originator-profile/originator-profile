@@ -4,33 +4,27 @@ import { UrlInvalid } from "../errors.js";
 import {
   buildVerificationDocument,
   loadHtml,
-  transformEndpoint,
+  prepareHtml,
 } from "./fetch-html.js";
 
-describe("transformEndpoint", () => {
-  test("https が存在しない場合に https と well-known を補完する", () => {
-    assert.strictEqual(
-      transformEndpoint("example.com"),
-      "https://example.com/.well-known/sp.json",
-    );
-  });
-  test("origin のみの場合は well-known を補完する", () => {
-    assert.strictEqual(
-      transformEndpoint("https://example.com"),
-      "https://example.com/.well-known/sp.json",
-    );
-  });
-  test("末尾スラッシュ付きの origin は well-known を補完する", () => {
-    assert.strictEqual(
-      transformEndpoint("https://example.com/"),
-      "https://example.com/.well-known/sp.json",
-    );
-  });
-  test("origin より下位のパスを持つ URL は変更しない", () => {
-    assert.strictEqual(
-      transformEndpoint("https://example.com/ja/"),
-      "https://example.com/ja/",
-    );
+describe("prepareHtml", () => {
+  test("トップページの URL は変換せず、そのページの HTML を取得する", async () => {
+    const original = globalThis.fetch;
+    const requested: string[] = [];
+    globalThis.fetch = async (input) => {
+      requested.push(input instanceof Request ? input.url : input.toString());
+      return new Response("<html></html>");
+    };
+    try {
+      await prepareHtml("https://example.com/");
+      await prepareHtml("https://example.com");
+    } finally {
+      globalThis.fetch = original;
+    }
+    assert.deepStrictEqual(requested, [
+      "https://example.com/",
+      "https://example.com",
+    ]);
   });
 });
 

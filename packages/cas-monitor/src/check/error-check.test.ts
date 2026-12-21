@@ -1,4 +1,7 @@
-import { CredentialsFetchFailed } from "@originator-profile/presentation";
+import {
+  CredentialsFetchFailed,
+  SiteProfileFetchFailed,
+} from "@originator-profile/presentation";
 import {
   CaInvalid,
   CasVerifyFailed,
@@ -613,6 +616,48 @@ describe("diagnose: 通知の発生箇所", () => {
     assert.deepStrictEqual(
       findings.map((f) => [f.checkId, f.stage]),
       [["IMAGE_DIGEST_SRI_MISSING", "sp"]],
+    );
+  });
+});
+
+describe("diagnose: SP", () => {
+  const verified = { casResult: [{ main: true, attestation: ca() }] as never };
+
+  test("取得失敗は、原因のメッセージを detail に含める", async () => {
+    const result = ok({
+      ...verified,
+      spResult: new SiteProfileFetchFailed("Site Profile fetch failed", {
+        error: new Error("HTTP status code 404"),
+      }),
+    });
+    const [finding] = await diagnose(result, { url, now });
+    assert.deepStrictEqual(
+      [finding.checkId, finding.detail],
+      ["SP_FETCH_FAILED", "HTTP status code 404"],
+    );
+  });
+
+  test("WSP の検証失敗は、失敗した WSP の位置と内側のエラーのメッセージを detail に含める", async () => {
+    const result = ok({
+      ...verified,
+      spResult: new SiteProfileVerifyFailed("Website Profile verify failed", {
+        originators: [registryOp],
+        sites: [
+          { source: "jwt", doc: {} },
+          vcError("ERR_VC_VERIFY_FAILED", {
+            message: "signature verification failed",
+          }),
+        ],
+      } as never),
+    });
+    const [finding] = await diagnose(result, { url, now });
+    assert.deepStrictEqual(
+      [finding.checkId, finding.cause, finding.detail],
+      [
+        "SP_VERIFY_FAILED",
+        "Website Profile verify failed",
+        "sites[1]: signature verification failed",
+      ],
     );
   });
 });

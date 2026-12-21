@@ -7,7 +7,6 @@ import {
   type Logger,
 } from "@originator-profile/verify";
 import { UrlInvalid } from "../errors.js";
-import { transformEndpoint } from "../fetch/fetch-html.js";
 
 export async function runCasVerification(
   cas: ContentAttestationSet,
@@ -20,7 +19,7 @@ export async function runCasVerification(
   const verifiedCas = await verifyCas(
     cas,
     ops,
-    transformEndpoint(url),
+    url,
     (content) =>
       verifyIntegrity(
         content,

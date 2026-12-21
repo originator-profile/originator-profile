@@ -1,26 +1,11 @@
 import { JSDOM } from "jsdom";
 import { HtmlFetchFailed, UrlInvalid } from "../errors.js";
 
-/** URL としてパースできないケースや URL path が "" や "/" のケースでの変換処理 */
-export function transformEndpoint(endpoint: string): string {
-  // NOTE: URL パースできないケース … 特別に "https://" + endpoint と解釈 (#1240)
-  if (!URL.canParse(endpoint)) {
-    endpoint = `https://${endpoint}`;
-  }
-
-  // NOTE: URL path が "" や "/" のケース … 特別に "/.well-known/sp.json" と解釈 (#1240)
-  if (new URL(endpoint).origin === endpoint.replace(/[/]$/, "")) {
-    endpoint = new URL("/.well-known/sp.json", endpoint).href;
-  }
-
-  return endpoint;
-}
-
 export async function prepareHtml(url: string) {
   if (!URL.canParse(url)) return new UrlInvalid(url);
-  const contentUrl = transformEndpoint(url);
   try {
-    const res = await fetch(contentUrl);
+    // NOTE: トップページの URL も、そのページの HTML を取得する
+    const res = await fetch(url);
     if (!res.ok) {
       return new HtmlFetchFailed(
         `HTTP ${res.status}: ${res.statusText}`,

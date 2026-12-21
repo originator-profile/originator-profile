@@ -667,8 +667,35 @@ function opIdsIn(ops: unknown): Pick<Upstream, "opIds" | "unknownOps"> {
   };
 }
 
+/** VC のエラーのメッセージ。内側のエラー (jose など) があればそちらを示す */
+const vcMessageOf = (error: unknown): string | undefined =>
+  messageOf(causeOf(error)) ?? messageOf(error);
+
+/**
+ * SP の失敗の詳細 (下位のエラーメッセージ)
+ *
+ * SP のエラー自体のメッセージは概要のみ ("Website Profile verify failed" など) のため、
+ * 取得失敗の原因や、失敗した WSP・OPS のメッセージを示す
+ */
+function spDetailOf(sp: Error): string | undefined {
+  if (!isObject(sp) || !("result" in sp) || !isObject(sp.result)) {
+    return undefined;
+  }
+  const { error, sites, originators } = sp.result;
+  const messages = [
+    messageOf(error),
+    originators instanceof Error ? vcMessageOf(originators) : undefined,
+    ...(Array.isArray(sites) ? sites : []).map((site, index) => {
+      const message = site instanceof Error ? vcMessageOf(site) : undefined;
+      return message && `sites[${index}]: ${message}`;
+    }),
+  ].filter((message): message is string => Boolean(message));
+  return messages.length > 0 ? messages.join("\n") : undefined;
+}
+
 function spFindings(sp: Error, registryCount: number, now: Date): Finding[] {
-  const at: Extra = { errorCode: codeOf(sp) };
+  const detail = spDetailOf(sp);
+  const at: Extra = { errorCode: codeOf(sp), ...(detail && { detail }) };
   if (sp instanceof UrlInvalid) return [finding("URL_INVALID", sp.message, at)];
   if (codeOf(sp) === SiteProfileFetchFailed.code) {
     return [finding("SP_FETCH_FAILED", sp.message, at)];
