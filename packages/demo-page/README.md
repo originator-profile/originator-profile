@@ -70,18 +70,58 @@ npx wrangler deploy  # pnpm build 後に実行
 - `ExternalResourceTargetIntegrity.content`: ローカルファイルパス → `integrity` を計算
 - `BasicTarget`: ビルド時に HTML DOM から `integrity` を計算
 
+## ケースページ（`{en,ja}/cases/`）
+
+Site Profile と CA の状態の組み合わせごとに、拡張機能の表示を確かめるためのページです。入口は `/{lang}/cases/` のケース一覧で、行が CA の状態、列が Site Profile の状態の表から各ページを開けます。
+
+### Site Profile の状態はオリジンで分ける
+
+拡張機能はトップレベル文書のオリジンの `/.well-known/sp.json` を見るため、Site Profile の状態はオリジンごとにしか変えられません。同じ Worker を次のオリジンに割り当て、Worker が `/.well-known/sp.json` の応答を切り替えます。
+
+| Site Profile | 本番                                         | `/.well-known/sp.json`                                   |
+| ------------ | -------------------------------------------- | -------------------------------------------------------- |
+| 有効         | `demo.exp.originator-profile.org`            | そのまま返す                                             |
+| なし         | `demo-sp-none.exp.originator-profile.org`    | 404                                                      |
+| 検証失敗     | `demo-sp-invalid.exp.originator-profile.org` | そのまま返す（allowedOrigin に含まれないため検証に失敗） |
+| 取得エラー   | `demo-sp-error.exp.originator-profile.org`   | 500                                                      |
+
+CA の `allowedUrl` は http を `localhost` にしか許さないため、ローカルではサブドメインではなくポートでオリジンを分けます。ポートは `serve-cases.ts` の `localPorts` で決め、Worker には状態を変数 `SITE_PROFILE_MODE` で渡します。ケースページの CA の `allowedUrl` には、上の 4 つの本番オリジンと `http://localhost:*/*` を列挙します。
+
+### CA の無効は配信時の改ざんで作る
+
+`<page>-tampered.html` へのリクエストには、Worker が `<page>` の `[data-demo-tamper]` を HTMLRewriter で書き換えて返します。
+
+- 要素: 本文を `data-demo-tamper` 属性の値に置き換える
+- `iframe`: `src` を `-tampered.html` のページに差し替える
+
+CA の対象（`TextTargetIntegrity`）のハッシュ値が一致しなくなるので、CA の検証に失敗します。
+
+### ローカルで確かめる
+
+`pnpm dev` では vite-plugin が Site Profile を返すため、オリジンによる切り替えは確かめられません。次のコマンドでビルドし、Site Profile の状態ごとのオリジンで配信します。
+
+```bash
+pnpm preview:cases
+```
+
+起動時に表示される URL からケース一覧を開けます。
+
 ## プロジェクト構成
 
 ```
 demo-page/
 ├── en/index.html              # 英語ページ（未署名 CAS を含む）
 ├── ja/index.html              # 日本語ページ（未署名 CAS を含む）
+├── {en,ja}/cases/             # Site Profile と CA の状態別のケースページ
+├── examples/verify-link.html # リンク先確認のデモ
 ├── sp.json                    # 未署名 Site Profile（originators + sites）
 ├── public/
 │   ├── images/                # 画像アセット
-│   └── ads/                   # 広告デモ用 HTML
-├── worker/index.ts            # Cloudflare Worker（言語リダイレクト、画像 CORS）
-├── vite.config.js             # Vite 設定
+│   ├── ads/                   # 広告デモ用 HTML
+│   └── ops/                   # ケースページが参照する OPS
+├── worker/index.ts            # Cloudflare Worker（言語リダイレクト、画像 CORS、Site Profile の切り替え、改ざん）
+├── serve-cases.ts             # ケースページをローカルで配信する起動スクリプト
+├── vite.config.ts             # Vite 設定
 ├── wrangler.toml              # Cloudflare Workers 設定
 └── .env.development           # 開発用署名鍵
 ```

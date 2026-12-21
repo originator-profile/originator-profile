@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>ケース一覧 - デモページ</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <header>
+      <p><a href="../">デモページ</a></p>
+      <h1>ケース一覧</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          Site Profile（SP）と Content
+          Attestation（CA）の状態の組み合わせごとに、OP
+          の表示を確かめるためのページです。同じページを、SP
+          の状態だけが異なるオリジンで開きます。
+        </p>
+      </div>
+      <h2>議論で見るケース</h2>
+      <p>CA と SP のそれぞれについて、無効のときとないときを比べます。</p>
+      <ol class="key-cases">
+        <li>
+          <a data-sp="valid" href="main.html">基準: SP 有効・メイン記事</a>
+        </li>
+        <li>
+          <a data-sp="valid" href="main-tampered.html"
+            >CA 無効: SP 有効・メイン記事（改ざん）</a
+          >（3 と比べる）
+        </li>
+        <li>
+          <a data-sp="valid" href="none.html">CA なし: SP 有効・CA なし</a>（2
+          と比べる）
+        </li>
+        <li>
+          <a data-sp="error" href="main.html"
+            >SP を確認できない: SP 取得エラー・メイン記事</a
+          >（5 と比べる）
+        </li>
+        <li>
+          <a data-sp="none" href="main.html">SP なし: SP なし・メイン記事</a>（4
+          と比べる）
+        </li>
+      </ol>
+      <h2>すべてのケース</h2>
+      <p>行は CA の状態、列は SP の状態です。</p>
+      <ul>
+        <li>SP なし: <code>/.well-known/sp.json</code> が 404 を返します。</li>
+        <li>
+          SP 検証失敗: 同じ SP を返しますが、そのオリジンが SP の allowedOrigin
+          に含まれていないため、検証に失敗します。
+        </li>
+        <li>
+          SP 取得エラー: <code>/.well-known/sp.json</code> が 500 を返します。
+        </li>
+        <li>
+          CA 無効（改ざん版）: 配信時に本文や広告の文言を書き換えるので、CA
+          の対象のハッシュ値が一致しなくなります。
+        </li>
+      </ul>
+      <div class="table-scroll">
+        <table class="cases">
+          <thead>
+            <tr>
+              <th scope="col">ケース</th>
+              <th scope="col">構成</th>
+              <th scope="col">SP 有効</th>
+              <th scope="col">SP なし</th>
+              <th scope="col">SP 検証失敗</th>
+              <th scope="col">SP 取得エラー</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-page="main.html">
+              <th scope="row">メイン記事（CA 有効）</th>
+              <td>メイン記事の CA だけ</td>
+            </tr>
+            <tr data-page="main-tampered.html">
+              <th scope="row">メイン記事（CA 無効）</th>
+              <td>メイン記事の本文を改ざん</td>
+            </tr>
+            <tr data-page="articles.html">
+              <th scope="row">メイン記事なし・記事（CA 有効）</th>
+              <td>メインでない記事の CA が 2 つ</td>
+            </tr>
+            <tr data-page="articles-tampered.html">
+              <th scope="row">メイン記事なし・記事（CA 無効）</th>
+              <td>1 つ目の記事の本文を改ざん</td>
+            </tr>
+            <tr data-page="subframe-article.html">
+              <th scope="row">サブフレームの記事だけ（CA 有効）</th>
+              <td>トップレベルに CA なし、iframe 内の記事に CA</td>
+            </tr>
+            <tr data-page="subframe-article-tampered.html">
+              <th scope="row">サブフレームの記事だけ（CA 無効）</th>
+              <td>iframe 内の記事の本文を改ざん</td>
+            </tr>
+            <tr data-page="ad.html">
+              <th scope="row">広告だけ（CA 有効）</th>
+              <td>トップレベルに CA なし、iframe 内の広告に CA</td>
+            </tr>
+            <tr data-page="ad-tampered.html">
+              <th scope="row">広告だけ（CA 無効）</th>
+              <td>広告の文言を改ざん</td>
+            </tr>
+            <tr data-page="none.html">
+              <th scope="row">CA なし</th>
+              <td>CA がひとつもない</td>
+            </tr>
+            <tr data-page="main-ad.html">
+              <th scope="row">メイン記事と広告（ともに CA 有効）</th>
+              <td>メイン記事の CA と iframe 内の広告の CA</td>
+            </tr>
+            <tr data-page="main-ad-tampered.html">
+              <th scope="row">メイン記事（CA 有効）と広告（CA 無効）</th>
+              <td>広告の文言だけを改ざん</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+    <footer>
+      <p>© %BUILD_YEAR% デモページ</p>
+    </footer>
+    <script>
+      // NOTE: ローカルではポートでオリジンを分ける。ポートはビルド時に serve-cases.ts
+      // の値で置き換わる
+      const SITE_PROFILE_ORIGINS = {
+        valid: { label: "demo", port: "%SP_PORT_VALID%" },
+        none: { label: "demo-sp-none", port: "%SP_PORT_NONE%" },
+        invalid: { label: "demo-sp-invalid", port: "%SP_PORT_INVALID%" },
+        error: { label: "demo-sp-error", port: "%SP_PORT_ERROR%" },
+      };
+
+      function originOf({ label, port }) {
+        if (location.hostname === "localhost") {
+          return `${location.protocol}//localhost:${port}`;
+        }
+        const [, ...domain] = location.hostname.split(".");
+        return `${location.protocol}//${[label, ...domain].join(".")}`;
+      }
+
+      /** SP の状態が sp のオリジンで page を開く URL */
+      function urlOf(page, sp) {
+        const origin = originOf(SITE_PROFILE_ORIGINS[sp]);
+        return new URL(page, `${origin}${location.pathname}`).href;
+      }
+
+      for (const link of document.querySelectorAll("a[data-sp]")) {
+        link.href = urlOf(link.getAttribute("href"), link.dataset.sp);
+      }
+
+      for (const row of document.querySelectorAll("tr[data-page]")) {
+        for (const sp of Object.keys(SITE_PROFILE_ORIGINS)) {
+          const link = document.createElement("a");
+          link.href = urlOf(row.dataset.page, sp);
+          link.textContent = "開く";
+          const cell = document.createElement("td");
+          cell.className = "link";
+          cell.append(link);
+          row.append(cell);
+        }
+      }
+    </script>
+  </body>
+</html>

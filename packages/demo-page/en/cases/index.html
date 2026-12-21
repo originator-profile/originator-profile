@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Cases - Demo Page</title>
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="stylesheet" href="/cases.css" />
+  </head>
+  <body>
+    <header>
+      <p><a href="../">Demo Page</a></p>
+      <h1>Cases</h1>
+    </header>
+    <main class="container">
+      <div class="case-note">
+        <p>
+          These pages show how OP is displayed for each combination of Site
+          Profile (SP) and Content Attestation (CA) states. The same page is
+          opened on origins that differ only in their SP state.
+        </p>
+      </div>
+      <h2>Key cases for discussion</h2>
+      <p>
+        For both CA and SP, compare the invalid state with the absent state.
+      </p>
+      <ol class="key-cases">
+        <li>
+          <a data-sp="valid" href="main.html"
+            >Baseline: valid SP, main article</a
+          >
+        </li>
+        <li>
+          <a data-sp="valid" href="main-tampered.html"
+            >Invalid CA: valid SP, main article (tampered)</a
+          >
+          (compare with 3)
+        </li>
+        <li>
+          <a data-sp="valid" href="none.html">No CA: valid SP, no CA</a>
+          (compare with 2)
+        </li>
+        <li>
+          <a data-sp="error" href="main.html"
+            >SP can't be confirmed: SP fetch error, main article</a
+          >
+          (compare with 5)
+        </li>
+        <li>
+          <a data-sp="none" href="main.html">No SP: no SP, main article</a>
+          (compare with 4)
+        </li>
+      </ol>
+      <h2>All cases</h2>
+      <p>Rows are CA states and columns are SP states.</p>
+      <ul>
+        <li>No SP: <code>/.well-known/sp.json</code> returns 404.</li>
+        <li>
+          SP verification failure: the same SP is returned, but its verification
+          fails because the origin is not in the SP's allowedOrigin.
+        </li>
+        <li>SP fetch error: <code>/.well-known/sp.json</code> returns 500.</li>
+        <li>
+          Invalid CA (tampered version): the article text or the ad copy is
+          rewritten on delivery, so the hash of the CA's target no longer
+          matches.
+        </li>
+      </ul>
+      <div class="table-scroll">
+        <table class="cases">
+          <thead>
+            <tr>
+              <th scope="col">Case</th>
+              <th scope="col">Composition</th>
+              <th scope="col">Valid SP</th>
+              <th scope="col">No SP</th>
+              <th scope="col">SP verification failure</th>
+              <th scope="col">SP fetch error</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-page="main.html">
+              <th scope="row">Main article (valid CA)</th>
+              <td>Only the CA of the main article</td>
+            </tr>
+            <tr data-page="main-tampered.html">
+              <th scope="row">Main article (invalid CA)</th>
+              <td>The main article text is tampered with</td>
+            </tr>
+            <tr data-page="articles.html">
+              <th scope="row">No main article, articles (valid CA)</th>
+              <td>Two CAs of non-main articles</td>
+            </tr>
+            <tr data-page="articles-tampered.html">
+              <th scope="row">No main article, articles (invalid CA)</th>
+              <td>The first article text is tampered with</td>
+            </tr>
+            <tr data-page="subframe-article.html">
+              <th scope="row">Subframe article only (valid CA)</th>
+              <td>No CA at the top level; a CA on the article in an iframe</td>
+            </tr>
+            <tr data-page="subframe-article-tampered.html">
+              <th scope="row">Subframe article only (invalid CA)</th>
+              <td>The article text in the iframe is tampered with</td>
+            </tr>
+            <tr data-page="ad.html">
+              <th scope="row">Ad only (valid CA)</th>
+              <td>No CA at the top level; a CA on the ad in an iframe</td>
+            </tr>
+            <tr data-page="ad-tampered.html">
+              <th scope="row">Ad only (invalid CA)</th>
+              <td>The ad copy is tampered with</td>
+            </tr>
+            <tr data-page="none.html">
+              <th scope="row">No CA</th>
+              <td>No CA at all</td>
+            </tr>
+            <tr data-page="main-ad.html">
+              <th scope="row">Main article and ad (both valid CAs)</th>
+              <td>
+                The CA of the main article and the CA of the ad in an iframe
+              </td>
+            </tr>
+            <tr data-page="main-ad-tampered.html">
+              <th scope="row">Main article (valid CA) and ad (invalid CA)</th>
+              <td>Only the ad copy is tampered with</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+    <footer>
+      <p>© %BUILD_YEAR% Demo Page</p>
+    </footer>
+    <script>
+      // NOTE: ローカルではポートでオリジンを分ける。ポートはビルド時に serve-cases.ts
+      // の値で置き換わる
+      const SITE_PROFILE_ORIGINS = {
+        valid: { label: "demo", port: "%SP_PORT_VALID%" },
+        none: { label: "demo-sp-none", port: "%SP_PORT_NONE%" },
+        invalid: { label: "demo-sp-invalid", port: "%SP_PORT_INVALID%" },
+        error: { label: "demo-sp-error", port: "%SP_PORT_ERROR%" },
+      };
+
+      function originOf({ label, port }) {
+        if (location.hostname === "localhost") {
+          return `${location.protocol}//localhost:${port}`;
+        }
+        const [, ...domain] = location.hostname.split(".");
+        return `${location.protocol}//${[label, ...domain].join(".")}`;
+      }
+
+      /** SP の状態が sp のオリジンで page を開く URL */
+      function urlOf(page, sp) {
+        const origin = originOf(SITE_PROFILE_ORIGINS[sp]);
+        return new URL(page, `${origin}${location.pathname}`).href;
+      }
+
+      for (const link of document.querySelectorAll("a[data-sp]")) {
+        link.href = urlOf(link.getAttribute("href"), link.dataset.sp);
+      }
+
+      for (const row of document.querySelectorAll("tr[data-page]")) {
+        for (const sp of Object.keys(SITE_PROFILE_ORIGINS)) {
+          const link = document.createElement("a");
+          link.href = urlOf(row.dataset.page, sp);
+          link.textContent = "Open";
+          const cell = document.createElement("td");
+          cell.className = "link";
+          cell.append(link);
+          row.append(cell);
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,145 @@
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "Noto Sans", sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background-color: #f4f4f4;
+  color: #333;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex-grow: 1;
+}
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+header {
+  background-color: #333;
+  color: #fff;
+  padding: 1rem 20px;
+  text-align: center;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+header a {
+  color: #ccc;
+}
+
+.case-note {
+  background-color: #fff;
+  border-left: 4px solid #007bff;
+  padding: 10px 15px;
+  margin-bottom: 20px;
+}
+
+.case-note p {
+  margin: 0;
+}
+
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.layout > :first-child {
+  flex: 1 1 400px;
+}
+
+.article-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.article-card {
+  background-color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+  flex: 1 1 300px;
+}
+
+.article-card img {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  display: block;
+}
+
+.article-card-content {
+  padding: 15px;
+}
+
+.article-card h2 {
+  font-size: 1.25rem;
+  margin-top: 0;
+}
+
+.empty {
+  background-color: #fff;
+  border: 1px dashed #999;
+  padding: 40px 20px;
+  text-align: center;
+  color: #666;
+}
+
+.frame iframe {
+  display: block;
+  border: 0;
+}
+
+.cases {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: #fff;
+}
+
+.cases th,
+.cases td {
+  border: 1px solid #ccc;
+  padding: 8px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.cases thead th {
+  background-color: #eee;
+}
+
+.cases td.link {
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+footer {
+  text-align: center;
+  padding: 20px;
+  margin-top: 20px;
+  background-color: #333;
+  color: #fff;
+}
+
+.key-cases li {
+  margin-bottom: 4px;
+}
