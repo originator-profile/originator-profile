@@ -1,22 +1,25 @@
 import { ContentAttestationSet } from "@originator-profile/model";
 import {
   VerifiedOps,
+  pointer,
   verifyCas,
   verifyIntegrity,
+  type Logger,
 } from "@originator-profile/verify";
-import { transformEndpoint } from "../fetch/fetch-html.js";
+import { UrlInvalid } from "../errors.js";
 
 export async function runCasVerification(
   cas: ContentAttestationSet,
   ops: VerifiedOps,
   url: string,
   doc: Document,
+  logger?: Logger,
 ) {
-  if (!URL.canParse(url)) return new Error("URL Invalid");
+  if (!URL.canParse(url)) return new UrlInvalid(url);
   const verifiedCas = await verifyCas(
     cas,
     ops,
-    transformEndpoint(url),
+    url,
     (content) =>
       verifyIntegrity(
         content,
@@ -26,6 +29,9 @@ export async function runCasVerification(
           return fetch(request.url, options);
         },
       ),
+    undefined,
+    logger,
+    pointer(),
   );
 
   return verifiedCas;

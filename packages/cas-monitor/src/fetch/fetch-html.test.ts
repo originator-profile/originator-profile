@@ -1,31 +1,30 @@
 import assert from "assert";
 import { describe, test } from "node:test";
-import { buildVerificationDocument, transformEndpoint } from "./fetch-html.js";
+import { UrlInvalid } from "../errors.js";
+import {
+  buildVerificationDocument,
+  loadHtml,
+  prepareHtml,
+} from "./fetch-html.js";
 
-describe("transformEndpoint", () => {
-  test("https が存在しない場合に https と well-known を補完する", () => {
-    assert.strictEqual(
-      transformEndpoint("example.com"),
-      "https://example.com/.well-known/sp.json",
-    );
-  });
-  test("origin のみの場合は well-known を補完する", () => {
-    assert.strictEqual(
-      transformEndpoint("https://example.com"),
-      "https://example.com/.well-known/sp.json",
-    );
-  });
-  test("末尾スラッシュ付きの origin は well-known を補完する", () => {
-    assert.strictEqual(
-      transformEndpoint("https://example.com/"),
-      "https://example.com/.well-known/sp.json",
-    );
-  });
-  test("origin より下位のパスを持つ URL は変更しない", () => {
-    assert.strictEqual(
-      transformEndpoint("https://example.com/ja/"),
-      "https://example.com/ja/",
-    );
+describe("prepareHtml", () => {
+  test("トップページの URL は変換せず、そのページの HTML を取得する", async () => {
+    const original = globalThis.fetch;
+    const requested: string[] = [];
+    globalThis.fetch = async (input) => {
+      requested.push(input instanceof Request ? input.url : input.toString());
+      return new Response("<html></html>");
+    };
+    try {
+      await prepareHtml("https://example.com/");
+      await prepareHtml("https://example.com");
+    } finally {
+      globalThis.fetch = original;
+    }
+    assert.deepStrictEqual(requested, [
+      "https://example.com/",
+      "https://example.com",
+    ]);
   });
 });
 
@@ -67,5 +66,41 @@ describe("buildVerificationDocument", () => {
       doc.querySelector("img")?.getAttribute("src"),
       "http://",
     );
+  });
+});
+
+describe("loadHtml", () => {
+  /** 取得が行われないことを確かめるため、fetch を呼ぶと失敗させる */
+  const withoutFetch = async (run: () => Promise<void>) => {
+    const original = globalThis.fetch;
+    globalThis.fetch = () => assert.fail("fetch が呼ばれた");
+    try {
+      await run();
+    } finally {
+      globalThis.fetch = original;
+    }
+  };
+
+  test("HTML を受け取った場合は取得せず、そのまま使う", async () => {
+    await withoutFetch(async () => {
+      const html = "<html><body>rendered</body></html>";
+      assert.strictEqual(
+        await loadHtml("https://ad.example.com/frame", html),
+        html,
+      );
+    });
+  });
+
+  test("HTML を受け取った場合も、不正な URL は UrlInvalid", async () => {
+    await withoutFetch(async () => {
+      const result = await loadHtml("not a url", "<html></html>");
+      assert.ok(result instanceof UrlInvalid);
+    });
+  });
+
+  test("HTML を受け取らない場合も、不正な URL は取得せず UrlInvalid", async () => {
+    await withoutFetch(async () => {
+      assert.ok((await loadHtml("not a url")) instanceof UrlInvalid);
+    });
   });
 });

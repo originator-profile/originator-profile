@@ -1,32 +1,33 @@
 import { JSDOM } from "jsdom";
-
-/** URL としてパースできないケースや URL path が "" や "/" のケースでの変換処理 */
-export function transformEndpoint(endpoint: string): string {
-  // NOTE: URL パースできないケース … 特別に "https://" + endpoint と解釈 (#1240)
-  if (!URL.canParse(endpoint)) {
-    endpoint = `https://${endpoint}`;
-  }
-
-  // NOTE: URL path が "" や "/" のケース … 特別に "/.well-known/sp.json" と解釈 (#1240)
-  if (new URL(endpoint).origin === endpoint.replace(/[/]$/, "")) {
-    endpoint = new URL("/.well-known/sp.json", endpoint).href;
-  }
-
-  return endpoint;
-}
+import { HtmlFetchFailed, UrlInvalid } from "../errors.js";
 
 export async function prepareHtml(url: string) {
-  if (!URL.canParse(url)) return new Error("URL Invalid");
-  const contentUrl = transformEndpoint(url);
+  if (!URL.canParse(url)) return new UrlInvalid(url);
   try {
-    const res = await fetch(contentUrl);
+    // NOTE: トップページの URL も、そのページの HTML を取得する
+    const res = await fetch(url);
     if (!res.ok) {
-      return new Error(`HTTP ${res.status}: ${res.statusText}`);
+      return new HtmlFetchFailed(
+        `HTTP ${res.status}: ${res.statusText}`,
+        res.status,
+      );
     }
     return await res.text();
   } catch (e) {
-    return e instanceof Error ? e : new Error(String(e));
+    return new HtmlFetchFailed(
+      e instanceof Error ? e.message : String(e),
+      undefined,
+      { cause: e },
+    );
   }
+}
+
+/**
+ * 検証に用いる HTML を用意する
+ */
+export async function loadHtml(url: string, html?: string) {
+  if (!URL.canParse(url)) return new UrlInvalid(url);
+  return html ?? (await prepareHtml(url));
 }
 
 /**
