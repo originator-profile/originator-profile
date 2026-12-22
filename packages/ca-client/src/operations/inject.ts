@@ -1,4 +1,5 @@
 import type { JSDOM } from "jsdom";
+import { posix } from "node:path";
 import { CAS_SCRIPT_TYPE, localCasSourcesOf } from "../cas/source.ts";
 import {
   computeExternalIntegrity,
@@ -34,7 +35,7 @@ const escapeAttr = (value: string) =>
 
 export const casTagFor = (config: CaConfig, pathname: string): string =>
   `<script type="${CAS_SCRIPT_TYPE}" src="${escapeAttr(
-    config.cas.path.replaceAll("{path}", pathToCasName(pathname)),
+    posix.join(config.cas.basePath, `${pathToCasName(pathname)}.cas.json`),
   )}"></script>`;
 
 const insertionOffset = (dom: JSDOM): number | undefined => {
