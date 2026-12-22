@@ -101,23 +101,21 @@ export const pathToCasName = (pathname: string): string =>
 export const isExcluded = (config: CaConfig, pathname: string): boolean =>
   config.excludeRe.some((pattern) => pattern.test(pathname));
 
+const matchesPath = (pathname: string) => (rule: SelectorRule) =>
+  rule.pathRe?.test(pathname) ?? true;
+
 export const selectorFor = (
   config: CaConfig,
   pathname: string,
   recorded: Recorded | undefined,
 ): string | undefined =>
-  recorded?.selector ??
-  config.selectors.find(
-    (rule) => rule.matchRe === undefined || rule.matchRe.test(pathname),
-  )?.selector;
+  recorded?.selector ?? config.selectors.find(matchesPath(pathname))?.selector;
 
 export const externalResourcesFor = (
   config: CaConfig,
   pathname: string,
 ): SelectorRule[] =>
-  (config.externalResources ?? []).filter(
-    (rule) => rule.matchRe === undefined || rule.matchRe.test(pathname),
-  );
+  (config.externalResources ?? []).filter(matchesPath(pathname));
 
 const escapePattern = (value: string) => value.replace(/[:*?+(){}\\]/g, "\\$&");
 

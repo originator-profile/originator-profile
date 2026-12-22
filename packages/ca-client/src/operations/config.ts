@@ -4,9 +4,9 @@ import { CaClientError, CaClientErrorCode } from "../errors.ts";
 import { toFileError } from "../utils/file.ts";
 
 export type SelectorRule = {
-  match?: string;
-  /** `parseCaConfig` が `match` から作る。 */
-  matchRe?: RegExp;
+  path?: string;
+  /** `parseCaConfig` が `path` の glob から作る。 */
+  pathRe?: RegExp;
   selector: string;
 };
 
@@ -110,7 +110,10 @@ export const pathPatternToRegExp = (pattern: string): RegExp => {
   return new RegExp(`${source}$`);
 };
 
-export const parsePathPattern = (value: string, key = "exclude"): string => {
+export const parsePathPattern = (value: unknown, key = "exclude"): string => {
+  if (typeof value !== "string") {
+    return fail(`${key} must be a string`);
+  }
   if (value === "") {
     fail(`${key} must not be empty`);
   }
@@ -123,7 +126,7 @@ const parseSelectorRules = (
 ): SelectorRule[] => {
   if (!Array.isArray(value) || (key === "selectors" && !value.length)) {
     return fail(
-      `${key} must be ${key === "selectors" ? "a non-empty" : "an"} array of { match?, selector }`,
+      `${key} must be ${key === "selectors" ? "a non-empty" : "an"} array of { path?, selector }`,
     );
   }
   return value.map((rule, index) => {
@@ -132,25 +135,19 @@ const parseSelectorRules = (
       return fail(`${field}.selector must be a non-empty string`);
     }
     const unknown = Object.keys(rule).find(
-      (name) => name !== "selector" && name !== "match",
+      (name) => name !== "selector" && name !== "path",
     );
     if (unknown !== undefined) {
       return fail(
-        `${field}.${unknown} is not supported; use only selector and match`,
+        `${field}.${unknown} is not supported; use only selector and path`,
       );
     }
-    const { selector, match } = rule;
-    if (match === undefined) {
+    const { selector } = rule;
+    if (rule.path === undefined) {
       return { selector };
     }
-    if (typeof match !== "string") {
-      return fail(`${field}.match must be a string`);
-    }
-    try {
-      return { selector, match, matchRe: new RegExp(match) };
-    } catch {
-      return fail(`${field}.match: ${match} is not a regular expression`);
-    }
+    const path = parsePathPattern(rule.path, `${field}.path`);
+    return { selector, path, pathRe: pathPatternToRegExp(path) };
   });
 };
 

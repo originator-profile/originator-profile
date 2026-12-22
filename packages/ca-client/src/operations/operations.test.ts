@@ -48,10 +48,7 @@ const site = (over: Record<string, unknown> = {}) => {
       distDir: "dist",
       publicDir: "public",
       origins: ["https://example.com", "http://localhost:4321"],
-      selectors: [
-        { match: "^/list$", selector: "main" },
-        { selector: SELECTOR },
-      ],
+      selectors: [{ path: "/list", selector: "main" }, { selector: SELECTOR }],
       exclude: ["/preview-*"],
       defaults: { author: ["発行者"], genre: "technology" },
       ...over,
@@ -128,20 +125,17 @@ test("config: issuer は dns: で始まり、selectors は必須", () => {
   ).toMatchObject(configError(/selectors/));
 });
 
-test("config: selectors.match は parse 時に matchRe へコンパイルする", () => {
+test("config: selectors.path は parse 時に pathRe へコンパイルする", () => {
   const config = parseCaConfig(
     {
       issuer: "dns:example.com",
-      selectors: [
-        { match: "^/list$", selector: "main" },
-        { selector: "article" },
-      ],
+      selectors: [{ path: "/list", selector: "main" }, { selector: "article" }],
     },
     "/",
   );
-  expect(config.selectors[0].matchRe?.test("/list")).toBeTruthy();
-  expect(config.selectors[0].matchRe?.test("/news")).toBeFalsy();
-  expect(config.selectors[1].matchRe).toBeUndefined();
+  expect(config.selectors[0].pathRe?.test("/list")).toBeTruthy();
+  expect(config.selectors[0].pathRe?.test("/news")).toBeFalsy();
+  expect(config.selectors[1].pathRe).toBeUndefined();
 });
 
 test("config: exclude はパス glob で pathname に照合する", () => {
@@ -974,7 +968,7 @@ test("sync: distDir 側のコピーが publicDir と違うか無ければ、--ch
 });
 
 test.each(["selectors", "externalResources"])(
-  "config: %s は selector と match だけを受け付ける",
+  "config: %s は selector と path だけを受け付ける",
   (key) => {
     const parse = (rule: unknown) =>
       parseCaConfig(
@@ -990,11 +984,13 @@ test.each(["selectors", "externalResources"])(
       {},
       { selector: "" },
       { selector: "  " },
-      { selector: "#hero", match: "[" },
+      { selector: "#hero", path: "" },
+      { selector: "#hero", path: 1 },
     ]) {
       expect(() => parse(rule)).toThrow(key);
     }
     for (const option of [
+      { match: "^/news/" },
       { by: "integrity" },
       { identifyBy: "cssSelector" },
       { identifyBy: "integrity" },
@@ -1076,11 +1072,37 @@ test.each([undefined, []])(
   },
 );
 
-test("sync: match に一致するルールだけを適用し、ルール削除時に再署名する", async () => {
+test("inject と sync: 本文・画像に共通の path glob を適用し、exclude を優先する", async () => {
+  const s = site({
+    selectors: [{ path: "/news/**", selector: "article" }],
+    externalResources: [{ path: "/news/**", selector: "article img" }],
+    exclude: ["/news/drafts/**"],
+  });
+  const html = BARE.replace("</article>", '<img src="photo.png"></article>');
+  s.writeHtml("news/2026/a/index.html", html);
+  s.writeHtml("news/2026/a/photo.png", "photo");
+  s.writeHtml("news/index.html", html);
+  s.writeHtml("other/a/index.html", html);
+  s.writeHtml("news/drafts/a/index.html", html);
+  s.writeHtml("news/drafts/b/index.html", ARTICLE);
+  expect((await inject(s.config, { check: false })).injected).toEqual([
+    "/news/2026/a",
+  ]);
+
+  const signed: UnsignedContentAttestation[] = [];
+  await sync(s.config, { check: false, signer: honestSigner(signed) });
+  expect(signed).toHaveLength(1);
+  expect(signed[0].target).toMatchObject([
+    { type: "TextTargetIntegrity", cssSelector: "article" },
+    { type: "ExternalResourceTargetIntegrity", cssSelector: "article img" },
+  ]);
+});
+
+test("sync: path に一致するルールだけを適用し、ルール削除時に再署名する", async () => {
   const s = site({
     externalResources: [
-      { match: "^/news/", selector: "#hero" },
-      { match: "^/other/", selector: "#other" },
+      { path: "/news/**", selector: "#hero" },
+      { path: "/other/**", selector: "#other" },
       { selector: ".ext" },
     ],
   });

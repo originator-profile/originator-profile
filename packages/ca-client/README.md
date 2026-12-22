@@ -293,13 +293,13 @@ npx -p @originator-profile/ca-client opca help
 {
   "externalResources": [
     { "selector": "#hero-image" },
-    { "match": "^/news/", "selector": "article img" }
+    { "path": "^/news/", "selector": "article img" }
   ]
 }
 ```
 
 - `selector` は署名対象の HTML 要素を選ぶ CSS セレクターです。
-- `match` はページのパスに対する正規表現です。省略すると全ページに適用します。
+- `path` はページのパスに対する正規表現です。省略すると全ページに適用します。
 
 `opca sync` は一致したすべてのルールを適用し、セレクターごとにリソースのハッシュを計算して CA に `cssSelector` と `integrity` を記録します。
 
