@@ -285,22 +285,6 @@ npx opca help
 npx -p @originator-profile/ca-client opca help
 ```
 
-### CAS の出力先
-
-`ca.config.json` の `cas.basePath` に、サイトのルートを基準に CAS の出力ディレクトリを指定します。省略時は `/cas`、`/` を指定すると `publicDir` 直下に出力します。
-
-先頭と末尾の `/` は任意です。`assets/cas` と `/assets/cas/` はどちらも `/assets/cas` として扱います。空文字列、`.` や `..` を含む相対参照、外部 URL、クエリ、フラグメント、バックスラッシュは使用できません。
-
-```json
-{
-  "cas": {
-    "basePath": "/assets/cas"
-  }
-}
-```
-
-この設定では、`opca inject` はページ `/news/a` に `src="/assets/cas/news.a.cas.json"` のタグを挿入し、`opca sync` は `publicDir` 配下の `assets/cas/news.a.cas.json` に CAS を書き出します。
-
 ### 外部リソースの設定
 
 `ca.config.json` の `externalResources` で、画像・動画などの外部リソースの特定方法を指定できます。
