@@ -284,7 +284,7 @@ describe("signCas", () => {
       );
 
       expect(result).toEqual([{ attestation: "eyJsigned", main: true }]);
-      const { init } = requests.find(({ url }) => url === endpoint)!;
+      const init = requests.find(({ url }) => url === endpoint)?.init;
       expect(new Headers(init?.headers).get("Authorization")).toBe(
         "Bearer token",
       );
