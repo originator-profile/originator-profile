@@ -3,8 +3,8 @@ import { parseWithError, stringifyWithError } from "./safe-stringify";
 
 test("stringifyWithError(): An error object is passed", () => {
   class TestError extends Error {
-    private value: string;
-    public constructor(message: string) {
+    value: string;
+    constructor(message: string) {
       super(message);
       this.value = message;
     }
