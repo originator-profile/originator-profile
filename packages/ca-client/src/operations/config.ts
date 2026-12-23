@@ -21,10 +21,10 @@ export type CaConfig = {
   excludeRe: RegExp[];
   externalResources?: SelectorRule[];
   defaults: { author?: string[]; editor?: string[]; genre?: string };
-  cas: { path: string };
+  cas: { basePath: string };
 };
 
-const DEFAULT_CAS_PATH = "/cas/{path}.cas.json";
+const DEFAULT_CAS_BASE_PATH = "/cas";
 
 const fail = (message: string): never => {
   throw new CaClientError(`ca config: ${message}`, {
@@ -151,6 +151,24 @@ const parseSelectorRules = (
   });
 };
 
+const parseCasBasePath = (value: unknown): string => {
+  if (
+    typeof value !== "string" ||
+    !value.trim() ||
+    value.startsWith("//") ||
+    /^[a-z][a-z0-9+.-]*:/i.test(value) ||
+    /[?#\\]/.test(value)
+  ) {
+    return fail("cas.basePath must be a directory path (e.g. /cas)");
+  }
+  const segments = value.split("/").filter(Boolean);
+  // URL で . や .. と解釈されるセグメントはエンコードされていても拒否する。
+  if (segments.some((segment) => /^(?:\.|%2e){1,2}$/i.test(segment))) {
+    return fail("cas.basePath must not contain . or .. segments");
+  }
+  return `/${segments.join("/")}`;
+};
+
 const parseCas = (value: unknown): CaConfig["cas"] => {
   const cas = (value ?? {}) as Record<string, unknown>;
   if (cas.mode !== undefined && cas.mode !== "file") {
@@ -158,11 +176,13 @@ const parseCas = (value: unknown): CaConfig["cas"] => {
       "cas.mode is not supported; CAS files are always written under publicDir",
     );
   }
-  const path = cas.path ?? DEFAULT_CAS_PATH;
-  if (typeof path !== "string" || !path.includes("{path}")) {
-    fail("cas.path must be a string containing {path}");
+  if (cas.path !== undefined) {
+    fail(
+      "cas.path is no longer supported; replace it with cas.basePath and specify only the directory (e.g. /assets/cas instead of /assets/cas/{path}.cas.json)",
+    );
   }
-  return { path: path as string };
+  const { basePath = DEFAULT_CAS_BASE_PATH } = cas;
+  return { basePath: parseCasBasePath(basePath) };
 };
 
 export const parseCaConfig = (raw: unknown, baseDir: string): CaConfig => {

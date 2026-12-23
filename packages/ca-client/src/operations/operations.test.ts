@@ -545,13 +545,58 @@ const matching = (
   };
 };
 
+test.each([
+  ["cas", "/cas"],
+  ["/cas", "/cas"],
+  ["cas/", "/cas"],
+  ["/cas/", "/cas"],
+  ["assets/cas", "/assets/cas"],
+  ["/assets/cas/", "/assets/cas"],
+  ["/", "/"],
+])("config: cas.basePath %s を %s に正規化する", (basePath, expected) => {
+  expect(site({ cas: { basePath } }).config.cas.basePath).toBe(expected);
+});
+
+test.each([
+  null,
+  42,
+  "",
+  " ",
+  "./cas",
+  "../cas",
+  "/assets/./cas",
+  "assets/../cas",
+  "assets/%2e%2E/cas",
+  "//host/cas",
+  "https://example.com/cas",
+  "/cas?x",
+  "/cas#x",
+  "/cas\\dir",
+])("config: 不正な cas.basePath %j を拒否する", (basePath) => {
+  expect(thrownBy(() => site({ cas: { basePath } }))).toMatchObject(
+    configError(/cas\.basePath/),
+  );
+});
+
+test.each([
+  { path: "/assets/cas/{path}.cas.json" },
+  { path: "/assets/cas/{path}.cas.json", basePath: "/assets/cas" },
+])(
+  "config: cas.path が残っていれば cas.basePath への移行を案内する (%j)",
+  (cas) => {
+    expect(thrownBy(() => site({ cas }))).toMatchObject(
+      configError(/cas\.path.*cas\.basePath/),
+    );
+  },
+);
+
 test("config: cas の既定値と未対応項目の検証", () => {
   const config = parseCaConfig(
     { issuer: "dns:example.com", selectors: [{ selector: "a" }] },
     "/",
   );
   expect(config.cas).toStrictEqual({
-    path: "/cas/{path}.cas.json",
+    basePath: "/cas",
   });
   expect(
     thrownBy(() =>
@@ -666,6 +711,26 @@ test("renew: 期限切れと exp の無い CAS だけを再署名し、--all で
     ).renewed,
   ).toStrictEqual([cas("a.cas.json"), cas("b.cas.json"), cas("c.cas.json")]);
 });
+
+test.each([
+  ["assets/cas", "/assets/cas/news.a.cas.json"],
+  ["cas/", "/cas/news.a.cas.json"],
+  ["/assets/cas", "/assets/cas/news.a.cas.json"],
+  ["/assets/cas/", "/assets/cas/news.a.cas.json"],
+  ["/", "/news.a.cas.json"],
+])(
+  "inject と sync: cas.basePath %s に CAS を生成する",
+  async (basePath, src) => {
+    const s = site({ cas: { basePath } });
+    const file = s.writeHtml("news/a/index.html", BARE);
+    await inject(s.config, { check: false });
+    expect(readFileSync(file, "utf-8")).toContain(`src="${src}"`);
+    await sync(s.config, { check: false, signer: honestSigner() });
+    expect(payloadOf(readJwt(join(s.config.publicDir, src))).issuer).toBe(
+      ISSUER,
+    );
+  },
+);
 
 test("inject: CAS の script タグを </head> の前に足し、他のバイト列は変えない", async () => {
   const s = site();
