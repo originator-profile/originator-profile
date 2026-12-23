@@ -28,6 +28,7 @@
     "lint": "oxlint --fix ."
   },
   "dependencies": {
+    "@originator-profile/ca-client": "workspace:*",
     "@originator-profile/model": "workspace:*",
     "@originator-profile/opvc": "workspace:*",
     "date-fns": "^4.1.0",

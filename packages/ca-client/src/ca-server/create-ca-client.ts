@@ -1,5 +1,6 @@
 import type { UnsignedContentAttestation } from "@originator-profile/model";
 import { createTokenManager } from "../auth/index.ts";
+import type { TimingOptions } from "./dates.ts";
 import { reSign } from "./re-sign.ts";
 import {
   serverSignOptions,
@@ -20,8 +21,11 @@ export type CaClientConfig = {
 
 export type CaClient = {
   config: CaClientConfig;
-  /** Sign an unsigned CA on the CA server */
-  sign: (uca: UnsignedContentAttestation) => Promise<string>;
+  /** Sign an unsigned CA on the CA server (valid for one year from now by default) */
+  sign: (
+    uca: UnsignedContentAttestation,
+    timing?: TimingOptions,
+  ) => Promise<string>;
   /**
    * Re-sign an existing CAS JWT payload.
    * @param source - Context for error messages (e.g. CAS file path)
@@ -47,7 +51,7 @@ export const createCaClient = (
 
   return {
     config,
-    sign: (uca) => signByServer(uca, signOptions),
+    sign: (uca, timing) => signByServer(uca, { ...signOptions, ...timing }),
     reSign: (jwtPayload, source) =>
       reSign(jwtPayload, {
         source,

@@ -9,8 +9,8 @@ import {
   isLocalPath,
   parseExpiresIn,
   parseKey,
-  resolveKey,
   resolveLocalContent,
+  resolveSigner,
 } from "./resolve-content";
 
 describe("isLocalPath", () => {
@@ -190,7 +190,7 @@ describe("parseKey", () => {
   });
 });
 
-describe("resolveKey", () => {
+describe("resolveSigner", () => {
   let privateKey: Jwk;
 
   beforeAll(async () => {
@@ -200,11 +200,11 @@ describe("resolveKey", () => {
 
   test("issuer に対応する鍵を返す", () => {
     const issuers = { "dns:example.com": privateKey };
-    expect(resolveKey(issuers, "dns:example.com")).toBe(privateKey);
+    expect(resolveSigner(issuers, "dns:example.com")).toBe(privateKey);
   });
 
   test("未登録の issuer はエラー", () => {
-    expect(() => resolveKey({}, "dns:unknown.com")).toThrow(
+    expect(() => resolveSigner({}, "dns:unknown.com")).toThrow(
       'No signing key found for issuer "dns:unknown.com"',
     );
   });

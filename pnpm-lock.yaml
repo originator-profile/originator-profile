@@ -875,6 +875,9 @@ importers:
 
   packages/vite-plugin:
     dependencies:
+      '@originator-profile/ca-client':
+        specifier: workspace:*
+        version: link:../ca-client
       '@originator-profile/model':
         specifier: workspace:*
         version: link:../model

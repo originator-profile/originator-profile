@@ -1,3 +1,4 @@
+import { createCaClient } from "@originator-profile/ca-client";
 import { generateKey } from "@originator-profile/cryptography";
 import type { Jwk, UnsignedWebsiteProfile } from "@originator-profile/model";
 import { decodeJwt } from "jose";
@@ -63,6 +64,43 @@ describe("signSiteProfile", () => {
     const output = await signSiteProfile(input, signingCtx(), "/tmp");
 
     expect(output.originators).toEqual(originators);
+  });
+
+  test("署名済みの WSP はそのままパススルーされる", async () => {
+    const input = SiteProfileInput.parse({
+      originators: [{ core: "eyJ..." }],
+      sites: ["eyJsigned", sampleUwsp],
+    });
+
+    const output = await signSiteProfile(input, signingCtx(), "/tmp");
+
+    expect(output.sites[0]).toBe("eyJsigned");
+    expect(decodeJwt(output.sites[1]).iss).toBe("dns:example.com");
+  });
+
+  test("CA サーバーで署名する issuer の未署名 WSP はエラー", async () => {
+    const input = { originators: [{ core: "eyJ..." }], sites: [sampleUwsp] };
+    const ctx = {
+      ...signingCtx(),
+      issuers: {
+        "dns:example.com": createCaClient({
+          endpoint: "https://ca.example.com/ca",
+          issuer: "dns:example.com",
+          ccspConfig: Buffer.from(
+            JSON.stringify({
+              authType: "client_secret_post",
+              clientId: "id",
+              clientSec: "secret",
+              tokenUrl: "https://auth.example.com/token",
+            }),
+          ).toString("base64"),
+        }),
+      },
+    };
+
+    await expect(signSiteProfile(input, ctx, "/tmp")).rejects.toThrow(
+      "cannot be signed on the CA server",
+    );
   });
 
   test("署名された JWT に iss, sub, iat, exp が含まれる", async () => {
