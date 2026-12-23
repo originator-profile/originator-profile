@@ -17,7 +17,7 @@ export const SiteProfileInput = z.object({
     .array(OriginatorProfile)
     .min(1, "originators must not be empty"),
   sites: z
-    .array(z.union([z.string(), UnsignedWebsiteProfile]))
+    .array(z.union([z.string().startsWith("eyJ"), UnsignedWebsiteProfile]))
     .min(1, "sites must not be empty"),
 });
 

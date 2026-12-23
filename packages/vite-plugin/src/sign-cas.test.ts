@@ -302,7 +302,7 @@ describe("signCas", () => {
     const ctx = { ...signingCtx(), issuers: {} };
 
     await expect(signCas([sampleUca], ctx, "/tmp")).rejects.toThrow(
-      'No signing key found for issuer "dns:example.com"',
+      'No signing key or CA server found for issuer "dns:example.com"',
     );
   });
 });

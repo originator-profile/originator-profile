@@ -78,6 +78,11 @@ describe("signSiteProfile", () => {
     expect(decodeJwt(output.sites[1]).iss).toBe("dns:example.com");
   });
 
+  test("sites に JWT ではない文字列があるとスキーマバリデーションエラー", () => {
+    const input = { originators: [{ core: "eyJ..." }], sites: ["./wsp.json"] };
+    expect(() => SiteProfileInput.parse(input)).toThrow();
+  });
+
   test("CA サーバーで署名する issuer の未署名 WSP はエラー", async () => {
     const input = { originators: [{ core: "eyJ..." }], sites: [sampleUwsp] };
     const ctx = {
@@ -215,7 +220,7 @@ describe("signSiteProfile", () => {
     const ctx = { ...signingCtx(), issuers: {} };
 
     await expect(signSiteProfile(input, ctx, "/tmp")).rejects.toThrow(
-      'No signing key found for issuer "dns:example.com"',
+      'No signing key or CA server found for issuer "dns:example.com"',
     );
   });
 });

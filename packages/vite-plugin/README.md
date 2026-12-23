@@ -58,7 +58,7 @@ originatorProfile({
 });
 ```
 
-Every build sends a signing request for each CA. Set `credentialSubject.id` so that the CA server updates the existing CA instead of registering a new one.
+Every build sends a signing request for each CA, and the dev server does so on every page load. Use a local signing key during development. Set `credentialSubject.id` so that the CA server updates the existing CA instead of registering a new one.
 
 WSPs cannot be signed on the CA server through this plugin. Put the WSP issued by the CA server (JWT) in `sites` of the [Site Profile input](#wsp-signing).
 

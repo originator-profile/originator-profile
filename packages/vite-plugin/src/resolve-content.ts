@@ -68,7 +68,7 @@ export function parseKey(value: string | Jwk, issuer?: string): Jwk {
 }
 
 export function isCaClient(signer: Signer): signer is CaClient {
-  return typeof signer.sign === "function";
+  return "config" in signer && typeof signer.sign === "function";
 }
 
 export function resolveSigner(
@@ -78,7 +78,7 @@ export function resolveSigner(
   const signer = issuers[issuer];
   if (!signer) {
     throw new Error(
-      `No signing key found for issuer "${issuer}". ` +
+      `No signing key or CA server found for issuer "${issuer}". ` +
         `Registered issuers: ${Object.keys(issuers).join(", ")}`,
     );
   }

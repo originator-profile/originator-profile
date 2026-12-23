@@ -205,7 +205,7 @@ describe("resolveSigner", () => {
 
   test("未登録の issuer はエラー", () => {
     expect(() => resolveSigner({}, "dns:unknown.com")).toThrow(
-      'No signing key found for issuer "dns:unknown.com"',
+      'No signing key or CA server found for issuer "dns:unknown.com"',
     );
   });
 });
