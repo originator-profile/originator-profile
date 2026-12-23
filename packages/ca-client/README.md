@@ -287,19 +287,21 @@ npx -p @originator-profile/ca-client opca help
 
 ### 外部リソースの設定
 
-`ca.config.json` の `externalResources` で、画像・動画などの外部リソースの特定方法を指定できます。
+`ca.config.json` の `externalResources` で、画像・動画などの署名対象を CSS セレクターで指定します。省略または空配列の場合、外部リソースは署名しません。
 
 ```json
 {
   "externalResources": [
     { "selector": "#hero-image" },
-    { "match": "^/news/", "selector": ".target-integrity", "by": "integrity" }
+    { "path": "/news/**", "selector": "article img" }
   ]
 }
 ```
 
-- `"by": "selector"`（既定）: CA に `cssSelector` を記録します。HTML の `integrity` 属性は不要です。
-- `"by": "integrity"`: `opca inject` が HTML 要素に `integrity` 属性を書き込み、CA には `cssSelector` なしで記録します。
+- `selector` は署名対象の HTML 要素を選ぶ CSS セレクターです。
+- `path` はページのパスに対する glob パターンです。省略すると全ページに適用します。
+
+`opca sync` は一致したすべてのルールを適用し、セレクターごとにリソースのハッシュを計算して CA に `cssSelector` と `integrity` を記録します。
 
 <!-- prettier-ignore-start -->
 <!-- commands -->
@@ -384,7 +386,7 @@ FLAGS
 DESCRIPTION
   HTML に CAS のタグを入れる
 
-  ビルド済み HTML に CAS の <script> を挿入し、画像などの外部リソースの integrity を追加・更新する。
+  ビルド済み HTML に CAS の <script> を挿入する。
   --check では書き込まずに結果だけを出す。
 
 EXAMPLES

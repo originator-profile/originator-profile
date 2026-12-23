@@ -4,18 +4,10 @@ import { CaClientError, CaClientErrorCode } from "../errors.ts";
 import { toFileError } from "../utils/file.ts";
 
 export type SelectorRule = {
-  match?: string;
-  /** `parseCaConfig` が `match` から作る。 */
-  matchRe?: RegExp;
+  path?: string;
+  /** `parseCaConfig` が `path` の glob から作る。 */
+  pathRe?: RegExp;
   selector: string;
-};
-
-export type ExternalResourceRule = {
-  match?: string;
-  /** `parseCaConfig` が `match` から作る。 */
-  matchRe?: RegExp;
-  selector: string;
-  by: "selector" | "integrity";
 };
 
 export type CaConfig = {
@@ -27,7 +19,7 @@ export type CaConfig = {
   exclude?: string[];
   /** `parseCaConfig` が `exclude` のパス glob から作る。 */
   excludeRe: RegExp[];
-  externalResources?: ExternalResourceRule[];
+  externalResources?: SelectorRule[];
   defaults: { author?: string[]; editor?: string[]; genre?: string };
   cas: { path: string };
 };
@@ -78,15 +70,6 @@ export const parseIssuer = (value: string): string =>
     ? value
     : fail(`issuer must be an OP ID starting with "dns:" (got ${value})`);
 
-export const parsePattern = (value: string, key: string): string => {
-  try {
-    new RegExp(value);
-  } catch {
-    fail(`${key}: ${value} is not a regular expression`);
-  }
-  return value;
-};
-
 const escapeRegexChar = (char: string): string =>
   /[.+^${}()|[\]\\?]/.test(char) ? `\\${char}` : char;
 
@@ -127,77 +110,44 @@ export const pathPatternToRegExp = (pattern: string): RegExp => {
   return new RegExp(`${source}$`);
 };
 
-export const parsePathPattern = (value: string, key = "exclude"): string => {
+export const parsePathPattern = (value: unknown, key = "exclude"): string => {
+  if (typeof value !== "string") {
+    return fail(`${key} must be a string`);
+  }
   if (value === "") {
     fail(`${key} must not be empty`);
   }
   return value;
 };
 
-const parseSelectors = (value: unknown): SelectorRule[] => {
-  if (
-    !Array.isArray(value) ||
-    value.length === 0 ||
-    value.some(
-      (rule) =>
-        typeof rule?.selector !== "string" ||
-        (rule.match !== undefined && typeof rule.match !== "string"),
-    )
-  ) {
-    fail("selectors must be a non-empty array of { match?, selector }");
-  }
-  return (value as { match?: string; selector: string }[]).map((rule) => {
-    const match =
-      rule.match !== undefined
-        ? parsePattern(rule.match, "selectors.match")
-        : undefined;
-    return {
-      selector: rule.selector,
-      ...(match !== undefined ? { match, matchRe: new RegExp(match) } : {}),
-    };
-  });
-};
-
-const parseExternalResources = (
+const parseSelectorRules = (
   value: unknown,
-): ExternalResourceRule[] | undefined => {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (
-    !Array.isArray(value) ||
-    value.some(
-      (rule) =>
-        typeof rule !== "object" ||
-        rule === null ||
-        typeof rule.selector !== "string" ||
-        rule.selector === "" ||
-        (rule.match !== undefined && typeof rule.match !== "string") ||
-        (rule.by !== undefined &&
-          rule.by !== "selector" &&
-          rule.by !== "integrity"),
-    )
-  ) {
-    fail(
-      'externalResources must be an array of { match?, selector, by?: "selector" | "integrity" }',
+  key: "selectors" | "externalResources",
+): SelectorRule[] => {
+  if (!Array.isArray(value) || (key === "selectors" && !value.length)) {
+    return fail(
+      `${key} must be ${key === "selectors" ? "a non-empty" : "an"} array of { path?, selector }`,
     );
   }
-  return (
-    value as {
-      match?: string;
-      selector: string;
-      by?: "selector" | "integrity";
-    }[]
-  ).map((rule) => {
-    const match =
-      rule.match !== undefined
-        ? parsePattern(rule.match, "externalResources.match")
-        : undefined;
-    return {
-      selector: rule.selector,
-      by: rule.by ?? "selector",
-      ...(match !== undefined ? { match, matchRe: new RegExp(match) } : {}),
-    };
+  return value.map((rule, index) => {
+    const field = `${key}[${index}]`;
+    if (typeof rule?.selector !== "string" || !rule.selector.trim()) {
+      return fail(`${field}.selector must be a non-empty string`);
+    }
+    const unknown = Object.keys(rule).find(
+      (name) => name !== "selector" && name !== "path",
+    );
+    if (unknown !== undefined) {
+      return fail(
+        `${field}.${unknown} is not supported; use only selector and path`,
+      );
+    }
+    const { selector } = rule;
+    if (rule.path === undefined) {
+      return { selector };
+    }
+    const path = parsePathPattern(rule.path, `${field}.path`);
+    return { selector, path, pathRe: pathPatternToRegExp(path) };
   });
 };
 
@@ -224,7 +174,7 @@ export const parseCaConfig = (raw: unknown, baseDir: string): CaConfig => {
       : fail(`${key} is required and must be a string`);
   };
   const issuer = parseIssuer(text("issuer"));
-  const selectors = parseSelectors(value.selectors);
+  const selectors = parseSelectorRules(value.selectors, "selectors");
   const defaults = (value.defaults ?? {}) as Record<string, unknown>;
   if (defaults.genre !== undefined && typeof defaults.genre !== "string") {
     fail("defaults.genre must be a string");
@@ -246,7 +196,10 @@ export const parseCaConfig = (raw: unknown, baseDir: string): CaConfig => {
     selectors,
     exclude,
     excludeRe: (exclude ?? []).map(pathPatternToRegExp),
-    externalResources: parseExternalResources(value.externalResources),
+    externalResources:
+      value.externalResources === undefined
+        ? undefined
+        : parseSelectorRules(value.externalResources, "externalResources"),
     defaults: {
       author: strings(defaults.author, "defaults.author"),
       editor: strings(defaults.editor, "defaults.editor"),

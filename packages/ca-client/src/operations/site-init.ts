@@ -196,7 +196,9 @@ export const proposeConfig = (
       selectors: [{ selector }],
       ...(externalResources.length > 0
         ? {
-            externalResources: externalResources.map((s) => ({ selector: s })),
+            externalResources: externalResources.map((selector) => ({
+              selector,
+            })),
           }
         : {}),
       exclude: answers.exclude ?? [],

@@ -99,18 +99,16 @@ test("issuedLine と syncResultLines: 署名とコピーを表示し、署名が
 test("injectReportLines: check の有無で見出しを変える", () => {
   const report = {
     injected: ["/a"],
-    integrity: [],
     problems: [{ pathname: "/b", problem: "挿入位置がありません" }],
   };
 
   expect(injectReportLines(report, { check: true })).toStrictEqual([
-    "タグなし: 1 ページ",
+    "CAS タグ未挿入: 1 ページ",
     "  - /a",
-    "古い integrity: 0 ページ",
     "  - スキップ /b [挿入位置がありません]",
   ]);
   expect(injectReportLines(report, { check: false })[0]).toBe(
-    "挿入した: 1 ページ",
+    "CAS タグ挿入: 1 ページ",
   );
 });
 

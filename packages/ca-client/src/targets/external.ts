@@ -70,7 +70,7 @@ const isHtmlElement = (
   element !== undefined &&
   element.namespaceURI === HTML_NAMESPACE;
 
-export const isExternalTargetElement = (element: Element): boolean => {
+const isExternalTargetElement = (element: Element): boolean => {
   if (!isHtmlElement(element)) {
     return false;
   }
@@ -180,7 +180,7 @@ const mediaElementUrls = (element: Element): string[] => {
   ];
 };
 
-export const externalElementUrls = (element: Element): string[] => {
+const externalElementUrls = (element: Element): string[] => {
   if (!isExternalTargetElement(element)) {
     return [];
   }
@@ -211,7 +211,7 @@ export const externalResourceUrls = (
   ),
 ];
 
-export const computeExternalIntegrity = async (
+const computeExternalIntegrity = async (
   urls: string[],
   readResource: ReadResource,
 ): Promise<string> => {

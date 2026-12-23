@@ -157,13 +157,9 @@ const unsignedCaOf = async (
 ): Promise<{ uca?: UnsignedContentAttestation; problem?: string }> => {
   try {
     const uca = buildUnsignedCa(input);
-    const selectors = externalResourcesFor(
-      input.config,
-      input.pathname,
-      input.recorded,
-    )
-      .filter((rule) => rule.by === "selector")
-      .map((rule) => rule.selector);
+    const selectors = externalResourcesFor(input.config, input.pathname).map(
+      (rule) => rule.selector,
+    );
     const targets = await Promise.all(
       [...new Set(selectors)].map(async (selector) => {
         try {
@@ -195,14 +191,11 @@ const unsignedCaOf = async (
   }
 };
 
-const setsEqual = (left: Set<string>, right: Set<string>): boolean =>
-  left.size === right.size && [...left].every((value) => right.has(value));
-
 const externalTargetsMatch = (
   uca: UnsignedContentAttestation,
   cas: DecodedCa,
 ): boolean => {
-  const expectedSelectors = new Set(
+  const expected = new Set(
     uca.target.flatMap((target) =>
       target.type === EXTERNAL_RESOURCE_TARGET &&
       target.cssSelector !== undefined
@@ -210,36 +203,18 @@ const externalTargetsMatch = (
         : [],
     ),
   );
-  const actualSelectors = new Set(recordedOf(cas.payload).externalSelectors);
-  const expectedIntegrities = new Set(
-    uca.target.flatMap((target) =>
-      target.type === EXTERNAL_RESOURCE_TARGET &&
-      target.cssSelector === undefined &&
-      typeof target.integrity === "string"
-        ? [target.integrity]
-        : [],
-    ),
-  );
-  const casTargets = Array.isArray(cas.payload.target)
-    ? (cas.payload.target as Array<{
-        type?: string;
-        cssSelector?: unknown;
-        integrity?: unknown;
-      }>)
-    : [];
-  const actualIntegrities = new Set(
-    casTargets.flatMap((target) =>
-      target.type === EXTERNAL_RESOURCE_TARGET &&
-      target.cssSelector === undefined &&
-      typeof target.integrity === "string"
-        ? [target.integrity]
-        : [],
-    ),
-  );
-  return (
-    setsEqual(expectedSelectors, actualSelectors) &&
-    setsEqual(expectedIntegrities, actualIntegrities)
-  );
+  const targets = Array.isArray(cas.payload.target) ? cas.payload.target : [];
+  for (const target of targets) {
+    if (target.type !== EXTERNAL_RESOURCE_TARGET) continue;
+    // cssSelector のない外部リソースは、現在の署名設定との差分として扱う。
+    if (
+      typeof target.cssSelector !== "string" ||
+      !expected.delete(target.cssSelector)
+    ) {
+      return false;
+    }
+  }
+  return expected.size === 0;
 };
 
 const driftOfPage = async (
@@ -252,9 +227,10 @@ const driftOfPage = async (
   }
   let targetOk: boolean;
   try {
-    const { status } = await compareTargets({ ...comparison, jwt: cas.jwt });
+    // 設定から外れたリソースは取得せず、対象の変更だけで差分とする。
     targetOk =
-      status === "ok" && (uca === undefined || externalTargetsMatch(uca, cas));
+      (uca === undefined || externalTargetsMatch(uca, cas)) &&
+      (await compareTargets({ ...comparison, jwt: cas.jwt })).status === "ok";
   } catch (error) {
     if (
       uca !== undefined ||
@@ -431,7 +407,7 @@ const signPage = async (
   } catch (error) {
     throw withContext(`sign ${page.pathname}`, error);
   }
-  // compareTargets はバイト列の整合性、externalTargetsMatch は記録されたセレクター・integrity 構成の一致を確認する
+  // compareTargets はバイト列の整合性、externalTargetsMatch は外部リソースのセレクターの一致を確認する
   const { status } = await compareTargets({ ...comparison, jwt });
   if (status !== "ok" || !externalTargetsMatch(uca, decodeCa(jwt))) {
     throw new CaClientError(

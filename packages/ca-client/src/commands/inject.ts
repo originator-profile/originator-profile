@@ -7,7 +7,7 @@ import { inject } from "../operations/inject.ts";
 export default class Inject extends Command {
   static summary = "HTML に CAS のタグを入れる";
   static description = `\
-ビルド済み HTML に CAS の <script> を挿入し、画像などの外部リソースの integrity を追加・更新する。
+ビルド済み HTML に CAS の <script> を挿入する。
 --check では書き込まずに結果だけを出す。`;
 
   static flags = {

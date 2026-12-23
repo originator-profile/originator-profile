@@ -268,10 +268,9 @@ test("init: 対話でカンマ区切りの外部リソースセレクタを入�
     { selector: "#hero-image" },
     { selector: "article img" },
   ]);
-  expect(parseCaConfig(written, root).externalResources).toStrictEqual([
-    { selector: "#hero-image", by: "selector" },
-    { selector: "article img", by: "selector" },
-  ]);
+  expect(parseCaConfig(written, root).externalResources).toStrictEqual(
+    written.externalResources,
+  );
 });
 
 test("init: フラグで externalResources を渡すと対話で聞かず ca.config.json に書く", async () => {
@@ -302,8 +301,7 @@ test("init: フラグで externalResources を渡すと対話で聞かず ca.con
     { selector: "#hero-image" },
     { selector: "article img" },
   ]);
-  expect(parseCaConfig(written, root).externalResources).toStrictEqual([
-    { selector: "#hero-image", by: "selector" },
-    { selector: "article img", by: "selector" },
-  ]);
+  expect(parseCaConfig(written, root).externalResources).toStrictEqual(
+    written.externalResources,
+  );
 });
