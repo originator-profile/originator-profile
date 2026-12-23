@@ -5,7 +5,7 @@ import { signCa, signCp } from "@originator-profile/sign";
 import { subYears } from "date-fns";
 import { assert, describe, expect, test } from "vitest";
 import { CasVerifyFailed } from "../content-attestation-set";
-import { article, pa, cp, opId, patch, wmp } from "../helper";
+import { article, cp, opId, pa, patch, wmp } from "../helper";
 import type { VerifyIntegrity } from "../integrity";
 import {
   CoreProfileNotFound,
@@ -336,9 +336,7 @@ describe("verifyDocument (提示対象による絞り込み)", async () => {
   ]);
   const originatorOp = {
     core: await signCp(originatorCp, authority.privateKey, signOptions),
-    annotations: [
-      await signJwtVc(pa, certifier.privateKey, signOptions),
-    ],
+    annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };
   /** 提示と関係のない、Core Profile の期限が切れた発信者 */

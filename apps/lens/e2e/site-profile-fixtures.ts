@@ -12,8 +12,8 @@ import { signJwtVc } from "@originator-profile/securing-mechanism";
 import { test as base, Page } from "@playwright/test";
 import { addDays, addYears } from "date-fns";
 import {
-  generateProfileAnnotationData,
   generateCoreProfileData,
+  generateProfileAnnotationData,
   generateWebMediaProfileData,
   generateWebsiteProfileData,
 } from "./data";

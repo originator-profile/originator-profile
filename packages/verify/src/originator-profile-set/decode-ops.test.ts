@@ -134,9 +134,7 @@ describe("OPSの復号", async () => {
   };
   const holderOp = {
     core: await signCp(cp, authority.privateKey, signOptions),
-    annotations: [
-      await signJwtVc(pa, certifier.privateKey, signOptions),
-    ],
+    annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };
   const ops: OriginatorProfileSet = [authorityOp, certifierOp, holderOp];

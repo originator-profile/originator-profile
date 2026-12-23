@@ -10,8 +10,8 @@ import { addYears } from "date-fns";
 import { Window } from "happy-dom";
 import { signCa } from "../../../packages/sign/src/sign-ca";
 import {
-  generateProfileAnnotationData,
   generateCoreProfileData,
+  generateProfileAnnotationData,
   generateUnsignedContentAttestation,
   generateWebMediaProfileData,
 } from "./data";

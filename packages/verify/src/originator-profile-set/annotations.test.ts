@@ -14,7 +14,7 @@ import {
   test,
   vi,
 } from "vitest";
-import { pa, cp, opId, patch, wmp } from "../helper";
+import { cp, opId, pa, patch, wmp } from "../helper";
 import {
   CertificateNotSupported,
   OpsInvalid,
