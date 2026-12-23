@@ -587,6 +587,18 @@ test.each([
   );
 });
 
+test.each([
+  { path: "/assets/cas/{path}.cas.json" },
+  { path: "/assets/cas/{path}.cas.json", basePath: "/assets/cas" },
+])(
+  "config: cas.path が残っていれば cas.basePath への移行を案内する (%j)",
+  (cas) => {
+    expect(thrownBy(() => site({ cas }))).toMatchObject(
+      configError(/cas\.path.*cas\.basePath/),
+    );
+  },
+);
+
 test("config: cas の既定値と未対応項目の検証", () => {
   const config = parseCaConfig(
     { issuer: "dns:example.com", selectors: [{ selector: "a" }] },

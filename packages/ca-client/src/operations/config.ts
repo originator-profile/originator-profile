@@ -226,6 +226,11 @@ const parseCas = (value: unknown): CaConfig["cas"] => {
       "cas.mode is not supported; CAS files are always written under publicDir",
     );
   }
+  if (cas.path !== undefined) {
+    fail(
+      "cas.path is no longer supported; replace it with cas.basePath and specify only the directory (e.g. /assets/cas instead of /assets/cas/{path}.cas.json)",
+    );
+  }
   const { basePath = DEFAULT_CAS_BASE_PATH } = cas;
   return { basePath: parseCasBasePath(basePath) };
 };
