@@ -100,7 +100,6 @@ export function createLinkVerificationHandlers(
     }
   };
 
-  /** 広告クリックの検証情報を、そのリンクが開いた新規タブに紐付ける */
   const handOver = (click: PendingVerificationData, newTabId: number) => {
     const { source, expectedOperator, sourceUrl } = click;
     const context = { source, expectedOperator };
@@ -159,9 +158,7 @@ export function createLinkVerificationHandlers(
   };
 
   /**
-   * リンクから新規タブが開いたことを処理する
-   *
-   * 広告リンクから開いたのなら、検証情報を元タブから新規タブに移す。
+   * 広告リンクから新規タブが開いたら、検証情報を元タブから新規タブに移す
    * @param params - 開いた新規タブの情報
    */
   const handleTabOpened = ({
@@ -179,9 +176,7 @@ export function createLinkVerificationHandlers(
   };
 
   /**
-   * タブのトップレベル文書の遷移が始まったことを処理する
-   *
-   * 何も開かなかった広告クリックの検証情報を、時間が経った後の無関係な遷移に使わない。
+   * 何も開かなかった広告クリックの検証情報を、時間が経った後の無関係な遷移に使わない
    * @param tabId - 遷移が始まったタブID
    */
   const handleNavigationStarted = (tabId: number) => {

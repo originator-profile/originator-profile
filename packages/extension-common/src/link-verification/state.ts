@@ -34,7 +34,6 @@ export const ensureStateLoaded = (): Promise<void> => {
   return loading;
 };
 
-/** 広告リンクのクリックと、そのリンクが開いた新規タブの対応付け */
 export const newTabMatcher = new NewTabMatcher<PendingVerificationData>();
 
 // handleVerification の二重実行を防止するガード

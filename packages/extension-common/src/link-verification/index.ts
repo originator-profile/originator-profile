@@ -13,7 +13,6 @@ export type {
 
 export {
   ensureStateLoaded,
-  newTabMatcher,
   pendingOpIdVerification,
   verificationCache,
   verificationInProgress,

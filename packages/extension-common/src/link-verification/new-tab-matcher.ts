@@ -12,19 +12,14 @@ const within = (at: number, limit: number) => Date.now() - at <= limit;
  * 広告リンクのクリックと、そのリンクが開いた新規タブを対応付ける
  *
  * クリックの通知と新規タブが開いた通知は、どちらが先に届くかがブラウザーとリンクの
- * 書き方で変わる。先に届いた方を覚えておき、後から届いた方と組にする。クリックと
- * タブは、同じタブの同じフレームのものどうしだけを組にする。
- *
- * NOTE: 覚えておくのは短いあいだだけなので、永続化しない
+ * 書き方で変わる。先に届いた方を覚えておき、同じタブの同じフレームから後で届いた方と
+ * 組にする。
  */
 export class NewTabMatcher<Click> {
   #clicks = new Map<number, Map<number, Timed<Click>>>();
   #newTabs = new Map<number, Map<number, Timed<number>[]>>();
 
-  /**
-   * クリックの通知を受ける
-   * @returns このクリックが先に開いていた新規タブ。なければ undefined
-   */
+  /** @returns このクリックが先に開いていた新規タブ */
   clicked(tabId: number, frameId: number, click: Click): number | undefined {
     const newTabs = this.#newTabs.get(tabId)?.get(frameId) ?? [];
     this.#newTabs.get(tabId)?.delete(frameId);
@@ -39,10 +34,7 @@ export class NewTabMatcher<Click> {
     return undefined;
   }
 
-  /**
-   * 新規タブが開いた通知を受ける
-   * @returns この新規タブを開いたクリック。なければ undefined
-   */
+  /** @returns この新規タブを開いたクリック */
   opened(tabId: number, frameId: number, newTabId: number): Click | undefined {
     const click = this.#clicks.get(tabId)?.get(frameId);
     this.#clicks.get(tabId)?.delete(frameId);
@@ -58,7 +50,6 @@ export class NewTabMatcher<Click> {
     return undefined;
   }
 
-  /** タブの文書が入れ替わったか、タブが閉じたので、覚えていたものを忘れる */
   forget(tabId: number) {
     this.#clicks.delete(tabId);
     this.#newTabs.delete(tabId);
