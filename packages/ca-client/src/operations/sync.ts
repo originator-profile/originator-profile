@@ -281,10 +281,10 @@ const scanPage = async (
   { file: htmlFile, html, dom }: Page,
   state: ScanState,
 ): Promise<void> => {
-  for (const source of localCasSourcesOf(dom, config, htmlFile, html)) {
+  for (const source of localCasSourcesOf(dom, config)) {
     state.referenced.add(source.path);
   }
-  const source = await ownCaSourceOf(dom, config, htmlFile, html);
+  const source = await ownCaSourceOf(dom, config);
   const pathname = pathnameOf(config.distDir, htmlFile);
   if (source === undefined || isExcluded(config, pathname)) {
     return;

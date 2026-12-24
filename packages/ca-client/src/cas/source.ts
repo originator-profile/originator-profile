@@ -33,13 +33,8 @@ export type Recorded = {
 const RELATIVE_BASE = "https://relative.invalid";
 const RELATIVE_ORIGIN = new URL(RELATIVE_BASE).origin;
 
-export const localPathOf = (
-  src: string,
-  origins: string[] = [],
-  baseDir = "/",
-) => {
-  const dir = baseDir.endsWith("/") ? baseDir : `${baseDir}/`;
-  const url = new URL(src, new URL(dir, RELATIVE_BASE));
+export const localPathOf = (src: string, origins: string[] = []) => {
+  const url = new URL(src, RELATIVE_BASE);
   const local =
     url.origin === RELATIVE_ORIGIN ||
     origins.some((origin) => new URL(origin).origin === url.origin);
@@ -63,8 +58,6 @@ const sourceOf = (
 export const localCasSourcesOf = (
   dom: JSDOM,
   context: CasContext,
-  _htmlFile: string,
-  _html: string,
 ): CasSource[] =>
   Array.from(dom.window.document.querySelectorAll(CAS_SCRIPT_SELECTOR)).flatMap(
     (script) => sourceOf(context, script) ?? [],
@@ -149,10 +142,8 @@ const ownJwt = async (source: CasSource, issuer: string) => {
 export const ownCaSourceOf = async (
   dom: JSDOM,
   context: CasContext,
-  htmlFile: string,
-  html: string,
 ): Promise<CasSource | undefined> => {
-  const sources = localCasSourcesOf(dom, context, htmlFile, html);
+  const sources = localCasSourcesOf(dom, context);
   for (const source of sources) {
     // oxlint-disable-next-line no-await-in-loop -- 自分の CA が見つかったら、後ろの CAS は読まない
     if ((await ownIndex(source, context.issuer)) >= 0) {
@@ -181,14 +172,6 @@ export const recordedOf = (payload: Record<string, unknown>): Recorded => {
     selector: targets?.find((target) => target.type === "TextTargetIntegrity")
       ?.cssSelector,
   };
-};
-
-export const readRecorded = async (
-  source: CasSource | undefined,
-  issuer: string,
-): Promise<Recorded | undefined> => {
-  const cas = await readCas(source, issuer);
-  return cas && recordedOf(cas.payload);
 };
 
 // publicDir の CAS はビルドで distDir に写るまで配信されないので、ビルド済みの distDir にも同じものを書く。

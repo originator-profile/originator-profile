@@ -51,7 +51,7 @@ const injectPage = async (
   ) {
     return;
   }
-  if (localCasSourcesOf(dom, config, htmlFile, html).length > 0) {
+  if (localCasSourcesOf(dom, config).length > 0) {
     return;
   }
   const offset = insertionOffset(dom);

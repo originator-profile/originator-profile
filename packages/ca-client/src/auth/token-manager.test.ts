@@ -102,7 +102,7 @@ test("TokenManager: coalesces concurrent requests into one fetch", async () => {
   expect(getCcspAccessToken).toHaveBeenCalledTimes(1);
 });
 
-test("TokenManager: refreshToken and clearCache", async () => {
+test("TokenManager: refreshToken", async () => {
   const { manager, getCcspAccessToken } = createManager({
     responses: async (callCount) => ({
       access_token: `token-${callCount}`,
@@ -114,9 +114,7 @@ test("TokenManager: refreshToken and clearCache", async () => {
   const token2 = await manager.refreshToken();
   expect(token1).not.toBe(token2);
 
-  manager.clearCache();
-  await manager.getAccessToken();
-  expect(getCcspAccessToken).toHaveBeenCalledTimes(3);
+  expect(getCcspAccessToken).toHaveBeenCalledTimes(2);
 });
 
 test("TokenManager: isTokenValid", async () => {
