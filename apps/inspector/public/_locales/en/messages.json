@@ -164,54 +164,6 @@
   "Description_Description": {
     "message": "Description"
   },
-  "WebMediaProfileTable_Holder": {
-    "message": "Holder"
-  },
-  "WebMediaProfileTable_Address": {
-    "message": "Address"
-  },
-  "WebMediaProfileTable_AddressData": {
-    "message": "$street_address$, $locality$, $region$, $postal_code$",
-    "placeholders": {
-      "postal_code": {
-        "content": "$1",
-        "example": "000-0123"
-      },
-      "region": {
-        "content": "$2",
-        "example": "AA Prefecture"
-      },
-      "locality": {
-        "content": "$3",
-        "example": "BB City"
-      },
-      "street_address": {
-        "content": "$4",
-        "example": "CC Town DD"
-      }
-    }
-  },
-  "WebMediaProfileTable_URL": {
-    "message": "URL"
-  },
-  "WebMediaProfileTable_PhoneNum": {
-    "message": "Phone Number"
-  },
-  "WebMediaProfileTable_Email": {
-    "message": "Email Address"
-  },
-  "WebMediaProfileTable_CorpNum": {
-    "message": "Corporate Number"
-  },
-  "WebMediaProfileTable_Contact": {
-    "message": "Contact"
-  },
-  "WebMediaProfileTable_PrivacyPolicy": {
-    "message": "Privacy Policy"
-  },
-  "WebMediaProfileTable_Principle": {
-    "message": "Editorial Guidelines"
-  },
   "WebMediaProfile_Missing": {
     "message": "The organization information corresponding to this site operator could not be correctly retrieved"
   },
@@ -226,9 +178,6 @@
   },
   "ProjectTitle_TechSummary": {
     "message": "Technology to easily distinguish high-quality articles and media"
-  },
-  "TechInfo_TechInfo": {
-    "message": "Technical Information"
   },
   "ArticleTable_PublishDate": {
     "message": "Publish Date"

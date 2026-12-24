@@ -3,7 +3,6 @@ import type { Certificate } from "@originator-profile/verify";
 import { describe, expect, test } from "vitest";
 import {
   hasJpExistenceCertificate,
-  hasMissingCharacter,
   hasRegistryAccreditation,
   normalizeJpCorporateText,
   orgNameOf,
@@ -49,16 +48,6 @@ describe("normalizeJpCorporateText", () => {
 
   test("欠けた文字の印 ＿ はそのまま", () => {
     expect(normalizeJpCorporateText("＃テスト＿商会")).toBe("#テスト＿商会");
-  });
-});
-
-describe("hasMissingCharacter", () => {
-  test("＿ を含めば true", () => {
-    expect(hasMissingCharacter("#テスト＿商会")).toBe(true);
-  });
-
-  test("半角の _ は欠けた文字ではない", () => {
-    expect(hasMissingCharacter("#テスト_商会")).toBe(false);
   });
 });
 

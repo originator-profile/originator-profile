@@ -164,54 +164,6 @@
   "Description_Description": {
     "message": "説明"
   },
-  "WebMediaProfileTable_Holder": {
-    "message": "所有者"
-  },
-  "WebMediaProfileTable_Address": {
-    "message": "所在地"
-  },
-  "WebMediaProfileTable_AddressData": {
-    "message": "〒$postal_code$ $region$$locality$$street_address$",
-    "placeholders": {
-      "postal_code": {
-        "content": "$1",
-        "example": "000-0123"
-      },
-      "region": {
-        "content": "$2",
-        "example": "〇〇県"
-      },
-      "locality": {
-        "content": "$3",
-        "example": "□□市"
-      },
-      "street_address": {
-        "content": "$4",
-        "example": "××町△△"
-      }
-    }
-  },
-  "WebMediaProfileTable_URL": {
-    "message": "URL"
-  },
-  "WebMediaProfileTable_PhoneNum": {
-    "message": "電話番号"
-  },
-  "WebMediaProfileTable_Email": {
-    "message": "メールアドレス"
-  },
-  "WebMediaProfileTable_CorpNum": {
-    "message": "法人番号"
-  },
-  "WebMediaProfileTable_Contact": {
-    "message": "問い合わせ"
-  },
-  "WebMediaProfileTable_PrivacyPolicy": {
-    "message": "プライバシーポリシー"
-  },
-  "WebMediaProfileTable_Principle": {
-    "message": "編集ガイドライン"
-  },
   "WebMediaProfile_Missing": {
     "message": "このサイト運営者に対応する組織情報を正しく読み取れませんでした"
   },
@@ -226,9 +178,6 @@
   },
   "ProjectTitle_TechSummary": {
     "message": "良質な記事やメディアを容易に見分けられるようにする技術"
-  },
-  "TechInfo_TechInfo": {
-    "message": "技術情報"
   },
   "ArticleTable_PublishDate": {
     "message": "公開日"

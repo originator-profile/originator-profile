@@ -12,5 +12,3 @@ export { default as ProjectTitle } from "./ProjectTitle";
 export { default as Spinner } from "./Spinner";
 export { default as Table } from "./Table";
 export { default as TableRow } from "./TableRow";
-export { default as TechInfo } from "./TechInfo";
-export { default as WebMediaProfileTable } from "./WebMediaProfileTable";
