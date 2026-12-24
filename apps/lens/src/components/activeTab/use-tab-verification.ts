@@ -1,5 +1,4 @@
 import {
-  requestTabVerification,
   tabVerificationStoreOf,
   topFrameOf,
   type SubscribedTabVerification,
@@ -19,14 +18,6 @@ export function useSubscribedTabVerification(
 ): SubscribedTabVerification {
   const store = tabVerificationStoreOf(tabId);
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
-}
-
-/**
- * タブの検証し直しを Service Worker に求める
- * @param tabId タブID
- */
-export function reverifyTab(tabId: number) {
-  return requestTabVerification(tabId, { force: true });
 }
 
 /**
