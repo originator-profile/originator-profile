@@ -31,6 +31,5 @@ jobs:
         uses: "./.github/actions/build"
         with:
           NODE_ENV: testing
-          REGISTRY_OPS: ${{ secrets.REGISTRY_OPS }}
       - name: End-to-End Test
         uses: "./.github/actions/e2e"

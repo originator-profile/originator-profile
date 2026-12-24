@@ -24,8 +24,6 @@ jobs:
       - name: Build
         id: build
         uses: "./.github/actions/build"
-        with:
-          REGISTRY_OPS: ${{ secrets.REGISTRY_OPS }}
 
       - name: Update VRT baseline screenshots
         run: pnpm e2e:update

@@ -5,9 +5,6 @@ inputs:
     description: Build mode (e.g., "production" or "testing")
     required: false
     default: "production"
-  REGISTRY_OPS:
-    description: Additional Originator Profile Set to bundle besides the one fetched from the public directory
-    required: false
 outputs:
   artifact-url:
     description: URL of the built OP Inspector artifact
@@ -26,7 +23,6 @@ runs:
       shell: bash
       env:
         NODE_ENV: ${{ inputs.NODE_ENV }}
-        REGISTRY_OPS: ${{ inputs.REGISTRY_OPS }}
     - id: upload
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
       with:

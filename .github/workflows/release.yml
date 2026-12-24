@@ -41,8 +41,6 @@ jobs:
       - name: Build
         id: build
         uses: "./.github/actions/build"
-        with:
-          REGISTRY_OPS: ${{ secrets.REGISTRY_OPS }}
       - name: Build for WordPress plugin
         uses: "./.github/actions/wordpress_build"
       - if: github.event.inputs.release_type == 'release'
