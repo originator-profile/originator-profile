@@ -1,5 +1,6 @@
 import { generateKey } from "@originator-profile/cryptography";
 import type {
+  Jwk,
   OriginatorProfileSet,
   WebsiteProfile,
 } from "@originator-profile/model";
@@ -82,6 +83,59 @@ describe("verifyWebsite", () => {
     expect(result.errors.map(({ pointer }) => pointer)).toContain(
       "$.originators[0].annotations[0]",
     );
+  });
+
+  test("別の Core Profile 発行者の鍵で署名した Core Profile は検証に失敗する", async () => {
+    const { authorityOp, certifierOp } = await buildOpsFixture();
+    const another = await generateKey();
+    const anotherId = "dns:another-cp-issuer.example.org";
+    const anotherOp = {
+      core: await signCp(
+        {
+          ...cp,
+          issuer: anotherId,
+          credentialSubject: {
+            ...cp.credentialSubject,
+            id: anotherId,
+            jwks: { keys: [another.publicKey] },
+          },
+        },
+        another.privateKey,
+        signOptions,
+      ),
+    };
+    const registry = prepareRegistry([authorityOp, certifierOp, anotherOp]);
+    if (registry instanceof Error) throw registry;
+    const originator = await generateKey();
+    const originatorCp = {
+      ...cp,
+      credentialSubject: {
+        ...cp.credentialSubject,
+        jwks: { keys: [originator.publicKey] },
+      },
+    };
+    const sites = [await signJwtVc(wsp, originator.privateKey, signOptions)];
+    const verify = async (issuer: string, signer: Jwk, language?: string) => {
+      const core = await signCp(
+        { ...originatorCp, issuer },
+        signer,
+        signOptions,
+      );
+      const { status } = await verifyWebsite("https://originator.example.org", {
+        siteProfile: { originators: [{ core }], sites },
+        registry,
+        logger: silent,
+        ...(language && { presentation: { language } }),
+      });
+      return status;
+    };
+
+    const { privateKey } = another;
+    expect(await verify(anotherId, privateKey)).toBe(true);
+    expect(await verify(anotherId, privateKey, "ja")).toBe(true);
+    // authority を名乗り、another の鍵で署名する
+    expect(await verify(opId.authority, privateKey)).toBe(false);
+    expect(await verify(opId.authority, privateKey, "ja")).toBe(false);
   });
 
   test("渡したレジストリの検証結果が失敗していれば検証に失敗する", async () => {

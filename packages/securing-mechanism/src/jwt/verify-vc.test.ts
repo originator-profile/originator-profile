@@ -1,6 +1,7 @@
 import { generateKey, LocalKeys } from "@originator-profile/cryptography";
 import { OpVc } from "@originator-profile/model";
 import { addYears, subDays, subYears } from "date-fns";
+import { importJWK, SignJWT } from "jose";
 import { describe, expect, test } from "vitest";
 import { VcVerifyFailed } from "../errors";
 import { signJwtVc } from "./sign-vc";
@@ -47,6 +48,29 @@ describe("JWT VC の検証", () => {
     });
     const result = await verifier(jwt);
     expect(result).toBeInstanceOf(VcVerifyFailed);
+  });
+
+  test("iss クレームと VC の issuer が異なれば検証に失敗", async () => {
+    const { publicKey, privateKey } = await generateKey();
+    const keys = LocalKeys({ keys: [publicKey] });
+    const verifier = JwtVcVerifier(keys, [
+      "dns:example.com",
+      "dns:example.org",
+    ]);
+    const signWithIss = async (iss: string) =>
+      new SignJWT(vc)
+        .setProtectedHeader({ alg: "ES256", kid: publicKey.kid })
+        .setIssuer(iss)
+        .setExpirationTime(expiredAt)
+        .sign(await importJWK(privateKey, "ES256"));
+
+    expect(
+      await verifier(await signWithIss("dns:example.com")),
+    ).not.toBeInstanceOf(Error);
+    const result = await verifier(await signWithIss("dns:example.org"));
+    expect(result).toBeInstanceOf(VcVerifyFailed);
+    // @ts-expect-error assert
+    expect(result.result.error.code).toBe("ERR_JWT_CLAIM_VALIDATION_FAILED");
   });
 
   test("VC の有効期限が過ぎていれば検証に失敗", async () => {

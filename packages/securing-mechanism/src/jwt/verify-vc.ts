@@ -1,7 +1,7 @@
 import { Keys } from "@originator-profile/cryptography";
 import { Jwk, OpVc } from "@originator-profile/model";
-import { exportJWK, jwtVerify } from "jose";
-import { JOSEError } from "jose/errors";
+import { exportJWK, jwtVerify, type JWTPayload } from "jose";
+import { JOSEError, JWTClaimValidationFailed } from "jose/errors";
 import { VcValidateFailed, VcVerifyFailed } from "../errors";
 import { VcValidator } from "../validate-vc";
 import { toVerifiedJwtVc } from "./map-vc";
@@ -10,6 +10,23 @@ import {
   JwtVcVerificationResult,
   VerifiedJwtVc,
 } from "./types";
+
+/**
+ * iss クレームと VC の issuer プロパティが一致するか確かめる
+ *
+ * NOTE: 検証鍵の発行者は iss で確かめるが、復号した VC は iss を含まず、以後は
+ * issuer を発行者として扱う
+ * @throws {JWTClaimValidationFailed} 一致しない
+ */
+function assertIssuerMatches(payload: JWTPayload & { issuer: string }) {
+  if (payload.iss === payload.issuer) return;
+  throw new JWTClaimValidationFailed(
+    '"iss" claim does not match the "issuer" property',
+    payload,
+    "iss",
+    "check_failed",
+  );
+}
 
 /**
  * JWT VC の検証者の作成
@@ -29,9 +46,12 @@ export function JwtVcVerifier<T extends OpVc>(
    * @return 検証結果
    */
   async function verify(jwt: string): Promise<JwtVcVerificationResult<T>> {
-    const verified = await jwtVerify<T>(jwt, keys, { issuer }).catch(
-      (e: JOSEError) => e,
-    );
+    const verified = await jwtVerify<T>(jwt, keys, { issuer })
+      .then((result) => {
+        assertIssuerMatches(result.payload);
+        return result;
+      })
+      .catch((e: JOSEError) => e);
     if (verified instanceof JOSEError) {
       return new VcVerifyFailed<JwtVcVerificationFailure>(
         "JWT VC Verification Failure",
