@@ -44,7 +44,7 @@ async function register(source: UnsignedCa): Promise<string> {
     target: [
       { type: "ExternalResourceTargetIntegrity", integrity: emptyIntegrity },
     ],
-  } as UnsignedCa);
+  });
   const payload = Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString();
   return (JSON.parse(payload) as { sub: string }).sub;
 }
