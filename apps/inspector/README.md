@@ -83,7 +83,7 @@ $ pnpm dev --registry-url=https://oprexpt.originator-profile.org/ --url=https://
   {
     "core": "eyJ...",
     "annotations": ["eyJ..."], // Optional の項目のため含めなくてもよい
-    "media": "eyJ...", // Optional の項目のため含めなくてもよい
+    "media": ["eyJ..."], // Optional の項目のため含めなくてもよい
   },
 ]
 ```
@@ -93,6 +93,9 @@ $ pnpm dev --registry-url=https://oprexpt.originator-profile.org/ --url=https://
 ```
 $ REGISTRY_OPS=$(cat registry-ops.json) pnpm build
 ```
+
+CI では [scripts/fetch-registry-ops.ts](../../scripts/fetch-registry-ops.ts) が[公開ディレクトリ](https://directory.originator-profile.org/ops/dns:originator-profile.org)から `dns:originator-profile.org` の最新の OP を取得して同梱します。
+`.env.development` の OP は、プロジェクトのルートディレクトリで `pnpm update:registry-ops` を実行すると更新できます。
 
 ## npm スクリプト
 

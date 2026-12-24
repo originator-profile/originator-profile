@@ -18,7 +18,8 @@
     "format": "prettier --write .",
     "update": "run-s update:pnpm update:dedupe",
     "update:pnpm": "pnpm --recursive update --latest",
-    "update:dedupe": "pnpm dedupe"
+    "update:dedupe": "pnpm dedupe",
+    "update:registry-ops": "node scripts/fetch-registry-ops.ts --write apps/inspector/.env.development"
   },
   "devDependencies": {
     "@lerna-lite/cli": "4.11.5",

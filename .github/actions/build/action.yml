@@ -6,8 +6,8 @@ inputs:
     required: false
     default: "production"
   REGISTRY_OPS:
-    description: Originator Profile Set
-    required: true
+    description: Additional Originator Profile Set to bundle besides the one fetched from the public directory
+    required: false
 outputs:
   artifact-url:
     description: URL of the built OP Inspector artifact
@@ -18,7 +18,11 @@ runs:
     - name: Clean up previous artifacts
       run: rm -rf ./apps/inspector/web-ext-artifacts* ./apps/lens/web-ext-artifacts*
       shell: bash
-    - run: pnpm build
+    - name: Build
+      run: |
+        REGISTRY_OPS="$(node scripts/fetch-registry-ops.ts)"
+        export REGISTRY_OPS
+        pnpm build
       shell: bash
       env:
         NODE_ENV: ${{ inputs.NODE_ENV }}

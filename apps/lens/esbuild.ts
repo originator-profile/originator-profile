@@ -62,8 +62,11 @@ const filename = `{name}-${args.values.target}-{version}.zip`;
 const artifactsDir = "web-ext-artifacts";
 const outdir = path.join(import.meta.dirname, `dist-${args.values.target}`);
 
-const registryOps: { core: string; annotations?: string[]; media?: string }[] =
-  process.env.REGISTRY_OPS ? JSON.parse(process.env.REGISTRY_OPS) : [];
+const registryOps: {
+  core: string;
+  annotations?: string[];
+  media?: string | string[];
+}[] = process.env.REGISTRY_OPS ? JSON.parse(process.env.REGISTRY_OPS) : [];
 
 const env = {
   MODE: args.values.mode,
