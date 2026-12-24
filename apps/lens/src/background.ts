@@ -3,6 +3,7 @@ import { setupBackground } from "@originator-profile/extension-common/background
 import { setupLauncher } from "./launcher/setup-launcher";
 import { documentFramesOf } from "./overlay/frames";
 import { lensOverlayMessenger } from "./overlay/protocol";
+import { opensInPopup } from "./utils/opens-in-popup";
 
 setupBackground({
   buildWarningUrl: (params) =>
@@ -12,6 +13,8 @@ setupBackground({
   verificationScope: "presented",
 });
 setupLauncher();
+
+if (opensInPopup()) void chrome.action.setPopup({ popup: "index.html" });
 
 // サブフレームでの位置の計測を、それぞれのフレームの content script に中継する
 lensOverlayMessenger.onMessage("locateTargets", async ({ data, sender }) => {

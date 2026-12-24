@@ -81,6 +81,7 @@ const firefox = {
         required: ["none"],
       },
     },
+    gecko_android: {},
   },
   background: {
     page: "background.html",

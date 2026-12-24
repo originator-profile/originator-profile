@@ -32,8 +32,9 @@ export function useTabTracking() {
       tab.id !== (await selfTabIdReady);
 
     // window ID が取得できない場合は undefined → 全ウィンドウのタブを追跡する（退行動作）
-    const windowIdReady: Promise<number | undefined> = chrome.windows
-      .getCurrent()
+    // NOTE: Android 版 Firefox には chrome.windows がない
+    const windowIdReady: Promise<number | undefined> = Promise.resolve()
+      .then(() => chrome.windows.getCurrent())
       .then((win) => win.id)
       .catch(() => undefined);
 
