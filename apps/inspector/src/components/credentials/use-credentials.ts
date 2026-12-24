@@ -28,7 +28,6 @@ type VerifiedCredentials = {
   ops: VerifiedOpsWithSource;
   cas: SupportedVerifiedCasWithSource;
   origin: string;
-  url: string;
   framesCas: FramesVerifiedCas;
   warnings: string[];
   info: string[];
@@ -147,7 +146,6 @@ function toVerifiedCredentials(
     ops: [...shared.ops, ...documentOriginators(legacies)],
     cas: deduplicateCas(framesCas.flatMap(({ cas }) => cas)),
     origin: top.subject.origin,
-    url: top.subject.url,
     framesCas,
     warnings: problems("warnings"),
     info: problems("info"),

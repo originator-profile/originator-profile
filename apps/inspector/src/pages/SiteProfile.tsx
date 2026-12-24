@@ -66,7 +66,6 @@ export default function SiteProfile() {
 
   return (
     <Template
-      siteProfile={siteProfile}
       orgPath={orgPath}
       wmp={selectedWmp}
       orgName={opOrgNameOf(op, selectedWmp)}
