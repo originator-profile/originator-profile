@@ -6,12 +6,7 @@ import { test as base, expect, sidepanel } from "./fixtures";
 import { test as siteProfileTest } from "./site-profile-fixtures";
 import { test as staticHtmlTest } from "./static-html-fixtures";
 
-const test = mergeTests(
-  base,
-  siteProfileTest,
-  staticHtmlTest,
-  credentialsTest,
-);
+const test = mergeTests(base, siteProfileTest, staticHtmlTest, credentialsTest);
 
 const organizationName = "Originator Profile 技術研究組合 (開発用)";
 
