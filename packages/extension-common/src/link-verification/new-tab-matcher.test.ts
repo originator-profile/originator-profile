@@ -16,7 +16,7 @@ afterEach(() => {
 describe("NewTabMatcher", () => {
   test("クリックの通知が先に届いても、新規タブと対応付ける", () => {
     const matcher = new NewTabMatcher<string>();
-    expect(matcher.clicked(TAB, FRAME_A, "a")).toBeUndefined();
+    expect(matcher.clicked(TAB, FRAME_A, "a")).toEqual([]);
     vi.advanceTimersByTime(100);
     expect(matcher.opened(TAB, FRAME_A, 2)).toBe("a");
   });
@@ -25,7 +25,7 @@ describe("NewTabMatcher", () => {
     const matcher = new NewTabMatcher<string>();
     expect(matcher.opened(TAB, FRAME_A, 2)).toBeUndefined();
     vi.advanceTimersByTime(100);
-    expect(matcher.clicked(TAB, FRAME_A, "a")).toBe(2);
+    expect(matcher.clicked(TAB, FRAME_A, "a")).toEqual([2]);
   });
 
   test("別のフレームの広告を続けて開いても、取り違えない", () => {
@@ -37,11 +37,18 @@ describe("NewTabMatcher", () => {
 
     matcher.opened(TAB, FRAME_A, 4);
     matcher.opened(TAB, FRAME_B, 5);
-    expect(matcher.clicked(TAB, FRAME_B, "b")).toBe(5);
-    expect(matcher.clicked(TAB, FRAME_A, "a")).toBe(4);
+    expect(matcher.clicked(TAB, FRAME_B, "b")).toEqual([5]);
+    expect(matcher.clicked(TAB, FRAME_A, "a")).toEqual([4]);
   });
 
-  test("ひとつのクリックを、ふたつの新規タブに使わない", () => {
+  test("ひとつのクリックで複数の新規タブが開いたら、すべてと対応付ける", () => {
+    const matcher = new NewTabMatcher<string>();
+    matcher.opened(TAB, FRAME_A, 2);
+    matcher.opened(TAB, FRAME_A, 3);
+    expect(matcher.clicked(TAB, FRAME_A, "a")).toEqual([2, 3]);
+  });
+
+  test("新規タブと対応付けたクリックを、後から開いた新規タブに使わない", () => {
     const matcher = new NewTabMatcher<string>();
     matcher.clicked(TAB, FRAME_A, "a");
     expect(matcher.opened(TAB, FRAME_A, 2)).toBe("a");
@@ -61,7 +68,7 @@ describe("NewTabMatcher", () => {
     vi.advanceTimersByTime(10_001);
     expect(matcher.opened(TAB, FRAME_A, 2)).toBeUndefined();
     vi.advanceTimersByTime(1_001);
-    expect(matcher.clicked(TAB, FRAME_A, "b")).toBeUndefined();
+    expect(matcher.clicked(TAB, FRAME_A, "b")).toEqual([]);
   });
 
   test("forget したタブのものは対応付けない", () => {
@@ -70,6 +77,6 @@ describe("NewTabMatcher", () => {
     matcher.opened(TAB, FRAME_B, 2);
     matcher.forget(TAB);
     expect(matcher.opened(TAB, FRAME_A, 3)).toBeUndefined();
-    expect(matcher.clicked(TAB, FRAME_B, "b")).toBeUndefined();
+    expect(matcher.clicked(TAB, FRAME_B, "b")).toEqual([]);
   });
 });

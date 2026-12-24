@@ -149,12 +149,9 @@ export function createLinkVerificationHandlers(
     sourceUrl,
   }: HandleAdClickedParams) => {
     const click = { ...context, sourceUrl, clickedAt: Date.now() };
-    const newTabId = newTabMatcher.clicked(tabId, frameId, click);
-    if (newTabId === undefined) {
-      pendingOpIdVerification.set(tabId, click);
-    } else {
-      handOver(click, newTabId);
-    }
+    const newTabIds = newTabMatcher.clicked(tabId, frameId, click);
+    if (newTabIds.length === 0) pendingOpIdVerification.set(tabId, click);
+    for (const newTabId of newTabIds) handOver(click, newTabId);
   };
 
   /**

@@ -1,4 +1,9 @@
-/** 新規タブが開いてからクリックの通知が届くまでの猶予（ミリ秒） */
+/**
+ * 新規タブが開いてからクリックの通知が届くまでの猶予（ミリ秒）
+ *
+ * NOTE: ページが window.open() を呼ぶのは、広告のクリックを検知するより前である。
+ * 長くすると、広告でない操作で開いたタブを広告のクリックに対応付けやすくなる
+ */
 const TAB_BEFORE_CLICK_MS = 1_000;
 
 /** クリックの通知が届いてから、その遷移が始まるまでの猶予（ミリ秒） */
@@ -20,18 +25,18 @@ export class NewTabMatcher<Click> {
   #newTabs = new Map<number, Map<number, Timed<number>[]>>();
 
   /** @returns このクリックが先に開いていた新規タブ */
-  clicked(tabId: number, frameId: number, click: Click): number | undefined {
+  clicked(tabId: number, frameId: number, click: Click): number[] {
     const newTabs = this.#newTabs.get(tabId)?.get(frameId) ?? [];
     this.#newTabs.get(tabId)?.delete(frameId);
-    const newTab = newTabs.find(({ at }) => within(at, TAB_BEFORE_CLICK_MS));
-    if (newTab) return newTab.value;
+    const opened = newTabs.filter(({ at }) => within(at, TAB_BEFORE_CLICK_MS));
+    if (opened.length > 0) return opened.map(({ value }) => value);
 
     const clicks = this.#clicks.get(tabId) ?? new Map<number, Timed<Click>>();
     this.#clicks.set(
       tabId,
       clicks.set(frameId, { value: click, at: Date.now() }),
     );
-    return undefined;
+    return [];
   }
 
   /** @returns この新規タブを開いたクリック */
