@@ -3,7 +3,6 @@ import type {
   RawTarget,
   UnsignedContentAttestation,
 } from "@originator-profile/model";
-// import { Services } from "@originator-profile/registry-service";
 import fs from "node:fs/promises";
 import { unsignedCa } from "../../content-attestation.ts";
 import { expirationDate } from "../../flags.ts";
