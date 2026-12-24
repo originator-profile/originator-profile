@@ -34,6 +34,7 @@ type EcJwk = { kty: string; crv: string; x: string; y: string };
 type Payload = {
   iss: string;
   sub: string;
+  type: string[];
   exp: number;
   credentialSubject: { jwks?: { keys: EcJwk[] } };
 };
@@ -67,6 +68,10 @@ function vcs(op: Op): string[] {
 
 function daysLeft(op: Op): number {
   const exp = Math.min(...vcs(op).map((jwt) => decode(jwt).exp));
+  // NOTE: NaN のままだと期限の判定がすべて false になり、確認をすり抜ける
+  if (!Number.isFinite(exp)) {
+    throw new Error(`${decode(op.core).sub} の証明の有効期限を読み取れません`);
+  }
   return Math.floor((exp * 1000 - Date.now()) / (24 * 60 * 60 * 1000));
 }
 
@@ -95,6 +100,16 @@ async function fetchIssuerOp(): Promise<Op> {
     throw new Error(
       `${DIRECTORY_URL}: 信頼する鍵 ${TRUSTED_THUMBPRINT} で署名を検証できません`,
     );
+  }
+  const isExpected = (jwt: string, type: string) => {
+    const vc = decode(jwt);
+    return vc.iss === ISSUER && vc.sub === ISSUER && vc.type.includes(type);
+  };
+  if (
+    !isExpected(op.core, "CoreProfile") ||
+    ![op.media ?? []].flat().every((jwt) => isExpected(jwt, "WebMediaProfile"))
+  ) {
+    throw new Error(`${DIRECTORY_URL}: ${ISSUER} の CP と WMP ではありません`);
   }
   return op;
 }
