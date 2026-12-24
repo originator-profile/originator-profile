@@ -30,9 +30,9 @@ npm install -D @originator-profile/vite-plugin
 
 ### `issuers`
 
-**Required.** A mapping of [OP ID](https://docs.originator-profile.org/en/opb/dns-uri-op-id/) to signing key. Each key must be the private key paired with the public key in the issuer's [Core Profile](https://docs.originator-profile.org/en/opb/cp/).
+**Required.** A mapping of [OP ID](https://docs.originator-profile.org/en/opb/dns-uri-op-id/) to signing key or CA server. Each key must be the private key paired with the public key in the issuer's [Core Profile](https://docs.originator-profile.org/en/opb/cp/).
 
-Values can be a JWK object or a JSON string (parsed internally).
+Signing keys can be a JWK object or a JSON string (parsed internally).
 
 ```js
 originatorProfile({
@@ -43,7 +43,24 @@ originatorProfile({
 });
 ```
 
-The plugin looks up the signing key for each WSP and CA by matching its `issuer` field against this mapping.
+The plugin looks up the signing key or CA server for each WSP and CA by matching its `issuer` field against this mapping.
+
+To sign CAs on a CA server instead of managing a private key, pass `endpoint` and `ccspConfig`. See [CA Client](../ca-client/README.md) for the format of `ccspConfig`.
+
+```js
+originatorProfile({
+  issuers: {
+    "dns:example.com": {
+      endpoint: process.env.CA_SERVER_ENDPOINT,
+      ccspConfig: process.env.CCSP_CONFIG,
+    },
+  },
+});
+```
+
+Every build sends a signing request for each CA, and the dev server does so on every page load. Use a local signing key during development. Set `credentialSubject.id` so that the CA server updates the existing CA instead of registering a new one.
+
+WSPs cannot be signed on the CA server through this plugin. Put the WSP issued by the CA server (JWT) in `sites` of the [Site Profile input](#wsp-signing).
 
 ### `expiresIn`
 
@@ -59,7 +76,7 @@ Path to the unsigned Site Profile input file, relative to the Vite project root.
 
 Place an unsigned [Site Profile](https://docs.originator-profile.org/en/opb/site-profile/) at `<root>/sp.json`. During build, the plugin signs each WSP in the `sites` array and emits the result to `/.well-known/sp.json`.
 
-The `originators` array is passed through as-is. See the [`UnsignedWebsiteProfile` model](https://github.com/originator-profile/originator-profile/blob/main/packages/model/src/unsigned-website-profile.ts) for the schema of each entry in `sites`.
+The `originators` array and already signed WSPs (JWT strings) in `sites` are passed through as-is. See the [`UnsignedWebsiteProfile` model](https://github.com/originator-profile/originator-profile/blob/main/packages/model/src/unsigned-website-profile.ts) for the schema of each entry in `sites`.
 
 **Input** (`sp.json`):
 

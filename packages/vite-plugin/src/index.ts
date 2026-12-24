@@ -1,4 +1,8 @@
-import type { UnsignedContentAttestation } from "@originator-profile/model";
+import { createCaClient } from "@originator-profile/ca-client";
+import type {
+  Jwk,
+  UnsignedContentAttestation,
+} from "@originator-profile/model";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import rehypeParse from "rehype-parse";
@@ -12,7 +16,11 @@ import {
   SiteProfileInput,
   type SiteProfileOutput,
 } from "./sign-site-profile";
-import { OriginatorProfileOptions, SigningContext } from "./types";
+import {
+  CaServerConfig,
+  OriginatorProfileOptions,
+  SigningContext,
+} from "./types";
 export {
   fileToDataUrl,
   isLocalPath,
@@ -90,10 +98,15 @@ export function originatorProfile(options: OriginatorProfileOptions): Plugin {
       expiredAt = parseExpiresIn(options.expiresIn ?? "1y", issuedAt);
 
       issuers = Object.fromEntries(
-        Object.entries(options.issuers).map(([id, key]) => [
-          id,
-          parseKey(key, id),
-        ]),
+        Object.entries(options.issuers).map(([id, value]) => {
+          const caServer = CaServerConfig.safeParse(value);
+          return [
+            id,
+            caServer.success
+              ? createCaClient({ ...caServer.data, issuer: id })
+              : parseKey(value as string | Jwk, id),
+          ];
+        }),
       );
     },
 

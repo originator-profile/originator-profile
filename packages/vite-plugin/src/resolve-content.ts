@@ -1,9 +1,11 @@
+import type { CaClient } from "@originator-profile/ca-client";
 import { Jwk as JwkSchema, type Jwk } from "@originator-profile/model";
 import { addMilliseconds } from "date-fns";
 import mime from "mime";
 import ms from "ms";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { Signer } from "./types";
 
 export function isLocalPath(value: string): boolean {
   return !value.startsWith("data:") && !/^https?:\/\//.test(value);
@@ -65,13 +67,20 @@ export function parseKey(value: string | Jwk, issuer?: string): Jwk {
   return result.data;
 }
 
-export function resolveKey(issuers: Record<string, Jwk>, issuer: string): Jwk {
-  const key = issuers[issuer];
-  if (!key) {
+export function isCaClient(signer: Signer): signer is CaClient {
+  return "config" in signer && typeof signer.sign === "function";
+}
+
+export function resolveSigner(
+  issuers: Record<string, Signer>,
+  issuer: string,
+): Signer {
+  const signer = issuers[issuer];
+  if (!signer) {
     throw new Error(
-      `No signing key found for issuer "${issuer}". ` +
+      `No signing key or CA server found for issuer "${issuer}". ` +
         `Registered issuers: ${Object.keys(issuers).join(", ")}`,
     );
   }
-  return key;
+  return signer;
 }

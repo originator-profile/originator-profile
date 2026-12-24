@@ -3,7 +3,11 @@ import type {
   UnsignedContentAttestation,
 } from "@originator-profile/model";
 import { ContentAttestation } from "@originator-profile/opvc";
-import { resolveKey, resolveLocalContent } from "./resolve-content";
+import {
+  isCaClient,
+  resolveLocalContent,
+  resolveSigner,
+} from "./resolve-content";
 import type { SigningContext } from "./types";
 
 export type CasOutput = string | { attestation: string; main: true };
@@ -45,11 +49,11 @@ export async function signCas(
         }
       }
 
-      const key = resolveKey(ctx.issuers, uca.issuer);
-      const jwt = await ContentAttestation.sign(uca, key, {
-        issuedAt: ctx.issuedAt,
-        expiredAt: ctx.expiredAt,
-      });
+      const signer = resolveSigner(ctx.issuers, uca.issuer);
+      const timing = { issuedAt: ctx.issuedAt, expiredAt: ctx.expiredAt };
+      const jwt = isCaClient(signer)
+        ? await signer.sign(uca, timing)
+        : await ContentAttestation.sign(uca, signer, timing);
 
       return main ? { attestation: jwt, main: true as const } : jwt;
     }),

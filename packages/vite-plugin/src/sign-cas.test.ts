@@ -1,3 +1,4 @@
+import { createCaClient } from "@originator-profile/ca-client";
 import { generateKey } from "@originator-profile/cryptography";
 import type {
   Jwk,
@@ -7,7 +8,7 @@ import { decodeJwt } from "jose";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, describe, expect, test } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { signCas } from "./sign-cas";
 
 let privateKey: Jwk;
@@ -236,11 +237,72 @@ describe("signCas", () => {
     expect(entry).toEqual(original);
   });
 
+  describe("CA サーバーで署名する issuer", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    test("integrity と有効期間を付けて CA サーバーに署名を依頼する", async () => {
+      const endpoint = "https://ca.example.com/ca";
+      const requests: Array<{ url: string; init?: RequestInit }> = [];
+      const originalFetch = globalThis.fetch;
+      vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+        if (url.startsWith("data:")) return originalFetch(url, init);
+        requests.push({ url, init });
+        return url === endpoint
+          ? Response.json("eyJsigned")
+          : Response.json({ access_token: "token", expires_in: 3600 });
+      });
+      const ctx = {
+        ...signingCtx(),
+        issuers: {
+          "dns:example.com": createCaClient({
+            endpoint,
+            issuer: "dns:example.com",
+            ccspConfig: Buffer.from(
+              JSON.stringify({
+                authType: "client_secret_post",
+                clientId: "id",
+                clientSec: "secret",
+                tokenUrl: "https://auth.example.com/token",
+              }),
+            ).toString("base64"),
+          }),
+        },
+      };
+      const entry = {
+        ...sampleUca,
+        main: true,
+        target: [
+          { type: "HtmlTargetIntegrity" as const, cssSelector: "#main" },
+        ],
+      };
+
+      const result = await signCas(
+        [entry],
+        ctx,
+        "/tmp",
+        '<html><body><div id="main">Hello</div></body></html>',
+      );
+
+      expect(result).toEqual([{ attestation: "eyJsigned", main: true }]);
+      const init = requests.find(({ url }) => url === endpoint)?.init;
+      expect(new Headers(init?.headers).get("Authorization")).toBe(
+        "Bearer token",
+      );
+      const body = JSON.parse(init?.body as string);
+      expect(body.credentialSubject.id).toBe(sampleUca.credentialSubject.id);
+      expect(body.target[0].integrity).toMatch(/^sha256-/);
+      expect(body.target[0].content).toBeUndefined();
+      expect(body.main).toBeUndefined();
+      expect(body.issuedAt).toBe(ctx.issuedAt.toISOString());
+      expect(body.expiredAt).toBe(ctx.expiredAt.toISOString());
+    });
+  });
+
   test("未登録の issuer はエラー", async () => {
     const ctx = { ...signingCtx(), issuers: {} };
 
     await expect(signCas([sampleUca], ctx, "/tmp")).rejects.toThrow(
-      'No signing key found for issuer "dns:example.com"',
+      'No signing key or CA server found for issuer "dns:example.com"',
     );
   });
 });
