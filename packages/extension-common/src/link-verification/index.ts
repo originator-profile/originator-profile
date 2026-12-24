@@ -1,6 +1,7 @@
 export type {
   ExecuteWarningRedirectParams,
   HandleAdClickedParams,
+  HandleTabOpenedParams,
   HandleVerificationParams,
   LinkVerificationResult,
   OrgRef,
@@ -12,8 +13,8 @@ export type {
 
 export {
   ensureStateLoaded,
+  newTabMatcher,
   pendingOpIdVerification,
-  recentlyOpenedTabs,
   verificationCache,
   verificationInProgress,
   verificationResults,

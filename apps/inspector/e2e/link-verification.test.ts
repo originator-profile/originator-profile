@@ -223,6 +223,195 @@ test.describe("リンク検証", () => {
   });
 });
 
+test.describe("リンクが新規タブを開くかの判定 (#517)", () => {
+  type Page = import("@playwright/test").Page;
+
+  /** iframe 内の広告リンクを書き換える */
+  const rewriteAdLink = async (
+    page: Page,
+    nth: number,
+    attributes: Record<string, string>,
+  ) => {
+    const link = page.frameLocator(`iframe >> nth=${nth}`).locator("a").first();
+    await link.evaluate((a, attrs) => {
+      for (const name of ["href", "target", "onclick"]) a.removeAttribute(name);
+      for (const [name, value] of Object.entries(attrs)) {
+        a.setAttribute(name, value);
+      }
+    }, attributes);
+    return link;
+  };
+
+  const isWarning = (page: Page) => page.url().includes("#/warning");
+
+  test.beforeEach(async ({ context, page }) => {
+    await page.goto(VERIFY_LINK_PAGE);
+    await ensureServiceWorker(context, page);
+  });
+
+  const DESTINATION = "https://example.com/";
+  const openByScript = `window.open('${DESTINATION}', '_blank')`;
+
+  const cases: [name: string, attributes: Record<string, string>][] = [
+    ['target="_blank"', { href: DESTINATION, target: "_blank" }],
+    [
+      'target="_blank" rel="noopener"',
+      { href: DESTINATION, target: "_blank", rel: "noopener noreferrer" },
+    ],
+    ['href="#" + window.open', { href: "#", onclick: openByScript }],
+    [
+      "preventDefault + window.open",
+      {
+        href: DESTINATION,
+        target: "_top",
+        onclick: `event.preventDefault(); ${openByScript}`,
+      },
+    ],
+    ["href なし + window.open", { onclick: openByScript }],
+    [
+      "window.open した後に location を設定",
+      {
+        href: "#",
+        onclick: `event.preventDefault(); const w = window.open(''); w.location = '${DESTINATION}'`,
+      },
+    ],
+  ];
+
+  for (const [name, attributes] of cases) {
+    test(`新規タブに Warning が表示される: ${name}`, async ({
+      context,
+      page,
+    }) => {
+      const link = await rewriteAdLink(page, 2, attributes);
+      const [newPage] = await Promise.all([
+        context.waitForEvent("page"),
+        link.click(),
+      ]);
+
+      await waitForWarningPage(newPage);
+      await expect(
+        newPage.getByRole("button", { name: CLOSE_TAB_TEXT }),
+      ).toBeVisible({ timeout: 5000 });
+      expect(page.url()).toContain("/examples/verify-link.html");
+    });
+  }
+
+  test("修飾キーで新規タブに開いても Warning が表示される", async ({
+    context,
+    page,
+  }) => {
+    const [newPage] = await Promise.all([
+      context.waitForEvent("page"),
+      page
+        .frameLocator("iframe >> nth=2")
+        .locator("a")
+        .first()
+        .click({ modifiers: ["ControlOrMeta"] }),
+    ]);
+    await waitForWarningPage(newPage);
+    expect(isWarning(page)).toBe(false);
+  });
+
+  test("ミドルクリックで新規タブに開いても Warning が表示される", async ({
+    context,
+    page,
+  }) => {
+    const [newPage] = await Promise.all([
+      context.waitForEvent("page"),
+      page
+        .frameLocator("iframe >> nth=2")
+        .locator("a")
+        .first()
+        .click({ button: "middle" }),
+    ]);
+    await waitForWarningPage(newPage);
+    expect(isWarning(page)).toBe(false);
+  });
+
+  test("Enter キーで開いても Warning が表示される", async ({
+    context,
+    page,
+  }) => {
+    const link = await rewriteAdLink(page, 2, {
+      href: DESTINATION,
+      target: "_blank",
+    });
+    const [newPage] = await Promise.all([
+      context.waitForEvent("page"),
+      link.press("Enter"),
+    ]);
+    await waitForWarningPage(newPage);
+    expect(isWarning(page)).toBe(false);
+  });
+
+  test("複数の広告を続けて新規タブに開いても取り違えない", async ({
+    context,
+    page,
+  }) => {
+    // NOTE: 期待される運営者が入れ替わると、正しい遷移先に Warning が表示され、
+    // 不正な遷移先には表示されない
+    const valid = await rewriteAdLink(page, 0, {
+      href: "valid-dest.html",
+      target: "_blank",
+    });
+    const invalid = await rewriteAdLink(page, 4, {
+      href: "mismatch-dest.html",
+      target: "_blank",
+    });
+
+    const pages: Page[] = [];
+    context.on("page", (opened) => pages.push(opened));
+    const modifiers: "ControlOrMeta"[] = ["ControlOrMeta"];
+    await valid.click({ modifiers });
+    await invalid.click({ modifiers });
+    await valid.click({ modifiers });
+
+    await expect
+      .poll(
+        () =>
+          pages.map((opened) =>
+            isWarning(opened) ? "warning" : new URL(opened.url()).pathname,
+          ),
+        { timeout: 15_000 },
+      )
+      .toEqual([
+        "/examples/valid-dest.html",
+        "warning",
+        "/examples/valid-dest.html",
+      ]);
+    // 遅れて Warning が表示されないことを確かめる
+    await page.waitForTimeout(3000);
+    expect(pages.map(isWarning)).toEqual([false, true, false]);
+  });
+
+  test("何も開かない広告クリックの後に、広告でないリンクを開いても検証しない", async ({
+    context,
+    page,
+  }) => {
+    const ad = await rewriteAdLink(page, 4, {
+      href: "mismatch-dest.html",
+      onclick: "event.preventDefault()",
+    });
+    await ad.click();
+    await page.evaluate(() => {
+      const a = document.createElement("a");
+      a.id = "not-ad";
+      a.href = "/examples/mismatch-dest.html";
+      a.target = "_blank";
+      a.textContent = "広告でないリンク";
+      document.body.prepend(a);
+    });
+
+    const [newPage] = await Promise.all([
+      context.waitForEvent("page"),
+      page.locator("#not-ad").click(),
+    ]);
+    await newPage.waitForLoadState("load");
+    await newPage.waitForTimeout(3000);
+    expect(newPage.url()).toContain("/examples/mismatch-dest.html");
+  });
+});
+
 test("有効期限を過ぎた照合結果は、履歴の移動で復元しない", async ({
   context,
   page,

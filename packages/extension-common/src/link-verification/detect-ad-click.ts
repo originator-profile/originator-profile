@@ -17,30 +17,6 @@ import { orgNameOf } from "../utils/org-name";
 import { linkVerificationMessenger } from "./events";
 import type { OrgRef, VerificationContext } from "./types";
 
-/**
- * 同一タブでの通常のナビゲーションを起こさないスキーム
- *
- * NOTE: 遷移しないなら新規タブが開かれたとみなす推定であり、href="#" や
- * preventDefault() で window.open() を呼ぶ実装は拾えない (#517)
- */
-const NON_NAVIGATING_SCHEMES: readonly string[] = [
-  "javascript:",
-  "data:",
-  "vbscript:",
-];
-
-/** リンクの活性化が新規タブを開くとみなせるか */
-const opensInNewTab = (
-  anchor: HTMLAnchorElement,
-  e: MouseEvent | KeyboardEvent,
-): boolean =>
-  anchor.target === "_blank" ||
-  e.ctrlKey ||
-  e.metaKey ||
-  e.shiftKey ||
-  ("button" in e && e.button === 1) ||
-  NON_NAVIGATING_SCHEMES.includes(anchor.protocol);
-
 const AD_CA_TYPES = ["OnlineAd", "Advertorial"] as const;
 type AdCaType = (typeof AD_CA_TYPES)[number];
 
@@ -144,7 +120,7 @@ export function setupAdClickDetection() {
     });
   }
 
-  const sendAdClicked = (opMeta: OpMeta, isNewTab: boolean) => {
+  const sendAdClicked = (opMeta: OpMeta) => {
     void linkVerificationMessenger.sendMessage("adClicked", {
       source: cachedContext?.source,
       // NOTE: 先読みが間に合っていなくても照合はできるよう、OP ID はクリック時の
@@ -153,16 +129,15 @@ export function setupAdClickDetection() {
         id: opMeta.targetopid,
         name: cachedContext?.expectedOperator.name,
       },
-      isNewTab,
     });
   };
 
-  const handleAnchorActivation = (e: MouseEvent | KeyboardEvent) => {
+  const handleAnchorActivation = (e: MouseEvent) => {
     const anchor = (e.target as HTMLElement).closest("a");
     if (!anchor) return;
     const opMeta = fetchOpMeta(document);
     if (!opMeta) return;
-    sendAdClicked(opMeta, opensInNewTab(anchor, e));
+    sendAdClicked(opMeta);
   };
 
   const handleSpaceKey = (e: KeyboardEvent) => {
@@ -179,23 +154,18 @@ export function setupAdClickDetection() {
     if (isButtonOrInput) {
       const opMeta = fetchOpMeta(document);
       if (opMeta) {
-        sendAdClicked(opMeta, false);
+        sendAdClicked(opMeta);
       }
     }
   };
 
+  // NOTE: リンクにフォーカスして Enter を押したときも click が届く
   document.addEventListener("click", handleAnchorActivation);
-  document.addEventListener("mousedown", (e: MouseEvent) => {
-    // ミドルクリックは click を発火せず auxclick を発火するため、ここで拾う
-    if (e.button === 1) {
-      handleAnchorActivation(e);
-    }
+  // ミドルクリックは click を発火せず auxclick を発火する
+  document.addEventListener("auxclick", (e: MouseEvent) => {
+    if (e.button === 1) handleAnchorActivation(e);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      handleAnchorActivation(e);
-      return;
-    }
     if (e.key === " " || e.key === "Spacebar") {
       handleSpaceKey(e);
     }

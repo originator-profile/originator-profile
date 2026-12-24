@@ -6,8 +6,8 @@ import {
 } from "./handlers";
 import {
   ensureStateLoaded,
+  newTabMatcher,
   pendingOpIdVerification,
-  recentlyOpenedTabs,
   verificationCache,
   verificationResults,
 } from "./state";
@@ -15,8 +15,12 @@ import type { LinkVerificationResult, WarningUrlBuilder } from "./types";
 
 /** 広告リンク検証の Service Worker 側イベント配線を登録する */
 export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
-  const { handleAdClicked, handleVerification } =
-    createLinkVerificationHandlers(buildWarningUrl);
+  const {
+    handleAdClicked,
+    handleNavigationStarted,
+    handleTabOpened,
+    handleVerification,
+  } = createLinkVerificationHandlers(buildWarningUrl);
 
   // タブが閉じられたとき、メモリリーク防止のために状態をクリーンアップ
   chrome.tabs.onRemoved.addListener(async (tabId) => {
@@ -24,7 +28,7 @@ export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
     pendingOpIdVerification.delete(tabId);
     verificationResults.delete(tabId);
     verificationCache.delete(tabId);
-    recentlyOpenedTabs.delete(tabId);
+    newTabMatcher.forget(tabId);
   });
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -52,33 +56,37 @@ export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
     return true;
   });
 
-  chrome.tabs.onCreated.addListener(async (tab) => {
-    await ensureStateLoaded();
-    const openerId = tab.openerTabId;
-    if (openerId !== undefined && tab.id !== undefined) {
-      // opener → new tab のマッピングを記録（FIFOキューで複数クリック時の順序を維持）
-      const existing = recentlyOpenedTabs.get(openerId) || [];
-      existing.push(tab.id);
-      recentlyOpenedTabs.set(openerId, existing);
-
-      // 元タブに pendingOpIdVerification があれば即座にコピー（新規タブとしてマーク）
-      const pending = pendingOpIdVerification.get(openerId);
-      if (pending && !pendingOpIdVerification.get(tab.id)) {
-        pendingOpIdVerification.set(tab.id, { ...pending, isNewTab: true });
-      }
-    }
-  });
+  chrome.webNavigation.onCreatedNavigationTarget.addListener(
+    async ({
+      sourceTabId,
+      sourceFrameId,
+      tabId,
+    }: {
+      // NOTE: Firefox は、拡張機能のポップアップから開いたタブには付けない
+      sourceTabId?: number;
+      sourceFrameId: number;
+      tabId: number;
+    }) => {
+      await ensureStateLoaded();
+      if (sourceTabId === undefined) return;
+      handleTabOpened({
+        tabId: sourceTabId,
+        frameId: sourceFrameId,
+        newTabId: tabId,
+      });
+    },
+  );
 
   linkVerificationMessenger.onMessage("adClicked", async ({ data, sender }) => {
     await ensureStateLoaded();
-    if (sender.tab?.id) {
+    if (sender.tab?.id && sender.frameId !== undefined) {
       handleAdClicked({
         tabId: sender.tab.id,
+        frameId: sender.frameId,
         context: {
           source: data.source,
           expectedOperator: data.expectedOperator,
         },
-        isNewTab: data.isNewTab,
         sourceUrl: sender.tab.url,
       });
     }
@@ -95,9 +103,16 @@ export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
     },
   );
 
+  chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
+    await ensureStateLoaded();
+    if (details.frameId !== 0) return;
+    handleNavigationStarted(details.tabId);
+  });
+
   chrome.webNavigation.onCommitted.addListener(async (details) => {
     await ensureStateLoaded();
     if (details.frameId !== 0) return;
+    newTabMatcher.forget(details.tabId);
 
     const isFromAddressBar =
       details.transitionQualifiers.includes("from_address_bar");

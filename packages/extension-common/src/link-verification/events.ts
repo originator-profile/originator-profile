@@ -7,8 +7,6 @@ type LinkVerificationProtocolMap = {
     source?: OrgRef;
     /** targetopid が表明する、期待される運営者 */
     expectedOperator: OrgRef;
-    /** 新規タブで開かれたクリックか */
-    isNewTab?: boolean;
   }): void;
   getVerificationResult(tabId: number): LinkVerificationResult;
 };
