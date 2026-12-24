@@ -19,7 +19,7 @@ import {
 } from "../operations/site-init.ts";
 import { isEnoent, readText, writeText } from "../utils/file.ts";
 
-export type { InitAnswers, SiteScan } from "../operations/site-init.ts";
+export type { InitAnswers } from "../operations/site-init.ts";
 
 export type Ask = (question: string, fallback?: string) => Promise<string>;
 

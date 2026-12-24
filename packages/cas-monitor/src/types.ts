@@ -11,7 +11,7 @@ export type CoreProfileIssuersDebugResult = {
   decoded: DecodedOps;
 };
 
-export type VerificationStepResult<T> = T | Error | null;
+type VerificationStepResult<T> = T | Error | null;
 
 export interface CasMonitorVerificationResult {
   registryOpsResult: VerificationStepResult<CoreProfileIssuersDebugResult>;

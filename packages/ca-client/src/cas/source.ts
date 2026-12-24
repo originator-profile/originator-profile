@@ -33,7 +33,7 @@ export type Recorded = {
 const RELATIVE_BASE = "https://relative.invalid";
 const RELATIVE_ORIGIN = new URL(RELATIVE_BASE).origin;
 
-export const localPathOf = (src: string, origins: string[] = []) => {
+const localPathOf = (src: string, origins: string[] = []) => {
   const url = new URL(src, RELATIVE_BASE);
   const local =
     url.origin === RELATIVE_ORIGIN ||

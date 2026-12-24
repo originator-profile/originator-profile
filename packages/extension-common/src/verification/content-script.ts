@@ -94,7 +94,7 @@ function waitReadyState(state: DocumentReadyState): Promise<void> {
 }
 
 /** 文書に設置されたクレデンシャルを取得する */
-export async function fetchDocumentCredentials(): Promise<FetchCredentialsMessageResponse> {
+async function fetchDocumentCredentials(): Promise<FetchCredentialsMessageResponse> {
   const { ops, cas } = await fetchCredentials(document);
   return {
     ops: serializeIfError(ops),

@@ -16,7 +16,7 @@ import type {
  * @param context - 検証コンテキスト
  * @param problem - 検証失敗の理由
  */
-export const createErrorResult = (
+const createErrorResult = (
   { source, expectedOperator }: VerificationContext,
   problem?: ProblemDetails,
 ): LinkVerificationResult => {
@@ -38,7 +38,7 @@ export const createErrorResult = (
  * OPID不一致または未設定時の結果オブジェクトを生成する
  * @param params - 不一致結果の生成に必要な情報
  */
-export const createMismatchResult = ({
+const createMismatchResult = ({
   source,
   expectedOperator,
   actualOperator,

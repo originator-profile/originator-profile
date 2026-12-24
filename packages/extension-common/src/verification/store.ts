@@ -414,7 +414,7 @@ export async function getSiteProfileEntry(
   return stored[key] as SiteProfileEntry | undefined;
 }
 
-export async function removeSiteProfileEntry(origin: string) {
+async function removeSiteProfileEntry(origin: string) {
   await chrome.storage.session.remove(siteProfileKey(origin));
 }
 
