@@ -32,7 +32,10 @@ export class NewTabMatcher<Click> {
     if (newTab) return newTab.value;
 
     const clicks = this.#clicks.get(tabId) ?? new Map<number, Timed<Click>>();
-    this.#clicks.set(tabId, clicks.set(frameId, { value: click, at: Date.now() }));
+    this.#clicks.set(
+      tabId,
+      clicks.set(frameId, { value: click, at: Date.now() }),
+    );
     return undefined;
   }
 
@@ -45,7 +48,8 @@ export class NewTabMatcher<Click> {
     this.#clicks.get(tabId)?.delete(frameId);
     if (click && within(click.at, CLICK_EFFECT_MS)) return click.value;
 
-    const frames = this.#newTabs.get(tabId) ?? new Map<number, Timed<number>[]>();
+    const frames =
+      this.#newTabs.get(tabId) ?? new Map<number, Timed<number>[]>();
     const newTabs = (frames.get(frameId) ?? []).filter(({ at }) =>
       within(at, TAB_BEFORE_CLICK_MS),
     );
