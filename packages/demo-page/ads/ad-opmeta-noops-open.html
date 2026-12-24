@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>External Ad (window.open, No OPS at destination)</title>
+  </head>
+
+  <body>
+    <script type="application/opmeta+json">
+      {
+        "targetopid": "%ISSUER%"
+      }
+    </script>
+    <script type="application/op-set+json">
+      %OPS%
+    </script>
+    <script type="application/prs.originator-profile.unsigned-ca-set+json">
+      [
+        {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://originator-profile.org/ns/credentials/v1",
+            "https://originator-profile.org/ns/cip/v1",
+            {
+              "@language": "ja"
+            }
+          ],
+          "type": ["VerifiableCredential", "ContentAttestation"],
+          "issuer": "%ISSUER%",
+          "credentialSubject": {
+            "id": "urn:uuid:6f95ef45-6b44-4546-8c81-17f707b8e539",
+            "type": "OnlineAd",
+            "name": "Demo Advertisement",
+            "image": {
+              "id": "https://demo.exp.originator-profile.org/ads/ad-iframe-demo.png",
+              "content": "./public/ads/ad-iframe-demo.png"
+            },
+            "description": "この広告はデモ用のコンテンツです。",
+            "genre": "Demo",
+            "landingPageUrl": "https://advertiser.example.com",
+            "adReportContact": {
+              "id": "https://ad.example.com/contact",
+              "name": "報告窓口"
+            },
+            "adReviewGuidelines": {
+              "id": "https://ad.example.com/guidelines",
+              "name": "広告審査ガイドライン"
+            },
+            "targetingPolicy": {
+              "id": "https://ad.example.com/targeting",
+              "name": "ターゲティング広告ポリシー"
+            },
+            "adDataHandlingPolicy": {
+              "id": "https://ad.example.com/datahandling",
+              "name": "情報の取り扱いについて"
+            },
+            "adDisplayRationale": {
+              "page": {
+                "id": "https://ad.example.com/rationale",
+                "name": "なぜこの広告が表示されますか"
+              },
+              "description": "現在閲覧中のコンテンツと関連性が高いため"
+            }
+          },
+          "allowedUrl": [
+            "https://demo.exp.originator-profile.org/*",
+            "http://localhost:4173/*",
+            "http://localhost:5173/*"
+          ],
+          "target": [
+            {
+              "type": "ExternalResourceTargetIntegrity",
+              "content": "./public/ads/ad-iframe-demo.png"
+            }
+          ]
+        }
+      ]
+    </script>
+    <div style="padding: 20px; background: #fff3e0; text-align: center">
+      <p style="font-weight: bold; color: #e65100">
+        外部サイト広告 (window.open)
+      </p>
+      <p style="font-size: 0.85em; color: #666">targetopid: %ISSUER%</p>
+      <a
+        href="javascript:void(0)"
+        onclick="window.open('https://example.com', '_blank')"
+        >外部サイトへ（クリック）</a
+      >
+    </div>
+  </body>
+</html>

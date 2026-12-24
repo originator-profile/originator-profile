@@ -8,7 +8,9 @@
     <link rel="stylesheet" href="/cases.css" />
   </head>
   <body>
-    <script type="application/op-set+json" src="/ops/demo.json"></script>
+    <script type="application/op-set+json">
+      %OPS%
+    </script>
     <script type="application/prs.originator-profile.unsigned-ca-set+json">
       [
         {
@@ -22,7 +24,7 @@
             }
           ],
           "type": ["VerifiableCredential", "ContentAttestation"],
-          "issuer": "dns:demo.exp.originator-profile.org",
+          "issuer": "%ISSUER%",
           "credentialSubject": {
             "id": "urn:uuid:f3b52a5d-6fe7-45c3-a8a2-64fce5150573",
             "type": "Article",

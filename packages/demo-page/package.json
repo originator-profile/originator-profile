@@ -15,11 +15,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "preview:cases": "vite build && node serve-cases.ts",
+    "register-cas": "node register-cas.ts",
     "lint": "oxlint --fix ."
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.31.2",
     "@cloudflare/workers-types": "4.20260430.1",
+    "@originator-profile/ca-client": "workspace:*",
     "@originator-profile/tsconfig": "workspace:*",
     "@originator-profile/vite-plugin": "workspace:*",
     "@types/accept-language-parser": "1.5.8",

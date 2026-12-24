@@ -13,7 +13,9 @@
     </style>
   </head>
   <body>
-    <script type="application/op-set+json" src="/ops/demo.json"></script>
+    <script type="application/op-set+json">
+      %OPS%
+    </script>
     <script type="application/prs.originator-profile.unsigned-ca-set+json">
       [
         {
@@ -26,7 +28,7 @@
             }
           ],
           "type": ["VerifiableCredential", "ContentAttestation"],
-          "issuer": "dns:another-originator.exp.originator-profile.org",
+          "issuer": "%ISSUER%",
           "credentialSubject": {
             "id": "urn:uuid:955be9a2-2a65-41a1-9686-e6148af3101a",
             "type": "Article",

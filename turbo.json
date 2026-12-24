@@ -45,7 +45,7 @@
     },
     "demo-page#build": {
       "dependsOn": ["@originator-profile/vite-plugin#build"],
-      "env": ["SIGNING_KEY_DEMO", "SIGNING_KEY_ANOTHER", "SIGNING_KEY_AD"]
+      "env": ["CA_SERVER_ENDPOINT", "CCSP_CONFIG", "SIGNING_KEY", "WORKERS_CI"]
     }
   }
 }

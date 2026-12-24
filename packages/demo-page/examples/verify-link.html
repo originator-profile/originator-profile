@@ -123,8 +123,7 @@
       <div class="test-case valid">
         <h2>✅ 正常なケース — TargetOPID一致</h2>
         <p>
-          広告の <code>targetopid</code> が
-          <code>dns:demo.exp.originator-profile.org</code> で、 遷移先
+          広告の <code>targetopid</code> が <code>%ISSUER%</code> で、 遷移先
           (<code>/ja/</code>) のOPIDと一致するため、正常に遷移します。
         </p>
         <div class="iframes">
@@ -166,8 +165,7 @@
         <p>
           広告の <code>targetopid</code> が
           <code>dns:invalid.example.com</code> で、 遷移先 (<code>/ja/</code>)
-          のOPID (<code>dns:demo.exp.originator-profile.org</code>)
-          と一致しないため、警告が表示されます。
+          のOPID (<code>%ISSUER%</code>) と一致しないため、警告が表示されます。
         </p>
         <div class="iframes">
           <div>
@@ -185,9 +183,8 @@
       <div class="test-case warning">
         <h2>⚠️ リンク先にOPSがないケース</h2>
         <p>
-          広告の <code>targetopid</code> が
-          <code>dns:demo.exp.originator-profile.org</code> ですが、 遷移先
-          (<code>https://example.com</code>) にはOPSが存在しないため、
+          広告の <code>targetopid</code> が <code>%ISSUER%</code> ですが、
+          遷移先 (<code>https://example.com</code>) にはOPSが存在しないため、
           検証に失敗します。
         </p>
         <div class="iframes">

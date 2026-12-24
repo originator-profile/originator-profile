@@ -490,6 +490,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: 4.20260430.1
         version: 4.20260430.1
+      '@originator-profile/ca-client':
+        specifier: workspace:*
+        version: link:../ca-client
       '@originator-profile/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig

@@ -8,7 +8,9 @@
     <link rel="stylesheet" href="/cases.css" />
   </head>
   <body>
-    <script type="application/op-set+json" src="/ops/demo.json"></script>
+    <script type="application/op-set+json">
+      %OPS%
+    </script>
     <script type="application/prs.originator-profile.unsigned-ca-set+json">
       [
         {
@@ -21,7 +23,7 @@
             }
           ],
           "type": ["VerifiableCredential", "ContentAttestation"],
-          "issuer": "dns:demo.exp.originator-profile.org",
+          "issuer": "%ISSUER%",
           "credentialSubject": {
             "id": "urn:uuid:79e9e2f9-00d7-4dc9-bf67-743b6deb7dd3",
             "type": "Article",
@@ -61,7 +63,7 @@
             }
           ],
           "type": ["VerifiableCredential", "ContentAttestation"],
-          "issuer": "dns:another-originator.exp.originator-profile.org",
+          "issuer": "%ISSUER%",
           "credentialSubject": {
             "id": "urn:uuid:2dc644bc-d1a7-4b75-a3e2-ffd82563a574",
             "type": "Article",

@@ -25,20 +25,41 @@ pnpm preview
 
 http://localhost:4173/en/ もしくは http://localhost:4173/ja/ でビルド結果を確認できます。
 
-## 署名鍵
+## 発行者と署名
 
-| 環境         | 鍵の供給元                  | 説明                                 |
-| ------------ | --------------------------- | ------------------------------------ |
-| ローカル開発 | `.env.development`          | `web-ext/e2e` と共通のサンプル署名鍵 |
-| 本番ビルド   | Cloudflare Build の環境変数 | 各 issuer の本番秘密鍵               |
+環境変数 `CCSP_CONFIG` の有無で、デモページの発行者と署名の方法が変わります。
 
-本番用の署名鍵は Cloudflare ダッシュボードの Build 設定で環境変数として設定してください。
+| 環境         | 発行者                               | 署名の方法                        | Site Profile の入力 |
+| ------------ | ------------------------------------ | --------------------------------- | ------------------- |
+| ローカル開発 | `dns:localhost`                      | `.env.development` の開発用署名鍵 | `sp.localhost.json` |
+| 本番ビルド   | `dns:techdev.originator-profile.org` | CA サーバー                       | `sp.json`           |
 
-| 環境変数名            | 対応する issuer                                     |
-| --------------------- | --------------------------------------------------- |
-| `SIGNING_KEY_DEMO`    | `dns:demo.exp.originator-profile.org`               |
-| `SIGNING_KEY_ANOTHER` | `dns:another-originator.exp.originator-profile.org` |
-| `SIGNING_KEY_AD`      | `dns:ad.oprexpt.example`                            |
+ローカル開発のページを検証するには、`dns:localhost` の OP を同梱した開発用ビルドの拡張機能を使います。
+
+本番ビルドの環境変数は、Cloudflare ダッシュボードの Build 設定で設定してください。
+`CCSP_CONFIG` がないと、Cloudflare でのビルドは失敗します。
+
+| 環境変数名           | 説明                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `CA_SERVER_ENDPOINT` | CA サーバーのエンドポイント URL                                                    |
+| `CCSP_CONFIG`        | CA サーバーの認証情報。形式は [CA Client の README](../ca-client/README.md) を参照 |
+
+### Site Profile を更新する
+
+`sp.json` は CA サーバーで作成した Site Profile です。OPS と署名済みの WSP を含みます。
+OP や WSP の期限が切れる前に、CA サーバーで作成し直して置き換えてください。
+WSP の `allowedOrigin` には `https://demo.exp.originator-profile.org` だけを指定します。
+
+### CA を追加する
+
+CA サーバーは未登録の CA ID を受け付けません。
+CA を追加したら、仮の CA ID を付けて次のコマンドを実行し、CA サーバーが採番した CA ID に書き換えます。
+指定したファイルの CA はすべて新しく登録されるため、追加したファイルだけを指定してください。
+
+```bash
+pnpm --filter "@originator-profile/ca-client..." build
+CA_SERVER_ENDPOINT=... CCSP_CONFIG=... pnpm register-cas ja/cases/example.html
+```
 
 ## デプロイ
 
@@ -52,19 +73,19 @@ npx wrangler deploy  # pnpm build 後に実行
 
 `@originator-profile/vite-plugin` がビルド時に以下を実行します:
 
-- `sp.json` 内の未署名 WSP を署名し `/.well-known/sp.json` に出力
+- Site Profile の入力ファイルを `/.well-known/sp.json` に出力 (未署名の WSP は署名する)
 - HTML 内の `<script type="application/ca-set+json">` を署名済み CAS に変換
 
-### Site Profile (`sp.json` → `/.well-known/sp.json`)
+### Site Profile (`/.well-known/sp.json`)
 
-`sp.json` は [Site Profile](https://docs.originator-profile.org/en/opb/site-profile/) の入力ファイルです。
+入力ファイルは [Site Profile](https://docs.originator-profile.org/en/opb/site-profile/) の形式です。
 
-- `originators`: 署名済み OPS（パススルー）
-- `sites`: 未署名 [UnsignedWebsiteProfile](https://github.com/originator-profile/originator-profile/blob/main/packages/model/src/unsigned-website-profile.ts) の配列（en/ja）
+- `originators`: 署名済み OPS（パススルー）。HTML 内の `%OPS%` にも埋め込む
+- `sites`: 署名済み WSP（パススルー）、または未署名 [UnsignedWebsiteProfile](https://github.com/originator-profile/originator-profile/blob/main/packages/model/src/unsigned-website-profile.ts) の配列（en/ja）
 
 ### Content Attestation Set (`<script type="application/ca-set+json">`)
 
-各 HTML には未署名 [UnsignedContentAttestation](https://github.com/originator-profile/originator-profile/blob/main/packages/model/src/content-attestation/unsigned-content-attestation.ts) の配列が埋め込まれています。
+各 HTML には未署名 [UnsignedContentAttestation](https://github.com/originator-profile/originator-profile/blob/main/packages/model/src/content-attestation/unsigned-content-attestation.ts) の配列が埋め込まれています。`issuer` の `%ISSUER%` は、ビルド時にデモページの発行者に置き換えます。
 
 - `image.content`: ローカル画像パス → `digestSRI` を計算
 - `ExternalResourceTargetIntegrity.content`: ローカルファイルパス → `integrity` を計算
@@ -114,13 +135,15 @@ demo-page/
 ├── ja/index.html              # 日本語ページ（未署名 CAS を含む）
 ├── {en,ja}/cases/             # Site Profile と CA の状態別のケースページ
 ├── examples/verify-link.html # リンク先確認のデモ
-├── sp.json                    # 未署名 Site Profile（originators + sites）
+├── ads/                       # リンク先確認のデモの広告（未署名 CAS を含む）
+├── sp.json                    # 本番の Site Profile（CA サーバーで作成）
+├── sp.localhost.json          # ローカル開発の Site Profile
 ├── public/
 │   ├── images/                # 画像アセット
-│   ├── ads/                   # 広告デモ用 HTML
-│   └── ops/                   # ケースページが参照する OPS
+│   └── ads/                   # 広告デモ用の画像と HTML
 ├── worker/index.ts            # Cloudflare Worker（言語リダイレクト、画像 CORS、Site Profile の切り替え、改ざん）
 ├── serve-cases.ts             # ケースページをローカルで配信する起動スクリプト
+├── register-cas.ts            # CA を CA サーバーに登録するスクリプト
 ├── vite.config.ts             # Vite 設定
 ├── wrangler.toml              # Cloudflare Workers 設定
 └── .env.development           # 開発用署名鍵
