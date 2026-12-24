@@ -24,9 +24,6 @@ const client = createCaClient({
   ccspConfig: process.env.CCSP_CONFIG ?? "",
 });
 
-/** 登録済みの CA ID。同じ CA を複数のページに埋め込んでいるため、使い回す */
-const registered = new Map<string, string>();
-
 async function register(source: UnsignedCa): Promise<string> {
   const {
     id: _,
@@ -52,19 +49,42 @@ async function register(source: UnsignedCa): Promise<string> {
   return (JSON.parse(payload) as { sub: string }).sub;
 }
 
-for (const path of process.argv.slice(2)) {
-  let html = readFileSync(path, "utf8");
+const pages = process.argv.slice(2).map((path) => {
+  const html = readFileSync(path, "utf8");
   const cas = [...html.matchAll(unsignedCas)].flatMap(
     ([, json]) => JSON.parse(json ?? "[]") as UnsignedCa[],
   );
-  for (const ca of cas) {
-    const { id } = ca.credentialSubject;
-    if (!id) throw new Error(`${path}: credentialSubject.id is required.`);
-    const newId = registered.get(id) ?? (await register(ca));
-    registered.set(id, newId);
-    html = html.replaceAll(id, newId);
-    // NOTE: 途中で失敗しても、登録済みの CA ID を失わないようにする
-    writeFileSync(path, html);
-    console.log(`${path}: ${id} -> ${newId}`);
-  }
+  return { path, html, cas };
+});
+
+// NOTE: 同じ CA を複数のページに埋め込んでいるため、CA ID ごとに 1 回だけ登録する
+const sources = new Map(
+  pages
+    .flatMap(({ cas }) => cas)
+    .map((ca) => [ca.credentialSubject.id ?? "", ca]),
+);
+if (sources.has("")) throw new Error("credentialSubject.id is required.");
+
+// NOTE: 一部の登録に失敗しても、登録済みの CA ID を失わないように書き込む
+const errors: unknown[] = [];
+const registered = await Promise.all(
+  [...sources].map(async ([id, ca]) => {
+    try {
+      return [id, await register(ca)] as const;
+    } catch (error) {
+      errors.push(new Error(`Failed to register ${id}`, { cause: error }));
+      return [id, id] as const;
+    }
+  }),
+);
+
+for (const { path, html } of pages) {
+  writeFileSync(
+    path,
+    registered.reduce((s, [id, newId]) => s.replaceAll(id, newId), html),
+  );
+}
+console.log(registered.map(([id, newId]) => `${id} -> ${newId}`).join("\n"));
+if (errors.length > 0) {
+  throw new AggregateError(errors, "Failed to register some CAs.");
 }
