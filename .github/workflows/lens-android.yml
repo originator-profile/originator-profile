@@ -1,0 +1,24 @@
+name: originator-profile/lens/android
+on:
+  push:
+    paths:
+      - .github/actions/e2e_android/**
+      - .github/workflows/lens-android.yml
+      - apps/inspector/dev/**
+      - apps/lens/**
+      - packages/extension-common/**
+jobs:
+  vrt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - name: Setup
+        uses: "./.github/actions/setup"
+      - name: Visual Regression Test
+        uses: "./.github/actions/e2e_android"

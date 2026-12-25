@@ -20,7 +20,7 @@
       }
     },
     {
-      "files": ["e2e/**/*.ts"],
+      "files": ["e2e/**/*.ts", "e2e-android/**/*.ts"],
       "rules": {
         "react/rules-of-hooks": "off"
       }

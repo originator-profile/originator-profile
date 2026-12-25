@@ -73,6 +73,8 @@
     "e2e:ja:update": "LC_ALL=ja_JP.UTF-8 playwright test --project=ja --update-snapshots",
     "e2e:en": "LC_ALL=en_US.UTF-8 playwright test --project=en",
     "e2e:en:update": "LC_ALL=en_US.UTF-8 playwright test --project=en --update-snapshots",
+    "e2e:android": "playwright test --config=playwright.android.config.ts",
+    "e2e:android:update": "playwright test --config=playwright.android.config.ts --update-snapshots",
     "test": "vitest run",
     "lint": "oxlint --fix .",
     "build-for-amo": "run-s build:firefox presubmit",
