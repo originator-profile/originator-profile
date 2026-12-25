@@ -4,7 +4,6 @@ import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
 import {
-  deleteCasFiles,
   parseCasFileContent,
   readCasFile,
   resolveCasFilePath,
@@ -119,79 +118,6 @@ test("writeCasFile: wraps filesystem failures as CA_FILE", async () => {
       name: "CaClientError",
       code: CaClientErrorCode.File,
     });
-  });
-});
-
-test("deleteCasFiles: deletes existing CAS files", async () => {
-  await withTempDir(async (dir) => {
-    const keep = join(dir, "cas", "keep.cas.json");
-    const drop = join(dir, "cas", "drop.cas.json");
-
-    await writeCasFile({ filePath: keep, jwt: "keep" });
-    await writeCasFile({ filePath: drop, jwt: "drop" });
-
-    await deleteCasFiles([drop]);
-
-    const kept = await readFile(keep, "utf8");
-    expect(JSON.parse(kept)).toEqual(["keep"]);
-    await expect(readFile(drop, "utf8")).rejects.toMatchObject({
-      code: "ENOENT",
-    });
-  });
-});
-
-test("deleteCasFiles: skips missing files", async () => {
-  await withTempDir(async (dir) => {
-    await expect(
-      deleteCasFiles([join(dir, "cas", "missing.cas.json")]),
-    ).resolves.toBeUndefined();
-  });
-});
-
-test("deleteCasFiles: does nothing for an empty list", async () => {
-  await expect(deleteCasFiles([])).resolves.toBeUndefined();
-});
-
-test("deleteCasFiles: rejects an empty filePath before deleting any files", async () => {
-  await withTempDir(async (dir) => {
-    const keep = join(dir, "cas", "keep.cas.json");
-    await writeCasFile({ filePath: keep, jwt: "keep" });
-
-    await expect(deleteCasFiles([keep, ""])).rejects.toMatchObject({
-      name: "CaClientError",
-      code: CaClientErrorCode.Validation,
-      message: "filePath must be a non-empty string",
-    });
-    await expect(deleteCasFiles([keep, "   "])).rejects.toMatchObject({
-      name: "CaClientError",
-      code: CaClientErrorCode.Validation,
-      message: "filePath must be a non-empty string",
-    });
-
-    const kept = await readFile(keep, "utf8");
-    expect(JSON.parse(kept)).toEqual(["keep"]);
-  });
-});
-
-test("deleteCasFiles: deletes multiple CAS files", async () => {
-  await withTempDir(async (dir) => {
-    const filePaths = [
-      join(dir, "cas", "one.cas.json"),
-      join(dir, "cas", "two.cas.json"),
-    ];
-    await Promise.all(
-      filePaths.map((filePath) => writeCasFile({ filePath, jwt: filePath })),
-    );
-
-    await deleteCasFiles(filePaths);
-
-    await Promise.all(
-      filePaths.map((filePath) =>
-        expect(readFile(filePath, "utf8")).rejects.toMatchObject({
-          code: "ENOENT",
-        }),
-      ),
-    );
   });
 });
 

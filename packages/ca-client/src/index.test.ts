@@ -31,7 +31,6 @@ test("public API: does not export low-level APIs from index", () => {
   expect(api.TokenManager).toBeUndefined();
   expect(api.serverSignOptions).toBeUndefined();
   expect(api.signByCaServer).toBeUndefined();
-  expect(api.deleteCasFiles).toBeUndefined();
   expect(api.resolveCasFilePath).toBeUndefined();
   expect(api.parseCasFileContent).toBeUndefined();
   expect(api.extractTargetsFromHtml).toBeUndefined();

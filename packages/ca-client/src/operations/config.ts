@@ -110,7 +110,7 @@ export const pathPatternToRegExp = (pattern: string): RegExp => {
   return new RegExp(`${source}$`);
 };
 
-export const parsePathPattern = (value: unknown, key = "exclude"): string => {
+const parsePathPattern = (value: unknown, key = "exclude"): string => {
   if (typeof value !== "string") {
     return fail(`${key} must be a string`);
   }

@@ -33,7 +33,7 @@ export const registrySource = (): OpOrigin => ({ kind: "registry" });
 export const siteProfileSource = (): OpOrigin => ({ kind: "site-profile" });
 
 /** 出所(取得経路)付き検証済み Originator Profile */
-export type VerifiedOpWithSource = VerifiedOp & { source: OpOrigin };
+type VerifiedOpWithSource = VerifiedOp & { source: OpOrigin };
 export type VerifiedOpsWithSource = VerifiedOpWithSource[];
 
 /**
@@ -41,7 +41,7 @@ export type VerifiedOpsWithSource = VerifiedOpWithSource[];
  * CAS はページ由来(ページ埋め込み/外部URL)以外の取得経路を持たないため、
  * OPS の {@link OpOrigin} と異なり source は {@link CredentialSource} のみとなる。
  */
-export type SupportedVerifiedCaWithSource = SupportedVerifiedCa & {
+type SupportedVerifiedCaWithSource = SupportedVerifiedCa & {
   source: CredentialSource;
 };
 export type SupportedVerifiedCasWithSource = SupportedVerifiedCaWithSource[];
@@ -52,7 +52,7 @@ export type FrameResponse = {
   parentFrameId: number;
 };
 /** フレームに読み込まれている文書 */
-export type FrameDocument = {
+type FrameDocument = {
   documentId: string;
   frameType: chrome.extensionTypes.FrameType;
 };

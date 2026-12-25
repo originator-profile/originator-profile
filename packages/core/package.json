@@ -37,7 +37,6 @@
     "pkgroll": "2.27.0",
     "serialize-error": "13.0.1",
     "typescript": "6.0.2",
-    "uuid": "14.0.0",
     "vitest": "4.1.11"
   }
 }

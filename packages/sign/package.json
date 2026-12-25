@@ -28,14 +28,14 @@
     "lint": "oxlint --fix ."
   },
   "dependencies": {
-    "@originator-profile/cryptography": "workspace:*",
     "@originator-profile/model": "workspace:*",
-    "@originator-profile/securing-mechanism": "workspace:*",
-    "jose": "^6.2.2"
+    "@originator-profile/securing-mechanism": "workspace:*"
   },
   "devDependencies": {
+    "@originator-profile/cryptography": "workspace:*",
     "@originator-profile/tsconfig": "workspace:*",
     "date-fns": "4.1.0",
+    "jose": "^6.2.2",
     "oxlint": "^1.73.0",
     "oxlint-tsgolint": "^0.24.0",
     "pkgroll": "2.27.0",

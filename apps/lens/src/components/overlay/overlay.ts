@@ -8,9 +8,6 @@ export class Overlay {
   deactivate() {
     this.iframe.remove();
   }
-  get active() {
-    return document.contains(this.iframe);
-  }
   constructor() {
     this.iframe = document.createElement("iframe");
     // NOTE: 強調とタグはサイドパネルの内容の複製なので、フォーカスも支援技術も

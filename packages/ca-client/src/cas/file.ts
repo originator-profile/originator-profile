@@ -1,9 +1,9 @@
 import { ContentAttestationSet } from "@originator-profile/model";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { decodeCa, type DecodedCa } from "../ca/decode.ts";
 import { CaClientError, CaClientErrorCode } from "../errors.ts";
-import { isEnoent, toFileError } from "../utils/file.ts";
+import { toFileError } from "../utils/file.ts";
 import { isRecord } from "../utils/is-record.ts";
 
 export type WriteCasFileOptions = {
@@ -17,17 +17,6 @@ export type WriteCasFileOptions = {
 };
 
 const isEmpty = (value: string): boolean => value.trim() === "";
-
-const unlinkMissing = async (filePath: string): Promise<void> => {
-  try {
-    await unlink(filePath);
-  } catch (error) {
-    if (isEnoent(error)) {
-      return;
-    }
-    throw toFileError(`Failed to delete CAS file ${filePath}`, error);
-  }
-};
 
 /** Resolve a CAS file path. Relative paths use the current working directory. */
 export const resolveCasFilePath = (filePath: string): string => {
@@ -128,14 +117,4 @@ export const writeCasFile = async ({
   } catch (error) {
     throw toFileError(`Failed to write CAS file ${dest}`, error);
   }
-};
-
-export const deleteCasFiles = async (filePaths: string[]): Promise<void> => {
-  if (filePaths.length === 0) {
-    return;
-  }
-
-  const dests = filePaths.map((filePath) => resolveCasFilePath(filePath));
-
-  await Promise.all(dests.map((dest) => unlinkMissing(dest)));
 };

@@ -17,7 +17,7 @@ import type {
 
 const shown = (file: string) => relative(process.cwd(), file);
 
-export const labelOf = (location: CasLocation): string => shown(location.path);
+const labelOf = (location: CasLocation): string => shown(location.path);
 
 const pageLine = (page: PageReport) => {
   const detail =

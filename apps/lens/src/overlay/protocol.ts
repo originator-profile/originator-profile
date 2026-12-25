@@ -31,7 +31,7 @@ export type Highlight =
     };
 
 /** サブフレームで位置を求める範囲 */
-export type FrameTargets = FrameResponse & {
+type FrameTargets = FrameResponse & {
   cas: { id: string; targets: Target[] }[];
 };
 

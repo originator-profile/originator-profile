@@ -34,13 +34,6 @@ export const normalizeJpCorporateText = (text: string): string =>
     .replace(/(?<=[0-9A-Za-z])[\u2015\u2500](?=[0-9A-Za-z])/g, "-");
 
 /**
- * 欠けた文字を含むか
- * @param text 商号または所在地
- */
-export const hasMissingCharacter = (text: string): boolean =>
-  text.includes(MISSING_CHARACTER);
-
-/**
  * 日本の組織実在証 (JP-OrganizationExistenceCertificate) を持つか
  * @param annotations 発信者の Profile Annotation。null は検証できなかったもの
  */

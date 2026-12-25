@@ -1,14 +1,12 @@
 import { Image, _ } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
 import { WebMediaProfile, WebsiteProfile } from "@originator-profile/model";
-import { VerifiedSp } from "@originator-profile/verify";
 import GlobalHeader from "../GlobalHeader";
 import ReliabilityGuide from "../ReliabilityGuide";
 import WebMediaProfileSummaryCard from "../WebMediaProfileSummaryCard";
 
 type SiteProfileProps = {
   orgPath?: { pathname: string; search: string };
-  siteProfile: VerifiedSp;
   wmp?: WebMediaProfile;
   /** 表示する組織名 */
   orgName?: string;

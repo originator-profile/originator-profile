@@ -105,11 +105,6 @@ export class TokenManager {
     return await this.refreshPromise;
   }
 
-  clearCache(): void {
-    this.cachedToken = null;
-    this.refreshPromise = null;
-  }
-
   isTokenValid(): boolean {
     if (!this.cachedToken) {
       return false;

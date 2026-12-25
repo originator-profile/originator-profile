@@ -22,7 +22,7 @@ export type ContentCategory =
  * コンテンツが最初 (その区分ごと先頭に出す)、広告が最後で、そのあいだの順序は
  * 未確定。
  */
-export const categoryOrder: ContentCategory[] = [
+const categoryOrder: ContentCategory[] = [
   "article",
   "advertorial",
   "image",
@@ -34,7 +34,7 @@ export const categoryOrder: ContentCategory[] = [
 ];
 
 /** 文書が読み込まれているフレーム */
-export type ContentFrame = DocumentFrame;
+type ContentFrame = DocumentFrame;
 
 /** 提示するコンテンツ */
 export type Content = {

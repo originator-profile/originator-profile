@@ -22,7 +22,7 @@ export type InjectReport = {
 const escapeAttr = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
-export const casTagFor = (config: CaConfig, pathname: string): string =>
+const casTagFor = (config: CaConfig, pathname: string): string =>
   `<script type="${CAS_SCRIPT_TYPE}" src="${escapeAttr(
     posix.join(config.cas.basePath, `${pathToCasName(pathname)}.cas.json`),
   )}"></script>`;
@@ -51,7 +51,7 @@ const injectPage = async (
   ) {
     return;
   }
-  if (localCasSourcesOf(dom, config, htmlFile, html).length > 0) {
+  if (localCasSourcesOf(dom, config).length > 0) {
     return;
   }
   const offset = insertionOffset(dom);

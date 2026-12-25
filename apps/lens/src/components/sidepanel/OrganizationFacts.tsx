@@ -9,7 +9,7 @@ import { CountryFlag, countryName } from "./CountryFlag";
  * 法人番号公表サイトの、その法人のページの URL
  * @param corporateNumber 法人番号
  */
-export function corporateRegistryUrl(corporateNumber: string): string {
+function corporateRegistryUrl(corporateNumber: string): string {
   const path = uiLocale().startsWith("ja") ? "" : "en/";
   const url = new URL(
     `https://www.houjin-bangou.nta.go.jp/${path}henkorireki-johoto.html`,

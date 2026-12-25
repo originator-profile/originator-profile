@@ -5,7 +5,7 @@
  * - below: 範囲の下。しっぽは上を向く
  * - inside: 範囲の見えている部分の上端の内側。しっぽは上を向く
  */
-export type TagPlacement = "above" | "below" | "inside";
+type TagPlacement = "above" | "below" | "inside";
 
 export type TagPosition = {
   placement: TagPlacement;
@@ -18,7 +18,7 @@ export type TagPosition = {
 };
 
 /** しっぽの高さ */
-export const TAIL_SIZE = 8;
+const TAIL_SIZE = 8;
 /** タグを画面の左右の端から離す幅 */
 const EDGE_MARGIN = 8;
 /** しっぽをタグの左右の端から離す幅 (角丸としっぽの半分) */
