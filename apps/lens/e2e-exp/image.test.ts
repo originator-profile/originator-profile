@@ -159,15 +159,20 @@ for (const app of apps) {
         await wd("POST", `${S}/url`, { url: `${pageUrl}${target}` });
         const first = await wd("GET", `${S}/window`);
         await sleep(2500);
-        await chromeJs(`
+        const id = await chromeJs(`
           const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
-          const id = ExtensionParent.apiManager.global.tabTracker.getId(gBrowser.selectedTab);
-          const policy = WebExtensionPolicy.getByID(arguments[0]);
-          gBrowser.selectedTab = gBrowser.addTab(policy.getURL("index.html") + "#/tab/" + id, { triggeringPrincipal: policy.extension.principal });
-        `, `${app}@originator-profile.org`);
-        await sleep(2500);
-        const panel = (await wd("GET", `${S}/window/handles`)).find((h: string) => h !== first);
+          return ExtensionParent.apiManager.global.tabTracker.getId(gBrowser.selectedTab);`);
+        const { handle: panel } = await wd("POST", `${S}/window/new`, { type: "window" });
         await wd("POST", `${S}/window`, { handle: panel });
+        await chromeJs(`
+          const policy = WebExtensionPolicy.getByID(arguments[0]);
+          gBrowser.selectedTab = gBrowser.addTab(policy.getURL("index.html") + "#/tab/" + arguments[1], { triggeringPrincipal: policy.extension.principal });
+        `, `${app}@originator-profile.org`, id);
+        await sleep(2500);
+        for (const handle of await wd("GET", `${S}/window/handles`)) {
+          await wd("POST", `${S}/window`, { handle });
+          if ((await wd("GET", `${S}/url`)).startsWith("moz-extension:")) break;
+        }
         if (app === "lens") await js(`document.querySelector('[data-testid="content-card"] summary').click()`);
         await sleep(1500);
         const label = `Firefox${session.capabilities.browserVersion} ${app} ${target}`;
