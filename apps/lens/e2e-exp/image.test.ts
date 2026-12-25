@@ -134,7 +134,7 @@ for (const app of apps) {
       const gecko = spawn("geckodriver", ["--allow-system-access", "-p", String(port)], { stdio: "ignore" });
       await sleep(1500);
       const wd = async (method: string, url: string, body?: unknown) => {
-        const res = await fetch(`http://127.0.0.1:${port}${url}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+        const res = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
         const { value } = (await res.json()) as { value: any };
         if (!res.ok) throw new Error(`${url}: ${value.error} ${value.message}`);
         return value;
