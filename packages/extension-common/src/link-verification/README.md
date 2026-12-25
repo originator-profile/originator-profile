@@ -129,7 +129,8 @@ setupBackground({
 2. Service Worker がリンクのあるタブに検証待ち状態を紐付ける。リンクが新規タブを
    開いたら (`chrome.webNavigation.onCreatedNavigationTarget`)、その新規タブにも渡す。
    どちらの通知が先に届いても、同じタブの同じフレームのものどうしを対応付ける。
-   新規タブを開いたリンクが元タブも遷移させたときは、両方のタブを検証する
+   新規タブを開いたリンクが元タブも遷移させたときは、両方のタブを検証する。クリックより
+   先に始まっていた元タブの遷移は、広告と無関係なので検証しない
 3. `chrome.webNavigation.onCompleted` で遷移先を検証する。アドレスバー入力・戻る/進む・
    リロードなど手動操作による遷移は `onCommitted` で検証待ちを解除する
 4. `matched` でなければ `chrome.scripting.executeScript` で警告ページへ差し替える

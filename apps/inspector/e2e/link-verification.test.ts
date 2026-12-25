@@ -224,6 +224,7 @@ test.describe("リンク検証", () => {
 });
 
 test.describe("リンクが新規タブを開くかの判定 (#517)", () => {
+  type Locator = import("@playwright/test").Locator;
   type Page = import("@playwright/test").Page;
 
   /** iframe 内の広告リンクを書き換える */
@@ -307,6 +308,69 @@ test.describe("リンクが新規タブを開くかの判定 (#517)", () => {
     });
     await Promise.all([context.waitForEvent("page"), link.click()]);
     await waitForWarningPage(page);
+  });
+
+  test.describe("元タブが広告と無関係なページを読み込んでいる途中 (#686)", () => {
+    const UNRELATED = "http://localhost:8080/examples/mismatch-dest.html";
+
+    /** 読み込みの遅いリンクを押し、読み込んでいる途中で広告をクリックする */
+    const clickAdWhileLoading = async (page: Page, ad: Locator) => {
+      await ad.scrollIntoViewIfNeeded();
+      const box = await ad.boundingBox();
+      if (!box) throw new Error("広告のリンクが表示されているはず");
+      const requested = page.waitForRequest(UNRELATED);
+      await page.route(UNRELATED, async (route) => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 3_000);
+        });
+        // NOTE: 別の遷移で取り消された要求には応答できない
+        await route.continue().catch(() => {});
+      });
+      await page.evaluate((url) => {
+        const a = document.createElement("a");
+        a.href = url;
+        document.body.append(a);
+        a.click();
+      }, UNRELATED);
+      await requested;
+      // NOTE: locator.click() は、ページの遷移が終わるまでクリックしない
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+
+    test("新規タブで開く広告をクリックしても、元タブに Warning が表示されない", async ({
+      context,
+      page,
+    }) => {
+      const link = await rewriteAdLink(page, 4, {
+        href: DESTINATION,
+        target: "_blank",
+      });
+      const [newPage] = await Promise.all([
+        context.waitForEvent("page"),
+        clickAdWhileLoading(page, link),
+      ]);
+      await waitForWarningPage(newPage);
+      await page.waitForURL(UNRELATED);
+      // 遅れて Warning が表示されないことを確かめる
+      await page.waitForTimeout(3000);
+      expect(page.url()).toBe(UNRELATED);
+    });
+
+    test("元タブも遷移する広告をクリックすると、元タブにも Warning が表示される", async ({
+      context,
+      page,
+    }) => {
+      const link = await rewriteAdLink(page, 4, {
+        href: DESTINATION,
+        target: "_top",
+        onclick: "window.open('about:blank')",
+      });
+      await Promise.all([
+        context.waitForEvent("page"),
+        clickAdWhileLoading(page, link),
+      ]);
+      await waitForWarningPage(page);
+    });
   });
 
   test("修飾キーで新規タブに開いても Warning が表示される", async ({

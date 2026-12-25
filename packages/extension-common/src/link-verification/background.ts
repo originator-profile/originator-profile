@@ -6,6 +6,7 @@ import {
 } from "./handlers";
 import {
   ensureStateLoaded,
+  navigationStartedAt,
   newTabMatcher,
   pendingOpIdVerification,
   verificationCache,
@@ -26,6 +27,7 @@ export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
   // タブが閉じられたとき、メモリリーク防止のために状態をクリーンアップ
   chrome.tabs.onRemoved.addListener(async (tabId) => {
     await ensureStateLoaded();
+    navigationStartedAt.delete(tabId);
     pendingOpIdVerification.delete(tabId);
     verificationResults.delete(tabId);
     verificationCache.delete(tabId);
@@ -89,6 +91,7 @@ export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
           expectedOperator: data.expectedOperator,
         },
         sourceUrl: sender.tab.url,
+        occurredAt: data.occurredAt,
       });
     }
   });
@@ -107,7 +110,7 @@ export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
   chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
     await ensureStateLoaded();
     if (details.frameId !== 0) return;
-    handleNavigationStarted(details.tabId);
+    handleNavigationStarted(details.tabId, details.timeStamp);
   });
 
   chrome.webNavigation.onCommitted.addListener(async (details) => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createLinkVerificationHandlers } from "./handlers";
 import {
+  navigationStartedAt,
   newTabMatcher,
   pendingOpIdVerification,
   verificationCache,
@@ -36,20 +37,25 @@ afterEach(() => {
     verificationResults.delete(tabId);
     verificationCache.delete(tabId);
     newTabMatcher.forget(tabId);
+    navigationStartedAt.delete(tabId);
   }
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-const click = (id: string, frameId = FRAME) => {
+const click = (id: string, frameId = FRAME, occurredAt = Date.now()) => {
   handlers.handleAdClicked({
     tabId: SOURCE_TAB,
     frameId,
     context: context(id),
     sourceUrl: "https://media.example.com/",
+    occurredAt,
   });
 };
+
+const startNavigation = () =>
+  handlers.handleNavigationStarted(SOURCE_TAB, Date.now());
 
 const open = (frameId = FRAME) => {
   handlers.handleTabOpened({
@@ -107,17 +113,17 @@ describe("元タブの遷移の開始", () => {
   test("クリックの直後なら、検証情報を保つ", () => {
     click("dns:a.example.com");
     vi.advanceTimersByTime(100);
-    handlers.handleNavigationStarted(SOURCE_TAB);
+    startNavigation();
     // 遷移先が時間をかけて転送しても保つ
     vi.advanceTimersByTime(60_000);
-    handlers.handleNavigationStarted(SOURCE_TAB);
+    startNavigation();
     expect(pendingId(SOURCE_TAB)).toBe("dns:a.example.com");
   });
 
   test("クリックから時間が経っていれば、検証情報を捨てる", () => {
     click("dns:a.example.com");
     vi.advanceTimersByTime(60_000);
-    handlers.handleNavigationStarted(SOURCE_TAB);
+    startNavigation();
     expect(pendingId(SOURCE_TAB)).toBeUndefined();
   });
 
@@ -127,7 +133,7 @@ describe("元タブの遷移の開始", () => {
   ])("新規タブも開いたクリックの直後なら、元タブも検証する (%s)", (_, act) => {
     act();
     vi.advanceTimersByTime(100);
-    handlers.handleNavigationStarted(SOURCE_TAB);
+    startNavigation();
     expect(pendingOpIdVerification.get(SOURCE_TAB)).toEqual({
       expectedOperator: { id: "dns:a.example.com" },
       sourceUrl: "https://media.example.com/",
@@ -138,19 +144,45 @@ describe("元タブの遷移の開始", () => {
     click("dns:a.example.com");
     open();
     vi.advanceTimersByTime(2_000);
-    handlers.handleNavigationStarted(SOURCE_TAB);
+    startNavigation();
     expect(pendingId(SOURCE_TAB)).toBeUndefined();
     expect(pendingId(NEW_TAB)).toBe("dns:a.example.com");
   });
 
   test("クリックの通知より先に始まった遷移も、確定したら検証する", () => {
+    const occurredAt = Date.now();
+    vi.advanceTimersByTime(10);
     open();
-    handlers.handleNavigationStarted(SOURCE_TAB);
-    click("dns:a.example.com");
+    startNavigation();
+    vi.advanceTimersByTime(10);
+    click("dns:a.example.com", FRAME, occurredAt);
     handlers.handleNavigationCommitted(SOURCE_TAB);
     expect(
       pendingOpIdVerification.get(SOURCE_TAB)?.openedNewTab,
     ).toBeUndefined();
+    expect(pendingId(SOURCE_TAB)).toBe("dns:a.example.com");
+  });
+
+  test.each([
+    ["クリックの通知が先", () => (click("dns:a.example.com"), open())],
+    ["新規タブの通知が先", () => (open(), click("dns:a.example.com"))],
+  ])("クリックより先に始まった遷移は検証しない (%s)", (_, act) => {
+    startNavigation();
+    vi.advanceTimersByTime(500);
+    act();
+    handlers.handleNavigationCommitted(SOURCE_TAB);
+    expect(pendingId(SOURCE_TAB)).toBeUndefined();
+    expect(pendingId(NEW_TAB)).toBe("dns:a.example.com");
+  });
+
+  test("別の遷移の途中でも、クリックの後に始まった遷移は検証する", () => {
+    startNavigation();
+    vi.advanceTimersByTime(500);
+    click("dns:a.example.com");
+    open();
+    vi.advanceTimersByTime(10);
+    startNavigation();
+    handlers.handleNavigationCommitted(SOURCE_TAB);
     expect(pendingId(SOURCE_TAB)).toBe("dns:a.example.com");
   });
 });
