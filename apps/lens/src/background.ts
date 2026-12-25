@@ -14,7 +14,13 @@ setupBackground({
 });
 setupLauncher();
 
-if (opensInPopup()) void chrome.action.setPopup({ popup: "index.html" });
+if (opensInPopup()) {
+  void chrome.action
+    .setPopup({ popup: "index.html" })
+    .catch((error: unknown) => {
+      console.warn("Failed to set the popup:", error);
+    });
+}
 
 // サブフレームでの位置の計測を、それぞれのフレームの content script に中継する
 lensOverlayMessenger.onMessage("locateTargets", async ({ data, sender }) => {
