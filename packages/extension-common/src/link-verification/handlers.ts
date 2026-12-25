@@ -2,6 +2,7 @@ import { isExpired } from "@originator-profile/core";
 import { buildWarningSearchParams } from "../utils/warning-params";
 import { CLICK_EFFECT_MS } from "./new-tab-matcher";
 import {
+  navigationStartedAt,
   newTabMatcher,
   pendingOpIdVerification,
   verificationCache,
@@ -154,8 +155,9 @@ export function createLinkVerificationHandlers(
     frameId,
     context,
     sourceUrl,
+    occurredAt,
   }: HandleAdClickedParams) => {
-    const click = { ...context, sourceUrl, clickedAt: Date.now() };
+    const click = { ...context, sourceUrl, occurredAt, clickedAt: Date.now() };
     const newTabIds = newTabMatcher.clicked(tabId, frameId, click);
     pendingOpIdVerification.set(tabId, {
       ...click,
@@ -186,11 +188,13 @@ export function createLinkVerificationHandlers(
   /**
    * 何も開かなかった広告クリックの検証情報を、時間が経った後の無関係な遷移に使わない
    * @param tabId - 遷移が始まったタブID
+   * @param startedAt - 遷移が始まった時刻
    */
-  const handleNavigationStarted = (tabId: number) => {
+  const handleNavigationStarted = (tabId: number, startedAt: number) => {
+    navigationStartedAt.set(tabId, startedAt);
     const pending = pendingOpIdVerification.get(tabId);
     if (pending?.clickedAt === undefined) return;
-    const { clickedAt, openedNewTab, ...rest } = pending;
+    const { clickedAt, occurredAt: _, openedNewTab, ...rest } = pending;
     const limit = openedNewTab ? SOURCE_TAB_EFFECT_MS : CLICK_EFFECT_MS;
     if (Date.now() - clickedAt > limit) {
       pendingOpIdVerification.delete(tabId);
@@ -202,13 +206,19 @@ export function createLinkVerificationHandlers(
 
   /**
    * クリックの通知より先に始まっていた元タブの遷移を、検証の対象にする
+   *
+   * クリックそのものより先に始まっていれば、広告と無関係な遷移なので対象にしない。
    * @param tabId - 遷移が確定したタブID
    */
   const handleNavigationCommitted = (tabId: number) => {
     const pending = pendingOpIdVerification.get(tabId);
     if (!pending?.openedNewTab) return;
-    const { clickedAt: _, openedNewTab: __, ...rest } = pending;
-    pendingOpIdVerification.set(tabId, rest);
+    const { clickedAt: _, occurredAt = 0, openedNewTab: __, ...rest } = pending;
+    if ((navigationStartedAt.get(tabId) ?? 0) < occurredAt) {
+      pendingOpIdVerification.delete(tabId);
+    } else {
+      pendingOpIdVerification.set(tabId, rest);
+    }
   };
 
   return {

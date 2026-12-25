@@ -63,6 +63,8 @@ export interface HandleAdClickedParams {
   context: VerificationContext;
   /** 広告元ページのURL */
   sourceUrl?: string;
+  /** クリックした時刻 */
+  occurredAt: number;
 }
 
 /** 新規タブが開いたことのハンドラの引数 */
@@ -118,6 +120,8 @@ export interface PendingVerificationData extends VerificationContext {
   isNewTab?: boolean;
   /** クリックの通知が届いた時刻。元タブで遷移が始まるのを待つあいだだけ持つ */
   clickedAt?: number;
+  /** クリックした時刻。通知が届くまでに始まった遷移があるため、clickedAt とは別に持つ */
+  occurredAt?: number;
   /** 同じクリックが新規タブも開いたか。clickedAt と同じあいだだけ持つ */
   openedNewTab?: boolean;
 }

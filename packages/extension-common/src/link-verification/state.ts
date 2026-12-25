@@ -36,5 +36,12 @@ export const ensureStateLoaded = (): Promise<void> => {
 
 export const newTabMatcher = new NewTabMatcher<PendingVerificationData>();
 
+/**
+ * タブの遷移が始まった時刻
+ *
+ * NOTE: 永続化しない。Service Worker が停止して失うのは、クリックよりずっと前に始まった遷移である
+ */
+export const navigationStartedAt = new Map<number, number>();
+
 // handleVerification の二重実行を防止するガード
 export const verificationInProgress = new Set<number>();

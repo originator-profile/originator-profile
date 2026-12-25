@@ -7,6 +7,8 @@ type LinkVerificationProtocolMap = {
     source?: OrgRef;
     /** targetopid が表明する、期待される運営者 */
     expectedOperator: OrgRef;
+    /** クリックした時刻 (UNIX エポックからのミリ秒) */
+    occurredAt: number;
   }): void;
   getVerificationResult(tabId: number): LinkVerificationResult;
 };

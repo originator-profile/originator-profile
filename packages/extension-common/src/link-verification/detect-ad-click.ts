@@ -120,7 +120,7 @@ export function setupAdClickDetection() {
     });
   }
 
-  const sendAdClicked = (opMeta: OpMeta) => {
+  const sendAdClicked = (opMeta: OpMeta, e: Event) => {
     void linkVerificationMessenger.sendMessage("adClicked", {
       source: cachedContext?.source,
       // NOTE: 先読みが間に合っていなくても照合はできるよう、OP ID はクリック時の
@@ -129,6 +129,8 @@ export function setupAdClickDetection() {
         id: opMeta.targetopid,
         name: cachedContext?.expectedOperator.name,
       },
+      // NOTE: 他のリスナーの処理が長引いても、クリックした時点の時刻にする
+      occurredAt: Date.now() - (performance.now() - e.timeStamp),
     });
   };
 
@@ -137,7 +139,7 @@ export function setupAdClickDetection() {
     if (!anchor) return;
     const opMeta = fetchOpMeta(document);
     if (!opMeta) return;
-    sendAdClicked(opMeta);
+    sendAdClicked(opMeta, e);
   };
 
   const handleSpaceKey = (e: KeyboardEvent) => {
@@ -154,7 +156,7 @@ export function setupAdClickDetection() {
     if (isButtonOrInput) {
       const opMeta = fetchOpMeta(document);
       if (opMeta) {
-        sendAdClicked(opMeta);
+        sendAdClicked(opMeta, e);
       }
     }
   };
