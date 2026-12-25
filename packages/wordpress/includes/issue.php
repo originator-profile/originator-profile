@@ -69,6 +69,7 @@ use const Profile\Delivery\BLOCKED_META;
 
 require_once __DIR__ . '/media-ca.php';
 use function Profile\MediaCa\issue_post_media_cas;
+use function Profile\MediaCa\is_enabled as is_media_ca_enabled;
 
 /** 投稿への署名処理の初期化
  * transition_post_status について
@@ -104,7 +105,7 @@ function sign_post( string $new_status, string $old_status, \WP_Post $post ) {
  *
  * @param \WP_Post $post 投稿オブジェクト.
  * @param bool     $only_missing 既存 CAS がある場合は発行をスキップするか.
- * @return array{status: 'success'|'skipped'|'failed', message: string, warning?: string} 発行結果. 発行に成功しても署名対象から外した動画があれば warning を含む.
+ * @return array{status: 'success'|'skipped'|'failed', message: string, warning?: string} 発行結果. 発行に成功しても、署名対象から外した動画や発行できなかった単体の CA があれば warning を含む.
  */
 function issue_post( \WP_Post $post, bool $only_missing = false ): array {
 	// 通常発行と一括発行を、同じ記事単位のロックで直列化する。
@@ -337,7 +338,18 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 			\delete_post_meta( $post->ID, BLOCKED_META, $blocked_token );
 		}
 
-		$warning = '';
+		$oversized_warning = $oversized_videos ? 'サイズの上限を超えた動画を、署名の対象に含めていません：' . implode( '、', array_map( '\Profile\Issue\describe_oversized_video', $oversized_videos ) ) : '';
+		$success_result    = static function ( string $media_warning = '' ) use ( $oversized_warning ): array {
+			$warning = $media_warning . $oversized_warning;
+			$result  = array(
+				'status'  => 'success',
+				'message' => 'CAを発行しました。',
+			);
+			return '' === $warning ? $result : $result + array( 'warning' => $warning );
+		};
+
+		// 記事の CA は保存して配信を再開したため、単体の CA の処理中に PHP が強制終了しても、記事の CA が未完了とは表示しないよう先に記録する.
+		record_result( $post->ID, $success_result( is_media_ca_enabled() ? '画像・動画の単体のCAの発行が完了していません。この記事を更新すると、あらためて発行します。' : '' ) );
 
 		// 画像・動画の単体の CA の失敗では、発行・配信を始めた記事の CA を失敗扱いにしない.
 		try {
@@ -346,21 +358,7 @@ function sign_published_post( \WP_Post $post, bool $only_missing = false ): arra
 			debug( "Post ID {$post->ID}: media CA issuance failed with an unexpected error: " . $error->getMessage() );
 			$media_failed = -1;
 		}
-		if ( 0 !== $media_failed ) {
-			$warning .= '画像・動画の単体のCAの一部を発行できませんでした。';
-		}
-		if ( $oversized_videos ) {
-			$warning .= 'サイズの上限を超えた動画を、署名の対象に含めていません：' . implode( '、', array_map( '\Profile\Issue\describe_oversized_video', $oversized_videos ) );
-		}
-
-		$result = array(
-			'status'  => 'success',
-			'message' => 'CAを発行しました。',
-		);
-		if ( '' !== $warning ) {
-			$result['warning'] = $warning;
-		}
-		return $result;
+		return $success_result( 0 === $media_failed ? '' : '画像・動画の単体のCAの一部を発行できませんでした。この記事を更新すると、あらためて発行します。' );
 	} catch ( \Throwable $error ) {
 		debug( "Post ID {$post->ID}: CA issuance failed with an unexpected error: " . $error->getMessage() );
 		return array(

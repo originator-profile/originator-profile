@@ -93,9 +93,13 @@ function can_deliver( \WP_Post $post ): bool {
 /**
  * 配信可能なページのCAだけを返す。
  *
+ * 記事の CA の target に含めた画像・動画の単体の CA があれば加える。
+ *
+ * @link https://docs.originator-profile.org/ja/opb/content-attestation-set/
+ *
  * @param int $post_id 記事ID。
  * @param int $page ページ番号。
- * @return array<string> CA一覧。配信不可なら空配列。
+ * @return list<string|array{main: true, attestation: string}> CA一覧。配信不可なら空配列。
  */
 function get_cas( int $post_id, int $page ): array {
 	$post = \get_post( $post_id );
@@ -112,8 +116,18 @@ function get_cas( int $post_id, int $page ): array {
 			return array();
 		}
 	}
-	// 記事の CA の target に含めた画像・動画の単体の CA を加える.
-	return array_merge( array_values( $cas ), page_media_cas( $cas ) );
+
+	$media_cas = page_media_cas( $cas );
+	if ( empty( $media_cas ) ) {
+		return $cas;
+	}
+	// 拡張機能は、CA が記事の CA 1 つだけなら主コンテンツとみなす。単体の CA を加えるとみなされなくなるため、main で明示する.
+	$cas    = array_values( $cas );
+	$cas[0] = array(
+		'main'        => true,
+		'attestation' => $cas[0],
+	);
+	return array_merge( $cas, $media_cas );
 }
 
 /**

@@ -24,6 +24,7 @@ final class Media_Ca extends TestCase {
 		$this->assertNull( attachment_id_from_css_selector( 'video.wp-image-1' ) );
 		$this->assertNull( attachment_id_from_css_selector( 'img.wp-video-1' ) );
 		$this->assertNull( attachment_id_from_css_selector( 'img.wp-image-0' ) );
+		$this->assertNull( attachment_id_from_css_selector( 'img.wp-image-01' ) );
 		$this->assertNull( attachment_id_from_css_selector( 'img.wp-image-1, img.wp-image-2' ) );
 		$this->assertNull( attachment_id_from_css_selector( 'div img.wp-image-1' ) );
 		$this->assertNull( attachment_id_from_css_selector( 'img.wp-image-abc' ) );

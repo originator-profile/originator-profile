@@ -16,6 +16,7 @@ use const Profile\MediaCa\CAS_META;
 use const Profile\MediaCa\DIGEST_META;
 use const Profile\MediaCa\EXCLUDED_META;
 use const Profile\MediaCa\EXCLUDED_FIELD;
+use const Profile\IssueStatus\FAILURE_META;
 
 function profile_media_assert( bool $condition, string $message ): void {
 	if ( ! $condition ) {
@@ -44,6 +45,8 @@ $fixture_post_id = 0;
 $enabled         = '0';
 $requests        = array();
 $fail_media      = false;
+$delete_error    = null;
+$status_on_media = null;
 $next_exp        = time() + YEAR_IN_SECONDS;
 $filters         = array();
 $options         = array(
@@ -66,7 +69,7 @@ $filters['upload_dir']                                      = static function ( 
 	return $uploads;
 };
 // CA サーバーの代わりに、受け取った未署名 CA に CA ID と有効期限を付けた JWT を返す.
-$filters['pre_http_request'] = static function ( $preempt, array $args, string $url ) use ( &$requests, &$fail_media, &$next_exp ) {
+$filters['pre_http_request'] = static function ( $preempt, array $args, string $url ) use ( &$requests, &$fail_media, &$delete_error, &$status_on_media, &$fixture_post_id, &$next_exp ) {
 	$body       = isset( $args['body'] ) ? json_decode( $args['body'], true ) : null;
 	$requests[] = array(
 		'method' => $args['method'],
@@ -74,14 +77,23 @@ $filters['pre_http_request'] = static function ( $preempt, array $args, string $
 		'body'   => $body,
 	);
 	if ( 'DELETE' === $args['method'] ) {
+		if ( 0 === $delete_error ) {
+			return new WP_Error( 'http_request_failed', 'Connection timed out' );
+		}
 		return array(
 			'headers'  => array(),
 			'body'     => '',
-			'response' => array( 'code' => 204 ),
+			'response' => array( 'code' => $delete_error ?? 204 ),
 			'cookies'  => array(),
 		);
 	}
 	$type = $body['credentialSubject']['type'] ?? null;
+	if ( in_array( $type, array( 'Image', 'Video' ), true ) ) {
+		$status_on_media = array(
+			'failure' => get_post_meta( $fixture_post_id, FAILURE_META, true ),
+			'notice'  => \Profile\IssueStatus\get_notice( $fixture_post_id, true ),
+		);
+	}
 	if ( $fail_media && in_array( $type, array( 'Image', 'Video' ), true ) ) {
 		return array(
 			'headers'  => array(),
@@ -121,10 +133,30 @@ $media_post  = static function ( string $type ) use ( $media_posts ): ?array {
 	}
 	return null;
 };
-$payload     = static fn ( string $jwt ) => \Profile\Issue\jwt_payload( $jwt );
-$stored_jwt  = static fn ( int $id ) => get_post_meta( $id, CAS_META, true )[0] ?? '';
+$deleted_ids = static function () use ( &$requests ): array {
+	$ids = array();
+	foreach ( $requests as $request ) {
+		if ( 'DELETE' === $request['method'] ) {
+			$ids[] = substr( $request['url'], strrpos( $request['url'], '/' ) + 1 );
+		}
+	}
+	return $ids;
+};
+// 記事の CA だけなら文字列のまま、単体の CA を加えるときは記事の CA を main として配信する.
+$with_main  = static fn ( array $article_cas, array ...$media_cas ) => array_merge(
+	array(
+		array(
+			'main'        => true,
+			'attestation' => $article_cas[0],
+		),
+	),
+	...$media_cas
+);
+$payload    = static fn ( string $jwt ) => \Profile\Issue\jwt_payload( $jwt );
+$stored_jwt = static fn ( int $id ) => get_post_meta( $id, CAS_META, true )[0] ?? '';
 
 try {
+	profile_media_assert( array() === \Profile\MediaCa\pending_deletions(), 'Pending media CA deletions must be empty before the checks.' );
 	$admins = get_users(
 		array(
 			'role'   => 'administrator',
@@ -166,7 +198,7 @@ try {
 		array(
 			'post_mime_type' => 'video/mp4',
 			'post_title'     => '',
-			'post_content'   => 'Video <b>説明</b> &amp; more',
+			'post_content'   => 'Video <b>説明</b> &amp; &lt;more&gt;',
 			'post_status'    => 'inherit',
 		),
 		$video_file,
@@ -220,7 +252,7 @@ try {
 	profile_media_assert( array( $article_targets[0] ) === $image_uca['target'], 'The Image CA target should equal the article CA target.' );
 	profile_media_assert( in_array( 'https://originator-profile.org/ns/cip/v1', $image_uca['@context'], true ), 'The media CA should use the CIP context.' );
 	profile_media_assert( 'profile-media.mp4' === $video_uca['credentialSubject']['name'], 'The video name should fall back to the file name.' );
-	profile_media_assert( 'Video 説明 & more' === $video_uca['credentialSubject']['description'], 'The video description should be plain text.' );
+	profile_media_assert( 'Video 説明 & <more>' === $video_uca['credentialSubject']['description'], 'The video description should be plain text without losing escaped angle brackets.' );
 	profile_media_assert( 'video/mp4' === $video_uca['credentialSubject']['encodingFormat'], 'The video encoding format should be the MIME type.' );
 	profile_media_assert( array( $article_targets[1] ) === $video_uca['target'], 'The Video CA target should equal the article CA target.' );
 	profile_media_assert( "video.wp-video-{$video_id}" === $video_uca['target'][0]['cssSelector'], 'The Video CA should select the video element.' );
@@ -229,7 +261,12 @@ try {
 	$image_cas   = get_post_meta( $image_id, CAS_META, true );
 	$video_cas   = get_post_meta( $video_id, CAS_META, true );
 	profile_media_assert( is_array( $image_cas ) && is_array( $video_cas ) && '' !== get_post_meta( $image_id, DIGEST_META, true ), 'Media CAs were not stored.' );
-	profile_media_assert( array_merge( $article_cas, $image_cas, $video_cas ) === \Profile\Delivery\get_cas( $fixture_post_id, 1 ), 'The page CAS should contain the article CA and both media CAs.' );
+	profile_media_assert( $with_main( $article_cas, $image_cas, $video_cas ) === \Profile\Delivery\get_cas( $fixture_post_id, 1 ), 'The page CAS should contain the article CA as the main content and both media CAs.' );
+
+	// 単体の CA の処理中に PHP が強制終了しても、記事の CA が未完了とは表示しない.
+	profile_media_assert( '' === $status_on_media['failure'], 'The article CA should not be shown as incomplete while media CAs are being issued.' );
+	profile_media_assert( 'warning' === $status_on_media['notice']['type'] && str_contains( $status_on_media['notice']['message'], '画像・動画の単体のCAの発行が完了していません' ), 'An interrupted media CA issuance should be shown as a warning.' );
+	profile_media_assert( null === \Profile\IssueStatus\get_notice( $fixture_post_id, true ), 'The warning should be cleared after all media CAs are issued.' );
 
 	// 内容が同じで有効期限が十分に残っている単体の CA は、再発行しない.
 	$requests = array();
@@ -297,10 +334,10 @@ try {
 	profile_media_assert( 1 === count( $requests ) && 'DELETE' === $requests[0]['method'] && str_ends_with( $requests[0]['url'], '/ca/' . $image_ca_id ), 'The excluded media CA should be deleted from the CA server.' );
 	profile_media_assert( '' === get_post_meta( $image_id, CAS_META, true ), 'The excluded media CA should be removed.' );
 	$article_cas = get_post_meta( $fixture_post_id, '_profile_post_cas', true )[0];
-	profile_media_assert( array_merge( $article_cas, get_post_meta( $video_id, CAS_META, true ) ) === \Profile\Delivery\get_cas( $fixture_post_id, 1 ), 'An excluded media CA should not be delivered.' );
+	profile_media_assert( $with_main( $article_cas, get_post_meta( $video_id, CAS_META, true ) ) === \Profile\Delivery\get_cas( $fixture_post_id, 1 ), 'An excluded media CA should not be delivered.' );
 	$requests = array();
 	\Profile\Issue\issue_post( get_post( $fixture_post_id ) );
-	profile_media_assert( null === $media_post( 'Image' ), 'An excluded media CA should not be issued.' );
+	profile_media_assert( null === $media_post( 'Image' ) && array() === $deleted_ids(), 'An excluded media CA should not be issued or deleted again.' );
 	$fields = \Profile\MediaCa\attachment_fields_to_edit( array(), get_post( $image_id ) );
 	profile_media_assert( str_contains( $fields[ EXCLUDED_FIELD ]['html'], 'checked' ), 'The exclusion field should be checked.' );
 	\Profile\MediaCa\attachment_fields_to_save( array( 'ID' => $image_id ), array( EXCLUDED_FIELD => '0' ) );
@@ -312,11 +349,62 @@ try {
 	$fail_media = true;
 	$requests   = array();
 	$result     = \Profile\Issue\issue_post( get_post( $fixture_post_id ) );
-	profile_media_assert( 'success' === $result['status'] && '画像・動画の単体のCAの一部を発行できませんでした。' === ( $result['warning'] ?? null ), 'A media CA failure should be reported without failing the article.' );
+	profile_media_assert( 'success' === $result['status'] && str_contains( $result['warning'] ?? '', '画像・動画の単体のCAの一部を発行できませんでした' ), 'A media CA failure should be reported without failing the article.' );
 	$article_cas = get_post_meta( $fixture_post_id, '_profile_post_cas', true )[0];
-	profile_media_assert( array_slice( \Profile\Delivery\get_cas( $fixture_post_id, 1 ), 0, count( $article_cas ) ) === $article_cas, 'The article CA should be delivered after a media CA failure.' );
+	profile_media_assert( $with_main( $article_cas, get_post_meta( $video_id, CAS_META, true ) ) === \Profile\Delivery\get_cas( $fixture_post_id, 1 ), 'The article CA should be delivered after a media CA failure.' );
+	profile_media_assert( 'warning' === ( \Profile\IssueStatus\get_notice( $fixture_post_id, true )['type'] ?? null ), 'A media CA failure should be shown on the edit screen.' );
 	profile_media_assert( '' === get_post_meta( $image_id, CAS_META, true ), 'A failed media CA should not be stored.' );
 	$fail_media = false;
+
+	// CA サーバーに届かないときに除外すると、配信を止め、次に記事の CA を発行したときに削除を再試行する.
+	\Profile\Issue\issue_post( get_post( $fixture_post_id ) );
+	$image_ca_id  = $payload( $stored_jwt( $image_id ) )['credentialSubject']['id'];
+	$delete_error = 0;
+	$requests     = array();
+	\Profile\MediaCa\attachment_fields_to_save( array( 'ID' => $image_id ), array( EXCLUDED_FIELD => '1' ) );
+	profile_media_assert( array( $image_ca_id ) === $deleted_ids() && array( $image_ca_id ) === \Profile\MediaCa\pending_deletions(), 'A failed deletion should be recorded.' );
+	$article_cas = get_post_meta( $fixture_post_id, '_profile_post_cas', true )[0];
+	profile_media_assert( $with_main( $article_cas, get_post_meta( $video_id, CAS_META, true ) ) === \Profile\Delivery\get_cas( $fixture_post_id, 1 ), 'An excluded media CA should not be delivered even if the deletion failed.' );
+	$requests = array();
+	\Profile\Issue\issue_post( get_post( $fixture_post_id ) );
+	profile_media_assert( array( $image_ca_id ) === $deleted_ids() && array( $image_ca_id ) === \Profile\MediaCa\pending_deletions(), 'A deletion that failed again should stay recorded.' );
+	$delete_error = null;
+	$requests     = array();
+	$result       = \Profile\Issue\issue_post( get_post( $fixture_post_id ) );
+	profile_media_assert( 'success' === $result['status'] && array( $image_ca_id ) === $deleted_ids() && array() === \Profile\MediaCa\pending_deletions(), 'Republishing the article should retry the deletion.' );
+	$requests = array();
+	\Profile\Issue\issue_post( get_post( $fixture_post_id ) );
+	profile_media_assert( array() === $deleted_ids(), 'A completed deletion should not be retried.' );
+
+	// 発行中に除外した場合など、除外した添付ファイルに CA が残っていれば、次の発行で削除する.
+	update_post_meta( $image_id, CAS_META, $valid_image_cas );
+	$requests = array();
+	\Profile\Issue\issue_post( get_post( $fixture_post_id ) );
+	profile_media_assert( array( $payload( $valid_image_cas[0] )['credentialSubject']['id'] ) === $deleted_ids() && '' === get_post_meta( $image_id, CAS_META, true ), 'A media CA left on an excluded attachment should be deleted.' );
+	\Profile\MediaCa\attachment_fields_to_save( array( 'ID' => $image_id ), array( EXCLUDED_FIELD => '0' ) );
+
+	// CA サーバーに届かないときに添付ファイルを削除しても、設定を無効にした後の発行で削除を再試行する.
+	\Profile\Issue\issue_post( get_post( $fixture_post_id ) );
+	$image_ca_id  = $payload( $stored_jwt( $image_id ) )['credentialSubject']['id'];
+	$delete_error = 0;
+	wp_delete_attachment( $image_id, true );
+	$image_id = 0;
+	add_option( \Profile\MediaCa\pending_deletion_option( 'urn:uuid:other' ), 'urn:uuid:other', '', false );
+	profile_media_assert( array( $image_ca_id, 'urn:uuid:other' ) === \Profile\MediaCa\pending_deletions(), 'The CA ID should be kept after the attachment is deleted.' );
+	$requests = array();
+	\Profile\MediaCa\retry_pending_deletions();
+	profile_media_assert( array( $image_ca_id ) === $deleted_ids(), 'The retry should stop when the CA server is unreachable.' );
+	$delete_error = 500;
+	$requests     = array();
+	\Profile\MediaCa\retry_pending_deletions();
+	profile_media_assert( array( $image_ca_id, 'urn:uuid:other' ) === $deleted_ids() && 2 === count( \Profile\MediaCa\pending_deletions() ), 'An HTTP error should not stop the retry of other CAs.' );
+	$delete_error = 404;
+	$enabled      = '0';
+	$requests     = array();
+	\Profile\Issue\issue_post( get_post( $fixture_post_id ) );
+	profile_media_assert( array( $image_ca_id, 'urn:uuid:other' ) === $deleted_ids() && array() === \Profile\MediaCa\pending_deletions(), 'Missing CAs should be treated as deleted even while media CA is disabled.' );
+	$delete_error = null;
+	$enabled      = '1';
 
 	// 添付ファイルを削除すると、単体の CA を CA サーバーから削除する.
 	$video_ca_id = $payload( $stored_jwt( $video_id ) )['credentialSubject']['id'];
@@ -325,9 +413,11 @@ try {
 	$video_id = 0;
 	$deletes  = array_values( array_filter( $requests, static fn ( $request ) => 'DELETE' === $request['method'] ) );
 	profile_media_assert( 1 === count( $deletes ) && str_ends_with( $deletes[0]['url'], '/ca/' . $video_ca_id ), 'Deleting the attachment should delete the media CA.' );
+	profile_media_assert( array() === \Profile\MediaCa\pending_deletions(), 'A successful deletion should not be recorded.' );
 
-	WP_CLI::success( 'Media CA checks passed: disabled, issuance, unchanged skip, expiry reissue, attachment update, target mismatch, expiry, lock, exclusion, failure, deletion.' );
+	WP_CLI::success( 'Media CA checks passed: disabled, issuance, unchanged skip, expiry reissue, attachment update, target mismatch, expiry, lock, exclusion, failure, interruption, deletion, deletion retry.' );
 } finally {
+	$delete_error = null;
 	if ( $fixture_post_id && ! is_wp_error( $fixture_post_id ) ) {
 		wp_delete_post( $fixture_post_id, true );
 	}

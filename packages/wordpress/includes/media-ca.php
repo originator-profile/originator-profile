@@ -40,6 +40,14 @@ const DIGEST_META = '_profile_media_ca_digest';
 /** 単体の CA を発行しない添付ファイル ('1' で除外) */
 const EXCLUDED_META = '_profile_media_ca_excluded';
 
+/**
+ * CA サーバーからの削除が終わっていない単体の CA を記録するオプションの名前の接頭辞
+ *
+ * 添付ファイルを削除するとメタデータも消えるため、添付ファイルとは別に保存する。
+ * 同時に削除しても記録を失わないよう、CA ごとに 1 件のオプションにする。
+ */
+const PENDING_DELETION_OPTION_PREFIX = 'profile_ca_media_ca_deletion_';
+
 /** 添付ファイルの編集画面の除外フィールドの名前 */
 const EXCLUDED_FIELD = 'profile_media_ca_excluded';
 
@@ -211,6 +219,9 @@ function attachment_target( int $attachment_id ): ?array {
 /**
  * HTML を取り除いたプレーンテキスト
  *
+ * 実体参照はタグを除いた後に復号する。先に復号すると、`&lt;video&gt;` のように文字として書かれた「<video>」までタグとして除いてしまう。
+ * 結果は `<` や `>` を文字として含み得るため、HTML に出力する側でエスケープする。
+ *
  * @param mixed $value 値
  * @return string プレーンテキスト
  */
@@ -346,7 +357,14 @@ function with_media_lock( int $attachment_id, callable $callback ): mixed {
  */
 function issue_media_ca( int $attachment_id, ?array $target = null, ?int $min_expiry = null ): string {
 	$attachment = \get_post( $attachment_id );
-	if ( ! $attachment instanceof \WP_Post || 'attachment' !== $attachment->post_type || null === media_type( $attachment_id ) || is_excluded_media( $attachment_id ) ) {
+	if ( ! $attachment instanceof \WP_Post || 'attachment' !== $attachment->post_type || null === media_type( $attachment_id ) ) {
+		return 'skipped';
+	}
+	if ( is_excluded_media( $attachment_id ) ) {
+		// 発行中に除外した場合など、除外した後に保存された CA が残っていれば削除する.
+		if ( is_nonempty_ca_array( \get_post_meta( $attachment_id, CAS_META, true ) ) ) {
+			delete_media_ca( $attachment_id );
+		}
 		return 'skipped';
 	}
 
@@ -406,11 +424,16 @@ function issue_media_ca( int $attachment_id, ?array $target = null, ?int $min_ex
 /**
  * 記事の CA に含めた画像・動画の単体の CA を発行・更新する
  *
+ * 前回までに CA サーバーから削除できなかった単体の CA の削除も、あらためて試みる。
+ *
  * @param array $uca_list 記事の未署名 CA (list<\Profile\Uca\Uca>、ページごと)
  * @param array $post_cas 発行した記事の CAS (ページごと)
  * @return int 発行に失敗した数
  */
 function issue_post_media_cas( array $uca_list, array $post_cas ): int {
+	// 設定を無効にした後も、削除できていない CA を残さない.
+	retry_pending_deletions();
+
 	if ( ! is_enabled() ) {
 		return 0;
 	}
@@ -517,7 +540,7 @@ function deliverable_media_cas( int $attachment_id, array $target, int $now ): a
 /**
  * 添付ファイルの単体の CA を CA サーバーから削除する
  *
- * CA サーバーに存在しない (404) CA は削除済みとして扱う。
+ * 削除できなかった CA は記録しておき、次に記事の CA を発行したときに retry_pending_deletions() で再試行する。
  *
  * @param int $attachment_id 添付ファイル ID
  * @return bool 削除できた (または CA が無かった) 場合は true
@@ -525,32 +548,76 @@ function deliverable_media_cas( int $attachment_id, array $target, int $now ): a
 function delete_media_ca( int $attachment_id ): bool {
 	$cas  = \get_post_meta( $attachment_id, CAS_META, true );
 	$uuid = is_nonempty_ca_array( $cas ) ? extract_uuid_from_jwt( \array_values( $cas )[0] ) : false;
-	if ( false === $uuid ) {
-		\delete_post_meta( $attachment_id, CAS_META );
-		\delete_post_meta( $attachment_id, DIGEST_META );
-		return true;
+	if ( false !== $uuid ) {
+		// リクエストの途中で PHP が強制終了しても CA ID を失わないよう、送信前に記録する.
+		\add_option( pending_deletion_option( $uuid ), $uuid, '', false );
 	}
-
-	$admin_secret = \get_option( 'profile_ca_server_admin_secret' );
-	if ( ! \is_string( $admin_secret ) || '' === $admin_secret ) {
-		debug( "Attachment ID {$attachment_id}: missing CA server admin secret for media CA deletion" );
-		return false;
-	}
-
-	$result = request_ca( build_ca_endpoint( "/ca/{$uuid}" ), $admin_secret, 'DELETE' );
-	if ( \is_wp_error( $result ) && ! is_ca_not_found( $result ) ) {
-		debug( "Attachment ID {$attachment_id}: failed to delete the media CA {$uuid}" );
-		return false;
-	}
-
 	\delete_post_meta( $attachment_id, CAS_META );
 	\delete_post_meta( $attachment_id, DIGEST_META );
-	debug( "Attachment ID {$attachment_id}: deleted the media CA {$uuid}" );
+
+	return false === $uuid || ! \is_wp_error( request_media_ca_deletion( $uuid ) );
+}
+
+/**
+ * CA サーバーからの削除が終わっていない CA を記録するオプションの名前
+ *
+ * @param string $uuid CA ID
+ * @return string オプションの名前
+ */
+function pending_deletion_option( string $uuid ): string {
+	return PENDING_DELETION_OPTION_PREFIX . \hash( 'sha256', $uuid );
+}
+
+/**
+ * CA サーバーからの削除が終わっていない CA ID の一覧
+ *
+ * @return list<string> CA ID の一覧 (記録した順)
+ */
+function pending_deletions(): array {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- 名前の接頭辞でオプションを検索する API が無い。別の処理の記録も読むため、キャッシュしない。
+	return $wpdb->get_col( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id", $wpdb->esc_like( PENDING_DELETION_OPTION_PREFIX ) . '%' ) );
+}
+
+/**
+ * 単体の CA の削除を CA サーバーに要求し、削除できたら記録を消す
+ *
+ * CA サーバーに存在しない (404) CA は削除済みとして扱う。
+ *
+ * @param string $uuid CA ID
+ * @return bool|\WP_Error 削除できた場合は true、できなかった場合は \WP_Error
+ */
+function request_media_ca_deletion( string $uuid ): bool|\WP_Error {
+	$admin_secret = \get_option( 'profile_ca_server_admin_secret' );
+	$result       = \is_string( $admin_secret ) && '' !== $admin_secret
+		? request_ca( build_ca_endpoint( "/ca/{$uuid}" ), $admin_secret, 'DELETE' )
+		: new \WP_Error( 'ca_missing_admin_secret', 'Missing CA server admin secret for media CA deletion.' );
+	if ( \is_wp_error( $result ) && ! is_ca_not_found( $result ) ) {
+		debug( "Failed to delete the media CA {$uuid}; it will be retried after the next article CA issuance: " . $result->get_error_message() );
+		return $result;
+	}
+
+	\delete_option( pending_deletion_option( $uuid ) );
+	debug( "Deleted the media CA {$uuid}" );
 	return true;
+}
+
+/** CA サーバーから削除できなかった単体の CA の削除を再試行する */
+function retry_pending_deletions(): void {
+	foreach ( pending_deletions() as $uuid ) {
+		$result = request_media_ca_deletion( $uuid );
+		// HTTP の応答が無ければ、残りもタイムアウトまで待つことになるため、次の機会に回す.
+		if ( \is_wp_error( $result ) && ! isset( ( (array) $result->get_error_data() )['status'] ) ) {
+			return;
+		}
+	}
 }
 
 /**
  * 添付ファイルのタイトルや説明を変更したとき、発行済みの単体の CA を更新する
+ *
+ * 掲載している記事の CA の有効期限は、ここでは確認しない。更新した CA の有効期限は発行時点から数え直され、
+ * 内容が同じで更新しなかった場合も、次に記事の CA を発行するときに確認するため。
  *
  * @param int $attachment_id 添付ファイル ID
  */
@@ -608,7 +675,7 @@ function attachment_fields_to_edit( array $fields, \WP_Post $post ): array {
 /**
  * 添付ファイルの単体の CA の除外を保存する
  *
- * 除外した場合は、発行済みの単体の CA を CA サーバーから削除する。
+ * 除外した場合は、発行済みの単体の CA を CA サーバーから削除する。削除できなくても、除外した時点で配信を止める。
  *
  * @param array $post 添付ファイルの投稿データ
  * @param array $attachment 送信されたフィールド
@@ -619,7 +686,7 @@ function attachment_fields_to_save( array $post, array $attachment ): array {
 		return $post;
 	}
 
-	$attachment_id = (int) ( $post['ID'] ?? $post['post_ID'] ?? 0 );
+	$attachment_id = (int) ( $post['ID'] ?? 0 );
 	if ( $attachment_id <= 0 || ! \current_user_can( 'edit_post', $attachment_id ) ) {
 		return $post;
 	}
