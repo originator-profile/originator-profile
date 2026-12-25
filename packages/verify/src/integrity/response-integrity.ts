@@ -49,10 +49,14 @@ function concat(chunks: ReadonlyArray<Uint8Array>, size: number): ArrayBuffer {
 
 /* oxlint-disable no-await-in-loop -- 本文は先頭から順に読み込んで計算する */
 
-/** 読み込み済みの `head` に続けて `reader` を最後まで読みながら、ハッシュ値を逐次計算する */
+/**
+ * 読み込み済みの `head` に続けて `reader` を最後まで読みながら、ハッシュ値を逐次計算する
+ *
+ * 計算し終えた分をメモリに残さないよう、`head` は先頭から取り除く。
+ */
 async function digestIncrementally(
   algs: ReadonlyArray<HashAlgorithm>,
-  head: ReadonlyArray<Uint8Array>,
+  head: Uint8Array[],
   reader: ReadableStreamDefaultReader<Uint8Array>,
 ): Promise<IntegrityMetadataSet> {
   const hashers = algs.map((alg) => ({ alg, hash: hashes[alg].create() }));
@@ -74,7 +78,9 @@ async function digestIncrementally(
     }
   };
 
-  for (const chunk of head) await update(chunk);
+  for (let chunk = head.shift(); chunk; chunk = head.shift()) {
+    await update(chunk);
+  }
 
   for (;;) {
     const { done, value } = await reader.read();
