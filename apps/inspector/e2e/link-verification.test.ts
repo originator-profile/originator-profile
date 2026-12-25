@@ -296,6 +296,19 @@ test.describe("リンクが新規タブを開くかの判定 (#517)", () => {
     });
   }
 
+  test("新規タブを開きながら元タブも遷移すると、元タブにも Warning が表示される", async ({
+    context,
+    page,
+  }) => {
+    const link = await rewriteAdLink(page, 2, {
+      href: DESTINATION,
+      target: "_top",
+      onclick: "window.open('about:blank')",
+    });
+    await Promise.all([context.waitForEvent("page"), link.click()]);
+    await waitForWarningPage(page);
+  });
+
   test("修飾キーで新規タブに開いても Warning が表示される", async ({
     context,
     page,

@@ -17,6 +17,7 @@ import type { LinkVerificationResult, WarningUrlBuilder } from "./types";
 export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
   const {
     handleAdClicked,
+    handleNavigationCommitted,
     handleNavigationStarted,
     handleTabOpened,
     handleVerification,
@@ -113,6 +114,7 @@ export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
     await ensureStateLoaded();
     if (details.frameId !== 0) return;
     newTabMatcher.forget(details.tabId);
+    handleNavigationCommitted(details.tabId);
 
     const isFromAddressBar =
       details.transitionQualifiers.includes("from_address_bar");
@@ -154,7 +156,8 @@ export function setupLinkVerification(buildWarningUrl: WarningUrlBuilder) {
     verificationResults.delete(details.tabId);
 
     const pending = pendingOpIdVerification.get(details.tabId);
-    if (pending) {
+    // NOTE: openedNewTab が残っていれば、クリックの前から読み込んでいた元ページの完了である
+    if (pending && !pending.openedNewTab) {
       if (
         pending.warnedUrl &&
         normalizeUrl(pending.warnedUrl) !== normalizeUrl(details.url)

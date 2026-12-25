@@ -118,6 +118,8 @@ export interface PendingVerificationData extends VerificationContext {
   isNewTab?: boolean;
   /** クリックの通知が届いた時刻。元タブで遷移が始まるのを待つあいだだけ持つ */
   clickedAt?: number;
+  /** 同じクリックが新規タブも開いたか。clickedAt と同じあいだだけ持つ */
+  openedNewTab?: boolean;
 }
 
 /** verificationCache に格納されるデータ */

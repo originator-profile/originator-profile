@@ -18,6 +18,13 @@ import type {
 } from "./types";
 import { getVerificationResult } from "./verification";
 
+/**
+ * 新規タブも開いたクリックの通知が届いてから、元タブの遷移が始まるまでの猶予（ミリ秒）
+ *
+ * NOTE: 元タブは遷移しないのが普通なので、その後の広告と無関係な遷移を検証しないよう短くする
+ */
+const SOURCE_TAB_EFFECT_MS = 1_000;
+
 /** リンク検証のハンドラを作る */
 export function createLinkVerificationHandlers(
   buildWarningUrl: WarningUrlBuilder,
@@ -138,8 +145,8 @@ export function createLinkVerificationHandlers(
   /**
    * 広告クリックを処理し、検証情報をタブに紐付ける
    *
-   * リンクが新規タブを開くかは、クリックの時点ではわからない。同一タブで遷移すると
-   * みなして元タブに紐付けておき、新規タブが開いたら {@link handleTabOpened} で移す。
+   * リンクが新規タブを開くかは、クリックの時点ではわからない。元タブに紐付けておき、
+   * 新規タブが開いたら {@link handleTabOpened} で新規タブにも渡す。
    * @param params - 広告クリック情報
    */
   const handleAdClicked = ({
@@ -150,12 +157,17 @@ export function createLinkVerificationHandlers(
   }: HandleAdClickedParams) => {
     const click = { ...context, sourceUrl, clickedAt: Date.now() };
     const newTabIds = newTabMatcher.clicked(tabId, frameId, click);
-    if (newTabIds.length === 0) pendingOpIdVerification.set(tabId, click);
+    pendingOpIdVerification.set(tabId, {
+      ...click,
+      ...(newTabIds.length > 0 && { openedNewTab: true }),
+    });
     for (const newTabId of newTabIds) handOver(click, newTabId);
   };
 
   /**
-   * 広告リンクから新規タブが開いたら、検証情報を元タブから新規タブに移す
+   * 広告リンクから新規タブが開いたら、検証情報を新規タブに渡す
+   *
+   * NOTE: 新規タブを開きながら元タブも遷移するリンクがあるため、元タブにも残す
    * @param params - 開いた新規タブの情報
    */
   const handleTabOpened = ({
@@ -165,9 +177,8 @@ export function createLinkVerificationHandlers(
   }: HandleTabOpenedParams) => {
     const click = newTabMatcher.opened(tabId, frameId, newTabId);
     if (!click) return;
-    // NOTE: 元タブに紐付いているのが、別の広告のクリックなら残す
     if (pendingOpIdVerification.get(tabId)?.clickedAt === click.clickedAt) {
-      pendingOpIdVerification.delete(tabId);
+      pendingOpIdVerification.set(tabId, { ...click, openedNewTab: true });
     }
     handOver(click, newTabId);
   };
@@ -179,8 +190,9 @@ export function createLinkVerificationHandlers(
   const handleNavigationStarted = (tabId: number) => {
     const pending = pendingOpIdVerification.get(tabId);
     if (pending?.clickedAt === undefined) return;
-    const { clickedAt, ...rest } = pending;
-    if (Date.now() - clickedAt > CLICK_EFFECT_MS) {
+    const { clickedAt, openedNewTab, ...rest } = pending;
+    const limit = openedNewTab ? SOURCE_TAB_EFFECT_MS : CLICK_EFFECT_MS;
+    if (Date.now() - clickedAt > limit) {
       pendingOpIdVerification.delete(tabId);
     } else {
       // NOTE: 広告の遷移先が時間をかけて転送しても検証できるよう、時刻は一度だけ見る
@@ -188,8 +200,20 @@ export function createLinkVerificationHandlers(
     }
   };
 
+  /**
+   * クリックの通知より先に始まっていた元タブの遷移を、検証の対象にする
+   * @param tabId - 遷移が確定したタブID
+   */
+  const handleNavigationCommitted = (tabId: number) => {
+    const pending = pendingOpIdVerification.get(tabId);
+    if (!pending?.openedNewTab) return;
+    const { clickedAt: _, openedNewTab: __, ...rest } = pending;
+    pendingOpIdVerification.set(tabId, rest);
+  };
+
   return {
     handleAdClicked,
+    handleNavigationCommitted,
     handleNavigationStarted,
     handleTabOpened,
     handleVerification,

@@ -72,9 +72,12 @@ describe("広告クリックの検証情報を紐付けるタブ", () => {
   test.each([
     ["クリックの通知が先", () => (click("dns:a.example.com"), open())],
     ["新規タブの通知が先", () => (open(), click("dns:a.example.com"))],
-  ])("新規タブが開いたら、新規タブだけに紐付ける (%s)", (_, act) => {
+  ])("新規タブが開いたら、新規タブにも渡す (%s)", (_, act) => {
     act();
-    expect(pendingId(SOURCE_TAB)).toBeUndefined();
+    expect(pendingOpIdVerification.get(SOURCE_TAB)).toMatchObject({
+      expectedOperator: { id: "dns:a.example.com" },
+      openedNewTab: true,
+    });
     expect(pendingOpIdVerification.get(NEW_TAB)).toEqual({
       expectedOperator: { id: "dns:a.example.com" },
       source: undefined,
@@ -116,6 +119,39 @@ describe("元タブの遷移の開始", () => {
     vi.advanceTimersByTime(60_000);
     handlers.handleNavigationStarted(SOURCE_TAB);
     expect(pendingId(SOURCE_TAB)).toBeUndefined();
+  });
+
+  test.each([
+    ["クリックの通知が先", () => (click("dns:a.example.com"), open())],
+    ["新規タブの通知が先", () => (open(), click("dns:a.example.com"))],
+  ])("新規タブも開いたクリックの直後なら、元タブも検証する (%s)", (_, act) => {
+    act();
+    vi.advanceTimersByTime(100);
+    handlers.handleNavigationStarted(SOURCE_TAB);
+    expect(pendingOpIdVerification.get(SOURCE_TAB)).toEqual({
+      expectedOperator: { id: "dns:a.example.com" },
+      sourceUrl: "https://media.example.com/",
+    });
+  });
+
+  test("新規タブも開いたクリックから時間が経っていれば、元タブは検証しない", () => {
+    click("dns:a.example.com");
+    open();
+    vi.advanceTimersByTime(2_000);
+    handlers.handleNavigationStarted(SOURCE_TAB);
+    expect(pendingId(SOURCE_TAB)).toBeUndefined();
+    expect(pendingId(NEW_TAB)).toBe("dns:a.example.com");
+  });
+
+  test("クリックの通知より先に始まった遷移も、確定したら検証する", () => {
+    open();
+    handlers.handleNavigationStarted(SOURCE_TAB);
+    click("dns:a.example.com");
+    handlers.handleNavigationCommitted(SOURCE_TAB);
+    expect(
+      pendingOpIdVerification.get(SOURCE_TAB)?.openedNewTab,
+    ).toBeUndefined();
+    expect(pendingId(SOURCE_TAB)).toBe("dns:a.example.com");
   });
 });
 
