@@ -1,0 +1,35 @@
+# 実験用。main には入れない (#682)
+name: exp-682
+on:
+  push:
+    branches: [tmp/682-firefox]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [main, fix/displayed-image-digest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          path: exp
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          ref: ${{ matrix.ref }}
+          path: src
+      - run: mv src/* src/.[!.]* . && cp -r exp/apps/lens/e2e-exp exp/apps/lens/playwright.exp.config.ts apps/lens/
+      - uses: "./.github/actions/setup"
+      - run: pnpm build --filter=@originator-profile/lens --filter=@originator-profile/inspector
+        env:
+          NODE_ENV: testing
+      - run: cd apps/lens && pnpm exec playwright install --with-deps chromium > /dev/null
+      - run: cd apps/lens && xvfb-run -a env LC_ALL=ja_JP.UTF-8 EXP_REF=${{ matrix.ref }} pnpm exec playwright test -c playwright.exp.config.ts
+      - if: always()
+        run: cd apps/lens && xvfb-run -a env LC_ALL=ja_JP.UTF-8 EXP_LOGO=nocors.svg EXP_REF="${{ matrix.ref }}(CORSなし)" pnpm exec playwright test -c playwright.exp.config.ts -g "(lens|inspector) /$"
