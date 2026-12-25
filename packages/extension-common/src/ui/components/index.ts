@@ -1,13 +1,13 @@
 export { default as AdvertisementTable } from "./AdvertisementTable";
 export { default as ArticleTable } from "./ArticleTable";
 export { default as CredentialImage } from "./CredentialImage";
-export { default as OverlayImage } from "./OverlayImage";
 export { default as Description } from "./Description";
 export * from "./dialog";
 export { default as Header } from "./Header";
 export { default as Image } from "./Image";
 export * from "./link";
 export { default as MediaObjectTable } from "./MediaObjectTable";
+export { default as OverlayImage } from "./OverlayImage";
 export * from "./profileAnnotation";
 export { default as ProjectSummary } from "./ProjectSummary";
 export { default as ProjectTitle } from "./ProjectTitle";

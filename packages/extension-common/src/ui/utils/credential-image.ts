@@ -59,8 +59,7 @@ async function toPngDataUrl(url: string): Promise<string> {
   await element.decode();
   const { naturalWidth, naturalHeight } = element;
   // NOTE: 寸法のない SVG では 0 になりうる
-  const scale =
-    overlayImageSize / Math.max(naturalWidth, naturalHeight, 1);
+  const scale = overlayImageSize / Math.max(naturalWidth, naturalHeight, 1);
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(naturalWidth * scale) || overlayImageSize;
   canvas.height = Math.ceil(naturalHeight * scale) || overlayImageSize;
