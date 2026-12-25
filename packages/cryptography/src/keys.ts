@@ -3,6 +3,9 @@ import {
   createRemoteJWKSet as RemoteKeys,
 } from "jose";
 
-export type Keys = ReturnType<typeof RemoteKeys> | ReturnType<typeof LocalKeys>;
+/** JWT の検証鍵を選ぶ関数 */
+export type Keys = (
+  ...args: Parameters<ReturnType<typeof LocalKeys>>
+) => ReturnType<ReturnType<typeof LocalKeys>>;
 
 export { LocalKeys, RemoteKeys };

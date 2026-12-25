@@ -1,12 +1,14 @@
 import { generateKey } from "@originator-profile/cryptography";
-import { CoreProfile, OpVc } from "@originator-profile/model";
+import { CoreProfile, Jwk, OpVc } from "@originator-profile/model";
 import {
   JwtVcVerifier,
   signJwtVc,
 } from "@originator-profile/securing-mechanism";
+import { signCp } from "@originator-profile/sign";
 import { describe, expect, test } from "vitest";
 import { cp, patch, wmp } from "../helper";
 import { DecodedOps } from "../originator-profile-set";
+import { signOptions } from "../originator-profile-set/helper";
 import { getMappedKeys, getTupledKeys } from "./get-keys";
 
 const opId = {
@@ -109,6 +111,54 @@ describe("get-keys", async () => {
     // @ts-expect-error assert
     expect(result.doc).toStrictEqual(vc);
   });
+
+  test.each([
+    { issuer: opId.some, signer: some, valid: true },
+    { issuer: opId.another, signer: another, valid: true },
+    { issuer: opId.some, signer: another, valid: false },
+    { issuer: opId.another, signer: some, valid: false },
+    { issuer: "dns:unknown.example.org", signer: some, valid: false },
+  ])(
+    "getTupledKeys()の鍵は、その鍵を持つ発行者のVCだけを検証できる ($issuer, $valid)",
+    async ({ issuer, signer, valid }) => {
+      const [opIds, keys] = getTupledKeys(ops);
+      const verify = JwtVcVerifier<CoreProfile>(keys, opIds);
+      const result = await verify(
+        await signCp({ ...cp, issuer }, signer.privateKey, signOptions),
+      );
+      expect(!(result instanceof Error)).toBe(valid);
+    },
+  );
+
+  test.each([
+    { issuer: opId.some, signer: some },
+    { issuer: opId.another, signer: another },
+  ])(
+    "getTupledKeys()は発行者の間でkidが重複しても、それぞれの鍵で検証できる ($issuer)",
+    async ({ issuer, signer }) => {
+      const kid = "shared-kid";
+      const withKid = (doc: CoreProfile, publicKey: Jwk): CoreProfile =>
+        patch(doc, [
+          {
+            op: "replace",
+            path: ["credentialSubject", "jwks", "keys", 0],
+            value: { ...publicKey, kid },
+          },
+        ]);
+      const [opIds, keys] = getTupledKeys([
+        { core: { doc: withKid(someCp, some.publicKey), source: "" } },
+        { core: { doc: withKid(anotherCp, another.publicKey), source: "" } },
+      ]);
+      const verify = JwtVcVerifier<CoreProfile>(keys, opIds);
+      const result = await verify(
+        await signCp({ ...cp, issuer }, signer.privateKey, {
+          ...signOptions,
+          kid,
+        }),
+      );
+      expect(result).not.toBeInstanceOf(Error);
+    },
+  );
 
   test("getMappedKeys()は同じOP IDの鍵を重複排除する", async () => {
     const additionalKey1 = await generateKey();
