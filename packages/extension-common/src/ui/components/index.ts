@@ -1,6 +1,7 @@
 export { default as AdvertisementTable } from "./AdvertisementTable";
 export { default as ArticleTable } from "./ArticleTable";
 export { default as CredentialImage } from "./CredentialImage";
+export { default as OverlayImage } from "./OverlayImage";
 export { default as Description } from "./Description";
 export * from "./dialog";
 export { default as Header } from "./Header";

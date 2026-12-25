@@ -13,7 +13,7 @@ export type OverlayIssuer = {
   id: string;
   /** 組織名 */
   name: string;
-  /** ロゴ。サイドパネルで照合した画像の data URL */
+  /** ロゴの URL。照合に一致すれば、その画像の data URL */
   logo?: string;
 };
 

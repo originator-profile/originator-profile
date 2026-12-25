@@ -3,7 +3,10 @@ import {
   type OverlayIssuer,
   type SupportedVerifiedCas,
 } from "@originator-profile/extension-common";
-import { loadCredentialImage } from "@originator-profile/extension-common/ui";
+import {
+  imageKeyOf,
+  loadOverlayImage,
+} from "@originator-profile/extension-common/ui";
 import type { Image } from "@originator-profile/model";
 import type { VerifiedOps } from "@originator-profile/verify";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -17,7 +20,7 @@ const logosOf = (ops: VerifiedOps, cas: SupportedVerifiedCas): Image[] => {
       ({ media }) => media?.map(({ doc }) => doc.credentialSubject) ?? [],
     )
     .flatMap(({ id, logo }) =>
-      logo && issuers.has(id) ? [[logo.id, logo] as const] : [],
+      logo && issuers.has(id) ? [[imageKeyOf(logo), logo] as const] : [],
     );
   return [...new Map(logos).values()];
 };
@@ -35,16 +38,17 @@ export function useOverlayIssuers(
   cas: SupportedVerifiedCas,
   tabId: number,
 ): OverlayIssuer[] {
-  const [logoUrls, setLogoUrls] = useState<ReadonlyMap<string, string>>(
-    new Map(),
-  );
+  const [logoUrls, setLogoUrls] = useState<
+    ReadonlyMap<string, string | undefined>
+  >(new Map());
   // NOTE: 検証の状態が変わるたびに ops は作り直される。同じロゴは取得し直さない
   const logos = JSON.stringify(logosOf(ops, cas));
   useEffect(() => {
     let current = true;
     for (const logo of JSON.parse(logos) as Image[]) {
-      void loadCredentialImage(logo).then((url) => {
-        if (current) setLogoUrls((urls) => new Map(urls).set(logo.id, url));
+      void loadOverlayImage(logo).then((url) => {
+        if (!current) return;
+        setLogoUrls((urls) => new Map(urls).set(imageKeyOf(logo), url));
       });
     }
     return () => {

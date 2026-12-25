@@ -46,6 +46,7 @@ export async function verifyDigestSri(
 /**
  * Image の digestSRI を検証する。
  * 後方互換性の観点で、2027年までは検証失敗時に warn のみで処理を中断しない。
+ * @returns digestSRI と一致すれば true
  */
 export async function verifyImageDigestSri(
   value: Image | undefined,
@@ -57,9 +58,9 @@ export async function verifyImageDigestSri(
     /** 検証対象の位置を指す JSONPath */
     at?: string;
   } = {},
-): Promise<void> {
+): Promise<boolean> {
   const { fetcher = fetch, logger = console, at } = options;
-  if (!value) return;
+  if (!value) return false;
 
   if (!value.digestSRI) {
     const message = `digestSRI is missing. ${WARN_SUFFIX}`;
@@ -69,7 +70,7 @@ export async function verifyImageDigestSri(
       detail: value.id,
       ...(at && { pointer: at }),
     });
-    return;
+    return false;
   }
 
   const valid = await verifyDigestSri(
@@ -85,4 +86,5 @@ export async function verifyImageDigestSri(
       ...(at && { pointer: at }),
     });
   }
+  return valid;
 }

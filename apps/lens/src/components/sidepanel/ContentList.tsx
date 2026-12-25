@@ -1,5 +1,9 @@
 import { overlayExtensionMessenger } from "@originator-profile/extension-common";
-import { _, useCredentialImage } from "@originator-profile/extension-common/ui";
+import {
+  _,
+  loadOverlayImage,
+  useCredentialImage,
+} from "@originator-profile/extension-common/ui";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { highlightOf, openOrganizationOf } from "../../overlay/highlight";
 import { lensOverlayMessenger } from "../../overlay/protocol";
@@ -42,6 +46,7 @@ function useHighlight(props: Props, openKey: string | undefined) {
   const { tabId } = props;
   const logo = useCredentialImage(
     openOrganizationOf(props, openKey)?.media?.credentialSubject.logo,
+    loadOverlayImage,
   );
   const highlight = highlightOf(props, openKey, logo);
   const sendHighlight = useEffectEvent(() => {
