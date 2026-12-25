@@ -173,8 +173,8 @@ for (const app of apps) {
         const label = `Firefox${session.capabilities.browserVersion} ${app} ${target}`;
         describe(`${label} 画面`, await js(`return ${imagesIn}`));
         await wd("POST", `${S}/window`, { handle: first });
-        const el = await wd("POST", `${S}/element`, { using: "css selector", value: 'iframe[srcdoc*="content-script/iframe.js"]' });
-        await wd("POST", `${S}/frame`, { id: el });
+        await sleep(500);
+        await wd("POST", `${S}/frame`, { id: 0 });
         describe(`${label} ページ上`, await js(`return ${imagesIn}`));
         console.log(`@@ ${REF} ${label} 取得=${served.length} ${origins.join(",")}`);
         await wd("DELETE", S);
