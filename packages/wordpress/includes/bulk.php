@@ -287,6 +287,16 @@ function start( array $selection ) {
 }
 
 /**
+ * ログに表示する結果の文。発行に成功しても警告があれば添える。
+ *
+ * @param array $result 結果。
+ * @return string 結果の文。
+ */
+function row_message( array $result ): string {
+	return $result['message'] . ( $result['warning'] ?? '' );
+}
+
+/**
  * 処理結果を記録する。
  *
  * @param array $job ジョブ。
@@ -301,7 +311,13 @@ function record( array $job, int $post_id, array $result ): array {
 		$job['failed_ids'][] = $post_id;
 		$job['failed_ids']   = array_values( array_unique( $job['failed_ids'] ) );
 	}
-	$job['log'][]   = row( $post_id, $result );
+	$job['log'][]   = row(
+		$post_id,
+		array(
+			'status'  => $result['status'],
+			'message' => row_message( $result ),
+		)
+	);
 	$job['log']     = array_slice( $job['log'], -100 );
 	$job['pending'] = 0;
 	save( $job );

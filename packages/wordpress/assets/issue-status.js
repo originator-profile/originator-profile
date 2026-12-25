@@ -33,12 +33,15 @@
         }
         const notices = dispatch("core/notices");
         if (payload.data.message) {
-          notices.createNotice("error", payload.data.message, {
+          const type = payload.data.type === "warning" ? "warning" : "error";
+          notices.createNotice(type, payload.data.message, {
             id: NOTICE_ID,
             isDismissible: true,
-            actions: config.settingsUrl
-              ? [{ label: "CAサーバーへの接続確認", url: config.settingsUrl }]
-              : [],
+            // 警告は発行に成功しているため、接続確認は案内しない。
+            actions:
+              type === "error" && config.settingsUrl
+                ? [{ label: "CAサーバーへの接続確認", url: config.settingsUrl }]
+                : [],
           });
         } else {
           notices.removeNotice(NOTICE_ID);
