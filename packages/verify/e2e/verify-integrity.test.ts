@@ -160,3 +160,36 @@ test("verifyIntegrity() should verify the resource selected from the source elem
 
   expect((await handle.jsonValue()).valid).toBe(true);
 });
+
+for (const { name, tampered } of [
+  { name: "should verify", tampered: false },
+  { name: "should not verify a tampered", tampered: true },
+]) {
+  test(`verifyIntegrity() ${name} ExternalResourceTargetIntegrity larger than 64 MiB`, async function ({
+    page,
+  }) {
+    await page.goto("/");
+
+    const valid = await page.evaluate(async (tampered) => {
+      const data = new Uint8Array(65 * 1024 * 1024).fill(1);
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      const integrity = `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`;
+      if (tampered) data[data.length - 1] ^= 1;
+
+      const video = document.createElement("video");
+      video.id = "large";
+      video.preload = "none";
+      video.src = URL.createObjectURL(new Blob([data]));
+      document.body.append(video);
+
+      const result = await verifyIntegrity({
+        type: "ExternalResourceTargetIntegrity",
+        cssSelector: "#large",
+        integrity,
+      });
+      return result.valid;
+    }, tampered);
+
+    expect(valid).toBe(!tampered);
+  });
+}

@@ -30,6 +30,7 @@
     "lint": "oxlint --fix ."
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.1",
     "@originator-profile/core": "workspace:*",
     "@originator-profile/cryptography": "workspace:*",
     "@originator-profile/model": "workspace:*",
