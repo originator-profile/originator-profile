@@ -1,8 +1,9 @@
 import { isExpired } from "@originator-profile/core";
 import { buildWarningSearchParams } from "../utils/warning-params";
+import { CLICK_EFFECT_MS } from "./new-tab-matcher";
 import {
+  newTabMatcher,
   pendingOpIdVerification,
-  recentlyOpenedTabs,
   verificationCache,
   verificationInProgress,
   verificationResults,
@@ -10,10 +11,19 @@ import {
 import type {
   ExecuteWarningRedirectParams,
   HandleAdClickedParams,
+  HandleTabOpenedParams,
   HandleVerificationParams,
+  PendingVerificationData,
   WarningUrlBuilder,
 } from "./types";
 import { getVerificationResult } from "./verification";
+
+/**
+ * 新規タブも開いたクリックの通知が届いてから、元タブの遷移が始まるまでの猶予（ミリ秒）
+ *
+ * NOTE: 元タブは遷移しないのが普通なので、その後の広告と無関係な遷移を検証しないよう短くする
+ */
+const SOURCE_TAB_EFFECT_MS = 1_000;
 
 /** リンク検証のハンドラを作る */
 export function createLinkVerificationHandlers(
@@ -97,32 +107,9 @@ export function createLinkVerificationHandlers(
     }
   };
 
-  /**
-   * 広告クリックを処理し、検証情報をタブに紐付ける
-   * @param params - 広告クリック情報
-   */
-  const handleAdClicked = ({
-    tabId,
-    context,
-    isNewTab,
-    sourceUrl,
-  }: HandleAdClickedParams) => {
-    // 新規タブでのクリックでなければ、元タブの検証状態を更新
-    if (!isNewTab) {
-      pendingOpIdVerification.set(tabId, { ...context, sourceUrl });
-      return;
-    }
-
-    // 新規タブへの検証情報引き渡し（openerTabId ベース）
-    const openerTabs = recentlyOpenedTabs.get(tabId);
-    if (!openerTabs || openerTabs.length === 0) return;
-
-    // FIFOで消費（複数クリック時の順序を維持）
-    const newTabId = openerTabs.shift();
-    if (newTabId === undefined) return;
-    if (openerTabs.length === 0) {
-      recentlyOpenedTabs.delete(tabId);
-    }
+  const handOver = (click: PendingVerificationData, newTabId: number) => {
+    const { source, expectedOperator, sourceUrl } = click;
+    const context = { source, expectedOperator };
     pendingOpIdVerification.set(newTabId, {
       ...context,
       sourceUrl,
@@ -137,6 +124,8 @@ export function createLinkVerificationHandlers(
         if (
           tab.status === "complete" &&
           tab.url &&
+          // NOTE: Firefox は、遷移を始める前の新規タブの about:blank も complete にする
+          tab.url !== "about:blank" &&
           !tab.url.startsWith(chrome.runtime.getURL(""))
         ) {
           await handleVerification({
@@ -151,17 +140,84 @@ export function createLinkVerificationHandlers(
       .catch(() => {
         // タブが既に閉じられている場合は無視
       });
+  };
 
-    // 元タブ側の検証情報をクリア
-    const currentMainPending = pendingOpIdVerification.get(tabId);
-    if (
-      currentMainPending?.expectedOperator.id === context.expectedOperator.id
-    ) {
+  /**
+   * 広告クリックを処理し、検証情報をタブに紐付ける
+   *
+   * リンクが新規タブを開くかは、クリックの時点ではわからない。元タブに紐付けておき、
+   * 新規タブが開いたら {@link handleTabOpened} で新規タブにも渡す。
+   * @param params - 広告クリック情報
+   */
+  const handleAdClicked = ({
+    tabId,
+    frameId,
+    context,
+    sourceUrl,
+  }: HandleAdClickedParams) => {
+    const click = { ...context, sourceUrl, clickedAt: Date.now() };
+    const newTabIds = newTabMatcher.clicked(tabId, frameId, click);
+    pendingOpIdVerification.set(tabId, {
+      ...click,
+      ...(newTabIds.length > 0 && { openedNewTab: true }),
+    });
+    for (const newTabId of newTabIds) handOver(click, newTabId);
+  };
+
+  /**
+   * 広告リンクから新規タブが開いたら、検証情報を新規タブに渡す
+   *
+   * NOTE: 新規タブを開きながら元タブも遷移するリンクがあるため、元タブにも残す
+   * @param params - 開いた新規タブの情報
+   */
+  const handleTabOpened = ({
+    tabId,
+    frameId,
+    newTabId,
+  }: HandleTabOpenedParams) => {
+    const click = newTabMatcher.opened(tabId, frameId, newTabId);
+    if (!click) return;
+    if (pendingOpIdVerification.get(tabId)?.clickedAt === click.clickedAt) {
+      pendingOpIdVerification.set(tabId, { ...click, openedNewTab: true });
+    }
+    handOver(click, newTabId);
+  };
+
+  /**
+   * 何も開かなかった広告クリックの検証情報を、時間が経った後の無関係な遷移に使わない
+   * @param tabId - 遷移が始まったタブID
+   */
+  const handleNavigationStarted = (tabId: number) => {
+    const pending = pendingOpIdVerification.get(tabId);
+    if (pending?.clickedAt === undefined) return;
+    const { clickedAt, openedNewTab, ...rest } = pending;
+    const limit = openedNewTab ? SOURCE_TAB_EFFECT_MS : CLICK_EFFECT_MS;
+    if (Date.now() - clickedAt > limit) {
       pendingOpIdVerification.delete(tabId);
+    } else {
+      // NOTE: 広告の遷移先が時間をかけて転送しても検証できるよう、時刻は一度だけ見る
+      pendingOpIdVerification.set(tabId, rest);
     }
   };
 
-  return { handleAdClicked, handleVerification };
+  /**
+   * クリックの通知より先に始まっていた元タブの遷移を、検証の対象にする
+   * @param tabId - 遷移が確定したタブID
+   */
+  const handleNavigationCommitted = (tabId: number) => {
+    const pending = pendingOpIdVerification.get(tabId);
+    if (!pending?.openedNewTab) return;
+    const { clickedAt: _, openedNewTab: __, ...rest } = pending;
+    pendingOpIdVerification.set(tabId, rest);
+  };
+
+  return {
+    handleAdClicked,
+    handleNavigationCommitted,
+    handleNavigationStarted,
+    handleTabOpened,
+    handleVerification,
+  };
 }
 
 export const restoreVerificationFromCache = (tabId: number, url: string) => {

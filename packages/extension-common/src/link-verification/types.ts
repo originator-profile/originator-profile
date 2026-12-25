@@ -55,14 +55,24 @@ export interface VerificationContext {
 
 /** 広告クリックのハンドラの引数 */
 export interface HandleAdClickedParams {
-  /** 対象タブID */
+  /** クリックされたリンクのあるタブID */
   tabId: number;
+  /** クリックされたリンクのあるフレームID */
+  frameId: number;
   /** 検証コンテキスト */
   context: VerificationContext;
-  /** 新規タブで開かれたクリックか */
-  isNewTab?: boolean;
   /** 広告元ページのURL */
   sourceUrl?: string;
+}
+
+/** 新規タブが開いたことのハンドラの引数 */
+export interface HandleTabOpenedParams {
+  /** 新規タブを開いたタブID */
+  tabId: number;
+  /** 新規タブを開いたフレームID */
+  frameId: number;
+  /** 開いた新規タブID */
+  newTabId: number;
 }
 
 /** 警告ページへのリダイレクトの引数 */
@@ -106,6 +116,10 @@ export interface PendingVerificationData extends VerificationContext {
   warnedUrl?: string;
   sourceUrl?: string;
   isNewTab?: boolean;
+  /** クリックの通知が届いた時刻。元タブで遷移が始まるのを待つあいだだけ持つ */
+  clickedAt?: number;
+  /** 同じクリックが新規タブも開いたか。clickedAt と同じあいだだけ持つ */
+  openedNewTab?: boolean;
 }
 
 /** verificationCache に格納されるデータ */

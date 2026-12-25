@@ -102,6 +102,7 @@ CAS のうち `credentialSubject.type` が `OnlineAd` または `Advertorial` �
 | [handlers.ts](./handlers.ts)                              | クリックの受理と、遷移完了時の検証・警告リダイレクト        |
 | [verification.ts](./verification.ts)                      | 遷移先の検証と `LinkVerificationResult` の組み立て          |
 | [matching.ts](./matching.ts)                              | OP ID の照合と運営者の解決                                  |
+| [new-tab-matcher.ts](./new-tab-matcher.ts)                | クリックと新規タブの対応付け                                |
 | [state.ts](./state.ts)                                    | タブごとの検証状態 (`chrome.storage.session` に永続化)      |
 | [events.ts](./events.ts) / [messaging.ts](./messaging.ts) | 拡張機能内メッセージ                                        |
 
@@ -125,8 +126,10 @@ setupBackground({
 
 1. 広告リンクのクリックを検知し、`targetopid` と組織名を Service Worker へ送る
    (`adClicked`)
-2. Service Worker がタブに検証待ち状態を紐付ける。新規タブで開かれた場合は
-   `chrome.tabs.onCreated` の `openerTabId` を辿って引き渡す
+2. Service Worker がリンクのあるタブに検証待ち状態を紐付ける。リンクが新規タブを
+   開いたら (`chrome.webNavigation.onCreatedNavigationTarget`)、その新規タブにも渡す。
+   どちらの通知が先に届いても、同じタブの同じフレームのものどうしを対応付ける。
+   新規タブを開いたリンクが元タブも遷移させたときは、両方のタブを検証する
 3. `chrome.webNavigation.onCompleted` で遷移先を検証する。アドレスバー入力・戻る/進む・
    リロードなど手動操作による遷移は `onCommitted` で検証待ちを解除する
 4. `matched` でなければ `chrome.scripting.executeScript` で警告ページへ差し替える
@@ -147,10 +150,15 @@ URL の search params で渡す
 
 ## 既知の限界
 
-新規タブで開かれたかどうかは、`target="_blank"`・修飾キー・ミドルクリック・遷移を
-起こさない URL スキームからの推定である。`href="#"` や `preventDefault()` で
-`window.open()` を呼ぶ実装は拾えない
-([#517](https://github.com/originator-profile/originator-profile/issues/517))。
+クリックから 10 秒を過ぎて始まった遷移は、広告リンクによるものとみなさず検証しない。
+新規タブも開いたクリックでは、元タブの遷移は 1 秒を過ぎると検証しない。
+
+広告が `window.open()` を呼んだ後、クリックの処理が 1 秒を超えて続くと、開いた
+新規タブを検証しない。クリックの通知が届いた後に複数のタブを開くと、2 つめからは
+検証しない。
+
+新規タブを開きながら元タブも遷移するリンクは、どちらが広告の遷移先かを区別できない。
+一方が正規のページでも、もう一方と同じく検証し、OP ID が一致しなければ警告する。
 
 遷移先の Site Profile の検証結果は、照合を始めたときのトップレベル文書のオリジンの
 ものを待つ。待つあいだに同じオリジンの別の文書に入れ替わったら、その文書に用いる
