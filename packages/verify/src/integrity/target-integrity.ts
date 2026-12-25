@@ -10,8 +10,9 @@ import {
   selectByCss,
   selectExternalResources,
 } from "@originator-profile/sign";
-import { createIntegrityMetadataSet, IntegrityMetadataSet } from "websri";
+import { IntegrityMetadataSet } from "websri";
 import { IntegrityFetchFailed, IntegrityVerificationFailed } from "./error";
+import { createResponseIntegrity } from "./response-integrity";
 import { FetchIntegrityResult, IntegrityVerifyResult } from "./types";
 
 class IntegrityVerifier {
@@ -36,11 +37,7 @@ class IntegrityVerifier {
     const responses = await this.contentFetcher(elements);
 
     const meta = await Promise.all(
-      responses.map(async (res) => {
-        const data = await res.arrayBuffer();
-
-        return await createIntegrityMetadataSet(alg, data);
-      }),
+      responses.map((res) => createResponseIntegrity(alg, res)),
     );
 
     const failedIntegrities = meta
