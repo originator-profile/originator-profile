@@ -121,6 +121,7 @@ export const test = base.extend<Record<never, never>, { localCa: LocalCa }>({
         profile_ca_target_html:
           '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body><h1 class="wp-block-post-title">%TITLE%</h1><div class="wp-block-post-content">%CONTENT%</div></body></html>',
         profile_ca_embedded_or_external: "embedded",
+        profile_ca_media_ca_enabled: "1",
       };
       const previous: { option_name: string; option_value: string }[] =
         JSON.parse(
