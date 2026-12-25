@@ -1,7 +1,6 @@
 import {
   FramesVerifiedCas,
   SupportedVerifiedCas,
-  overlayExtensionMessenger,
 } from "@originator-profile/extension-common";
 import {
   SiteProfileFetchFailed,
@@ -21,9 +20,9 @@ import { Navigate, useLocation } from "react-router";
 import { useMount } from "react-use";
 import { useCredentials } from "../components/credentials";
 import Loading from "../components/Loading";
+import { enterOverlay } from "../components/overlay/enter-overlay";
 import { useSiteProfile } from "../components/siteProfile";
 import Unsupported from "../components/Unsupported";
-import { overlayIssuersOf } from "../utils/org-name";
 import { buildPublUrl, routes } from "../utils/routes";
 
 /** CA のないまま site 画面に着地したことを示す遷移の state */
@@ -46,13 +45,8 @@ function Redirect({
   const ca = cas?.[0];
   useMount(() => {
     if (ca) {
-      void overlayExtensionMessenger.sendMessage(
-        "enter",
-        {
-          framesCas: framesCas ?? [],
-          activeCa: ca ?? null,
-          issuers: overlayIssuersOf(ops ?? []),
-        },
+      void enterOverlay(
+        { framesCas: framesCas ?? [], activeCa: ca, ops: ops ?? [] },
         tabId,
       );
     }

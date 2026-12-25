@@ -50,7 +50,7 @@ function CertificateDetailContent({
     <>
       <header className="flex items-center gap-3 mb-4">
         <Image
-          src={certificate.credentialSubject.image?.id}
+          image={certificate.credentialSubject.image}
           placeholderSrc={placeholderLogoMainUrl}
           alt=""
           width={60}

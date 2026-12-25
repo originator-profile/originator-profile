@@ -35,7 +35,7 @@ function Summary({
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <Image
           className="size-6 shrink-0"
-          src={media?.credentialSubject.logo?.id}
+          image={media?.credentialSubject.logo}
           placeholderSrc={placeholderLogoMainUrl}
           alt=""
           width={24}

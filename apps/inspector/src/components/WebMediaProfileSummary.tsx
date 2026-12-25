@@ -15,7 +15,7 @@ function WebMediaProfileSummary({ wmp, name }: Props) {
     <div className="flex items-center gap-2">
       <Image
         className="shrink-0 border box-content rounded-sm border-gray-200"
-        src={wmp.credentialSubject.logo?.id}
+        image={wmp.credentialSubject.logo}
         placeholderSrc={placeholderLogoMainUrl}
         alt=""
         width={52}

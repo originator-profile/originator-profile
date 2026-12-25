@@ -1,5 +1,5 @@
 import type { OverlayIssuer } from "@originator-profile/extension-common";
-import { Image } from "@originator-profile/extension-common/ui";
+import { LogoImage } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
 import { twMerge } from "tailwind-merge";
 
@@ -59,9 +59,9 @@ export function CaMarker(props: {
         title={props.issuer?.name}
         onClick={props.onClick}
       >
-        <Image
+        <LogoImage
           className="border box-content rounded-sm border-gray-100 bg-white m-1"
-          src={props.issuer?.logo}
+          data={props.issuer?.logo}
           placeholderSrc={placeholderLogoMainUrl}
           alt={props.issuer?.name ?? ""}
           width={width}

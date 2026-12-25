@@ -30,7 +30,7 @@ export function CertificateSummary({
       onClick={handleClick}
     >
       <Image
-        src={certificate.credentialSubject.image?.id}
+        image={certificate.credentialSubject.image}
         placeholderSrc={placeholderLogoMainUrl}
         alt=""
         width={60}

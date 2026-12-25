@@ -13,7 +13,7 @@ function Annotation({ annotation }: { annotation: AnnotationView }) {
         {image && (
           <Image
             className="shrink-0 bg-white"
-            src={image}
+            image={image}
             placeholderSrc={placeholderLogoMainUrl}
             alt=""
             width={60}

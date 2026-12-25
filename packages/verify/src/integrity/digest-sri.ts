@@ -43,6 +43,21 @@ export async function verifyDigestSri(
   }
 }
 
+/** 画像が `digestSRI` と一致しないことを通知する */
+export function warnDigestSriInvalid(
+  logger: Logger,
+  image: Image,
+  at?: string,
+): void {
+  const message = `digestSRI verification failed. ${WARN_SUFFIX}`;
+  logger.warn(message, {
+    type: ProblemType.DigestSriInvalid,
+    title: message,
+    detail: image.id,
+    ...(at && { pointer: at }),
+  });
+}
+
 /**
  * Image の digestSRI を検証する。
  * 後方互換性の観点で、2027年までは検証失敗時に warn のみで処理を中断しない。
@@ -76,13 +91,5 @@ export async function verifyImageDigestSri(
     { id: value.id, digestSRI: value.digestSRI },
     fetcher,
   );
-  if (!valid) {
-    const message = `digestSRI verification failed. ${WARN_SUFFIX}`;
-    logger.warn(message, {
-      type: ProblemType.DigestSriInvalid,
-      title: message,
-      detail: value.id,
-      ...(at && { pointer: at }),
-    });
-  }
+  if (!valid) warnDigestSriInvalid(logger, value, at);
 }

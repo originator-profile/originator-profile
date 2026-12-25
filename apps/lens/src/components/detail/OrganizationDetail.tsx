@@ -140,7 +140,7 @@ export function OrganizationDetail({ detail, onBack }: Props) {
             <div className="flex items-center gap-3">
               <Image
                 className="size-5 shrink-0"
-                src={media?.credentialSubject.logo?.id}
+                image={media?.credentialSubject.logo}
                 placeholderSrc={placeholderLogoMainUrl}
                 alt=""
                 width={20}

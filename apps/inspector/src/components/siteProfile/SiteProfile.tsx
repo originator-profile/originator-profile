@@ -29,7 +29,7 @@ export function SiteProfile(props: SiteProfileProps) {
           {props.wsp.credentialSubject.image && (
             <Image
               className="shrink-0 w-fit"
-              src={props.wsp.credentialSubject.image.id}
+              image={props.wsp.credentialSubject.image}
               placeholderSrc={placeholderLogoMainUrl}
               alt=""
               width={240}

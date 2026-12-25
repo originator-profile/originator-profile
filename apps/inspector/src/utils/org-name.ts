@@ -31,13 +31,17 @@ export function opOrgNameOf(
 /**
  * マーカーに添える CA の発行者を得る
  * @param ops 検証済みの発信者
+ * @param logos 照合済みのロゴ。OP ID をキーとする
  */
-export const overlayIssuersOf = (ops: VerifiedOps): OverlayIssuer[] =>
+export const overlayIssuersOf = (
+  ops: VerifiedOps,
+  logos?: ReadonlyMap<string, string>,
+): OverlayIssuer[] =>
   ops.flatMap(
     (op) =>
       op.media?.map(({ doc }) => ({
         id: doc.credentialSubject.id,
         name: orgNameOf(doc, annotationsOf(op)),
-        logo: doc.credentialSubject.logo?.id,
+        logo: logos?.get(doc.credentialSubject.id),
       })) ?? [],
   );

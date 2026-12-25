@@ -7,7 +7,6 @@ import {
   isArticleLike,
   isMediaObject,
   listCas,
-  overlayExtensionMessenger,
 } from "@originator-profile/extension-common";
 import {
   AdvertisementTable,
@@ -27,12 +26,12 @@ import {
 import type { VerifiedOps } from "@originator-profile/verify";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { overlayIssuersOf } from "../../utils/org-name";
 import { buildPublUrl } from "../../utils/routes";
 import CaFilter from "../CaFilter";
 import CaSelector from "../CaSelector";
 import ReliabilityGuide from "../ReliabilityGuide";
 import WebMediaProfileSummaryCard from "../WebMediaProfileSummaryCard";
+import { enterOverlay } from "../overlay/enter-overlay";
 import { BidResponse } from "../rtb";
 
 type CredentialsProps = {
@@ -61,12 +60,11 @@ export function Credentials(props: CredentialsProps) {
     const [ca] = newlyFilteredCas;
 
     // フィルター結果が空でもオーバーレイを更新する
-    void overlayExtensionMessenger.sendMessage(
-      "enter",
+    void enterOverlay(
       {
         framesCas: props.framesCas,
         activeCa: ca ?? null,
-        issuers: overlayIssuersOf(props.ops),
+        ops: props.ops,
         filterType: newFilterType,
       },
       Number(tabId),
@@ -78,12 +76,11 @@ export function Credentials(props: CredentialsProps) {
   }
 
   const handleClickCa = async (ca: SupportedVerifiedCa) => {
-    void overlayExtensionMessenger.sendMessage(
-      "enter",
+    void enterOverlay(
       {
         framesCas: props.framesCas,
         activeCa: ca,
-        issuers: overlayIssuersOf(props.ops),
+        ops: props.ops,
         filterType: caListType,
       },
       Number(tabId),
@@ -138,7 +135,7 @@ export function Credentials(props: CredentialsProps) {
             <div className="flex flex-row gap-3 mb-2">
               <Image
                 className="shrink-0 bg-white rounded-md"
-                src={ca.credentialSubject.image?.id}
+                image={ca.credentialSubject.image}
                 placeholderSrc={placeholderLogoMainUrl}
                 alt=""
                 width={120}

@@ -3,7 +3,7 @@ import type { TabView } from "../view";
 import { contentsOf } from "../view/contents";
 import { organizationOf } from "../view/organization";
 import { ca, existencePa, originator, subFrame } from "../view/test-fixtures";
-import { highlightOf, labelOf } from "./highlight";
+import { highlightOf, labelOf, logoOf } from "./highlight";
 
 const operator = "dns:operator.example";
 const publisher = "dns:publisher.example";
@@ -50,12 +50,13 @@ describe("highlightOf", () => {
           operator: operatorOrganization,
         }),
         "site",
+        "data:image/png;base64,",
       ),
     ).toEqual({
       kind: "page",
       label: {
         name: "operator",
-        logo: "https://operator.example/logo.png",
+        logo: "data:image/png;base64,",
         country: "JP",
       },
     });
@@ -76,6 +77,30 @@ describe("highlightOf", () => {
 
   test("何も開いていなければ強調しない", () => {
     expect(highlightOf(view({ state: "absent" }), undefined)).toBe(undefined);
+  });
+});
+
+describe("logoOf", () => {
+  const present = view({
+    state: "present",
+    name: "site",
+    operator: organization(operator),
+  });
+
+  test("運営者を開いていれば運営者のロゴ", () => {
+    expect(logoOf(present, "site")).toEqual({
+      id: "https://operator.example/logo.png",
+    });
+  });
+
+  test("コンテンツを開いていれば発行者のロゴ", () => {
+    expect(logoOf(present, contents[0]?.key)).toEqual({
+      id: "https://publisher.example/logo.png",
+    });
+  });
+
+  test("何も開いていなければ、ロゴを取得させない", () => {
+    expect(logoOf(present, undefined)).toBe(undefined);
   });
 });
 

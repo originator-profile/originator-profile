@@ -43,7 +43,7 @@ function CaSelector({ filteredCas, onClickCa }: Props) {
                     "bg-gray-200 rounded-lg transition duration-300 ease-in-out hover:ring-2 hover:ring-gray-500 hover:ring-offset-2",
                     active && "ring-2 ring-gray-500 ring-offset-2",
                   )}
-                  src={ca.attestation.doc.credentialSubject.image?.id}
+                  image={ca.attestation.doc.credentialSubject.image}
                   placeholderSrc={placeholderContentThumbnail}
                   alt={(() => {
                     const subject = ca.attestation.doc.credentialSubject;

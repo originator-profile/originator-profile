@@ -23,6 +23,12 @@ setupOnce("content-script", () => {
     overlayWindowMessenger.sendMessage("enter", data, overlay.window);
   });
 
+  overlayExtensionMessenger.onMessage("updateIssuers", ({ data }) => {
+    // NOTE: iframe が読み込みを終えていなければ、後で求められる enter で届く
+    enter = { ...enter, ...data };
+    overlayWindowMessenger.sendMessage("updateIssuers", data, overlay.window);
+  });
+
   overlayExtensionMessenger.onMessage("leave", ({ data }) => {
     overlayWindowMessenger.sendMessage("leave", data, overlay.window);
   });

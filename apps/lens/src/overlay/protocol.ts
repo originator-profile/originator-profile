@@ -9,7 +9,7 @@ import { defineExtensionMessaging } from "@webext-core/messaging";
 /** 強調する範囲に添える発信者の組織 */
 export type HighlightLabel = {
   name: string;
-  /** ロゴの URL */
+  /** 照合済みのロゴ (PNG の data: URL)。取得を終えるまでは undefined */
   logo?: string;
   /** ISO 3166-1 alpha-2 の国コード */
   country?: string;

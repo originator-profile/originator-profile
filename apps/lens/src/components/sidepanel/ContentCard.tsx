@@ -1,7 +1,7 @@
-import { _ } from "@originator-profile/extension-common/ui";
-import { useState, type ReactNode } from "react";
+import { _, useImageUrl } from "@originator-profile/extension-common/ui";
+import type { ReactNode } from "react";
 import type { Content } from "../../view";
-import { Thumbnail } from "./Thumbnail";
+import { hasThumbnail, Thumbnail } from "./Thumbnail";
 
 type Props = {
   content: Content;
@@ -17,8 +17,8 @@ type Props = {
  */
 export function ContentCard({ content, provider }: Props) {
   const { main, title, image } = content;
-  const [failedImage, setFailedImage] = useState<string>();
-  const thumbnail = image !== failedImage ? image : undefined;
+  // NOTE: メインのコンテンツではサムネイルを出さないため、画像を取得しない
+  const [thumbnail, failThumbnail] = useImageUrl(main ? undefined : image);
   return (
     <article
       className="flex w-full flex-col gap-3.5 rounded-2xl border border-gray-200 bg-white p-4"
@@ -30,14 +30,9 @@ export function ContentCard({ content, provider }: Props) {
               {title}
             </h3>
           )
-        : (thumbnail || title) && (
+        : (hasThumbnail(thumbnail) || title) && (
             <div className="flex items-center gap-2.5">
-              {thumbnail && (
-                <Thumbnail
-                  src={thumbnail}
-                  onError={() => setFailedImage(thumbnail)}
-                />
-              )}
+              <Thumbnail state={thumbnail} onError={failThumbnail} />
               {title && (
                 <h3 className="min-w-0 flex-1 text-xs leading-[1.35] font-bold wrap-anywhere text-black">
                   {title}

@@ -1,4 +1,4 @@
-import { Image } from "@originator-profile/extension-common/ui";
+import { LogoImage } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
 import type { CSSProperties, Ref } from "react";
 import { twMerge } from "tailwind-merge";
@@ -53,9 +53,9 @@ export function HighlightTag({
         } as CSSProperties
       }
     >
-      <Image
+      <LogoImage
         className="shrink-0"
-        src={label.logo}
+        data={label.logo}
         placeholderSrc={placeholderLogoMainUrl}
         alt=""
         width={size}

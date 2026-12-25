@@ -1,8 +1,12 @@
+import type { Image as ImageSource } from "@originator-profile/model";
 import { twMerge } from "tailwind-merge";
+import { useImageUrl } from "../image";
 
 type Props = {
   className?: string;
-  src?: string;
+  /** VC に記載された画像。取得して digestSRI と照合した内容を表示する */
+  image?: ImageSource;
+  /** 画像がないか、表示できないときの代わりの画像 */
   placeholderSrc: string;
   alt: string;
   width: number;
@@ -10,26 +14,24 @@ type Props = {
   cover?: boolean;
 };
 
-const isJa = () => {
-  const locale = navigator.language || "en";
-  return locale.startsWith("ja");
-};
-
-const getDocumentLink = () => {
-  return `https://docs.originator-profile.org/${isJa() ? "ja" : "en"}/troubleshooting/image-access-error/`;
-};
-
-const documentLink = getDocumentLink();
-
+/**
+ * VC に記載された画像の表示
+ *
+ * NOTE: 拡張機能のページで使うこと。オーバーレイでは LogoImage を使う
+ */
 function Image({
   className,
-  src,
+  image,
   placeholderSrc,
   alt,
   width,
   height,
   cover = false,
 }: Props) {
+  const [state, fail] = useImageUrl(image);
+  const loaded = state.status === "loaded";
+  // NOTE: 取得を終えるまでは何も表示せず、代わりの画像がちらつかないようにする
+  const placeholder = state.status === "loading" ? undefined : placeholderSrc;
   return (
     <span
       className={twMerge(
@@ -43,17 +45,11 @@ function Image({
         style={
           cover ? { width, height } : { maxWidth: width, maxHeight: height }
         }
-        src={src ?? placeholderSrc}
+        src={loaded ? state.url : placeholder}
         alt={alt}
         width={width}
         height={height}
-        crossOrigin="anonymous"
-        onError={(e) => {
-          const message = isJa()
-            ? `[Originator Profile] 画像の読み込みに失敗しました: ${e.currentTarget.src}\n対処法: ${documentLink}`
-            : `[Originator Profile] Failed to load image: ${e.currentTarget.src}\nTroubleshooting: ${documentLink}`;
-          console.error(message);
-        }}
+        onError={loaded ? fail : undefined}
       />
     </span>
   );
