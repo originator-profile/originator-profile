@@ -10,8 +10,8 @@ import { addYears } from "date-fns";
 import { Window } from "happy-dom";
 import { signCa } from "../../../packages/sign/src/sign-ca";
 import {
-  generateCertificateData,
   generateCoreProfileData,
+  generateProfileAnnotationData,
   generateUnsignedContentAttestation,
   generateWebMediaProfileData,
 } from "./data";
@@ -86,7 +86,7 @@ export const test = base.extend<TestFixtures>({
           },
         );
         const annotations = await signJwtVc(
-          generateCertificateData(issuer, holder),
+          generateProfileAnnotationData(issuer, holder),
           privateKey,
           {
             issuedAt,
@@ -209,7 +209,7 @@ export const test = base.extend<TestFixtures>({
           },
         );
         const annotations = await signJwtVc(
-          generateCertificateData(issuer, holder),
+          generateProfileAnnotationData(issuer, holder),
           privateKey,
           {
             issuedAt,
@@ -331,7 +331,7 @@ export const test = base.extend<TestFixtures>({
           },
         );
         const annotations = await signJwtVc(
-          generateCertificateData(issuer, holder),
+          generateProfileAnnotationData(issuer, holder),
           privateKey,
           {
             issuedAt,

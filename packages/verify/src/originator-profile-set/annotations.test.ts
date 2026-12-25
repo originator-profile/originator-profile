@@ -1,5 +1,8 @@
 import { LocalKeys } from "@originator-profile/cryptography";
-import { Certificate, OriginatorProfileSet } from "@originator-profile/model";
+import {
+  OriginatorProfileSet,
+  ProfileAnnotation,
+} from "@originator-profile/model";
 import { signJwtVc } from "@originator-profile/securing-mechanism";
 import { signCp } from "@originator-profile/sign";
 import {
@@ -11,8 +14,13 @@ import {
   test,
   vi,
 } from "vitest";
-import { certificate, cp, opId, patch, wmp } from "../helper";
-import { OpsInvalid, OpsVerifyFailed } from "./errors";
+import { cp, opId, pa, patch, wmp } from "../helper";
+import {
+  CertificateNotSupported,
+  OpsInvalid,
+  OpsVerifyFailed,
+  OpVerifyFailed,
+} from "./errors";
 import { buildOpsFixture, signOptions, verifyResult } from "./helper";
 import type { VerifiedOps } from "./types";
 import { OpsVerifier } from "./verify-ops";
@@ -28,7 +36,7 @@ describe("Profile Annotation の検証", async () => {
   } = await buildOpsFixture();
 
   test("有効期間内のcertificateがあるOPSの検証に成功", async () => {
-    const certificateWithExpiry: Certificate = structuredClone(certificate);
+    const certificateWithExpiry: ProfileAnnotation = structuredClone(pa);
     const from = new Date();
     from.setDate(from.getDate() - 1);
     const until = new Date();
@@ -94,7 +102,7 @@ describe("Profile Annotation の検証", async () => {
   });
 
   test("validFromのみ設定され有効期間内のcertificateがあるOPSの検証に成功", async () => {
-    const certificateWithExpiry: Certificate = structuredClone(certificate);
+    const certificateWithExpiry: ProfileAnnotation = structuredClone(pa);
     const from = new Date();
     from.setDate(from.getDate() - 1);
     certificateWithExpiry.validFrom = from.toISOString();
@@ -139,7 +147,7 @@ describe("Profile Annotation の検証", async () => {
   });
 
   test("validUntilのみ設定され有効期間内のcertificateがあるOPSの検証に成功", async () => {
-    const certificateWithExpiry: Certificate = structuredClone(certificate);
+    const certificateWithExpiry: ProfileAnnotation = structuredClone(pa);
     const until = new Date();
     until.setDate(until.getDate() + 1);
     certificateWithExpiry.validUntil = until.toISOString();
@@ -189,7 +197,7 @@ describe("Profile Annotation の検証", async () => {
     vi.setSystemTime(fixedTime);
 
     try {
-      const certificateWithExpiry: Certificate = structuredClone(certificate);
+      const certificateWithExpiry: ProfileAnnotation = structuredClone(pa);
       certificateWithExpiry.validFrom = fixedTime.toISOString();
 
       const originatorOp = {
@@ -244,7 +252,7 @@ describe("Profile Annotation の検証", async () => {
     vi.setSystemTime(fixedTime);
 
     try {
-      const certificateWithExpiry: Certificate = structuredClone(certificate);
+      const certificateWithExpiry: ProfileAnnotation = structuredClone(pa);
       certificateWithExpiry.validUntil = fixedTime.toISOString();
 
       const originatorOp = {
@@ -294,7 +302,7 @@ describe("Profile Annotation の検証", async () => {
   });
 
   test("有効開始日時が未来のcertificateがあるOPSの検証でOpsVerifyFailedになるか", async () => {
-    const certificateWithExpiry: Certificate = structuredClone(certificate);
+    const certificateWithExpiry: ProfileAnnotation = structuredClone(pa);
     const from = new Date();
     from.setDate(from.getDate() + 2);
     certificateWithExpiry.validFrom = from.toISOString();
@@ -322,7 +330,7 @@ describe("Profile Annotation の検証", async () => {
   });
 
   test("有効終了日時が過去のcertificateがあるOPSの検証でOpsVerifyFailedになるか", async () => {
-    const certificateWithExpiry: Certificate = structuredClone(certificate);
+    const certificateWithExpiry: ProfileAnnotation = structuredClone(pa);
     const until = new Date();
     until.setDate(until.getDate() - 2);
     certificateWithExpiry.validUntil = until.toISOString();
@@ -349,6 +357,46 @@ describe("Profile Annotation の検証", async () => {
     expect(resultOps).instanceOf(OpsVerifyFailed);
   });
 
+  test("旧形式の Certificate があるOPSの検証でOpsVerifyFailedになるか", async () => {
+    const legacyCertificate = {
+      "@context": pa["@context"],
+      type: ["VerifiableCredential", "Certificate"],
+      issuer: opId.certifier,
+      credentialSubject: {
+        id: opId.originator,
+        type: "CertificateProperties",
+        description: "Example Certificate",
+        certificationSystem: {
+          id: "urn:uuid:de5d6e80-10a5-404f-b4d3-e9f0e6926a21",
+          type: "CertificationSystem",
+          name: "Example Certification System",
+        },
+      },
+    };
+
+    const originatorOp = {
+      core: await signCp(cp, authority.privateKey, signOptions),
+      annotations: [
+        await signJwtVc(legacyCertificate, certifier.privateKey, signOptions),
+      ],
+      media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
+    };
+
+    const ops: OriginatorProfileSet = [authorityOp, certifierOp, originatorOp];
+    const verify = OpsVerifier(
+      ops,
+      LocalKeys({ keys: [authority.publicKey] }),
+      opId.authority,
+    );
+    const resultOps = await verify();
+    expect(resultOps).instanceOf(OpsVerifyFailed);
+    const failedOp = (resultOps as OpsVerifyFailed).result[2];
+    expect(failedOp).instanceOf(OpVerifyFailed);
+    expect((failedOp as OpVerifyFailed).result.annotations?.[0]).instanceOf(
+      CertificateNotSupported,
+    );
+  });
+
   describe("annotation image digestSRI検証 (2027年まではwarn扱い)", () => {
     let warnSpy: MockInstance;
 
@@ -361,7 +409,7 @@ describe("Profile Annotation の検証", async () => {
     });
 
     test("digestSRIがない場合、warnが出るが検証は成功する", async () => {
-      const certWithImage: Certificate = patch(certificate, [
+      const certWithImage: ProfileAnnotation = patch(pa, [
         {
           op: "add",
           path: ["credentialSubject", "image"],
@@ -394,7 +442,7 @@ describe("Profile Annotation の検証", async () => {
     });
 
     test("digestSRIが不正な場合、warnが出るが検証は成功する", async () => {
-      const certWithBadImage: Certificate = patch(certificate, [
+      const certWithBadImage: ProfileAnnotation = patch(pa, [
         {
           op: "add",
           path: ["credentialSubject", "image"],

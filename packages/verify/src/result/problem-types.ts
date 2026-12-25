@@ -17,8 +17,6 @@ export const problemType = (code: string): string => `${REFERENCE}${code}/`;
  * 失敗として扱わない通知の種類。
  */
 export const ProblemType = {
-  /** 非推奨の Certificate を検出した */
-  CertificateDeprecated: problemType("WARN_CERTIFICATE_DEPRECATED"),
   /** Content Attestation の VisibleTextTargetIntegrity は非推奨 */
   VisibleTextTargetIntegrityDeprecated: problemType(
     "WARN_VISIBLE_TEXT_TARGET_INTEGRITY_DEPRECATED",

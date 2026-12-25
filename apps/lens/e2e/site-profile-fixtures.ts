@@ -1,9 +1,9 @@
 import { generateKey } from "@originator-profile/cryptography";
 import {
-  Certificate,
   CoreProfile,
   Jwk,
   OriginatorProfile,
+  ProfileAnnotation,
   SiteProfile,
   WebMediaProfile,
   WebsiteProfile,
@@ -12,8 +12,8 @@ import { signJwtVc } from "@originator-profile/securing-mechanism";
 import { test as base, Page } from "@playwright/test";
 import { addDays, addYears } from "date-fns";
 import {
-  generateCertificateData,
   generateCoreProfileData,
+  generateProfileAnnotationData,
   generateWebMediaProfileData,
   generateWebsiteProfileData,
 } from "./data";
@@ -78,12 +78,12 @@ async function createOriginatorProfile(
     issuer,
     holder,
   );
-  const certificate: Certificate = generateCertificateData(issuer, holder);
+  const pa: ProfileAnnotation = generateProfileAnnotationData(issuer, holder);
   const signedCoreProfile = await signJwtVc(coreProfile, privateKey, {
     issuedAt,
     expiredAt,
   });
-  const annotations = await signJwtVc(certificate, privateKey, {
+  const annotations = await signJwtVc(pa, privateKey, {
     issuedAt,
     expiredAt,
   });
@@ -304,7 +304,7 @@ export const test = base.extend<TestFixtures>({
           issuer,
           holder,
         );
-        const certificate: Certificate = generateCertificateData(
+        const pa: ProfileAnnotation = generateProfileAnnotationData(
           issuer,
           holder,
         );
@@ -312,7 +312,7 @@ export const test = base.extend<TestFixtures>({
           issuedAt,
           expiredAt,
         });
-        const annotations = await signJwtVc(certificate, privateKey, {
+        const annotations = await signJwtVc(pa, privateKey, {
           issuedAt,
           expiredAt,
         });

@@ -17,7 +17,7 @@ import {
   test,
   vi,
 } from "vitest";
-import { certificate, cp, opId, patch, wmp } from "../helper";
+import { cp, opId, pa, patch, wmp } from "../helper";
 import {
   OpInvalid,
   OpsInvalid,
@@ -60,9 +60,7 @@ describe("Web Media Profile の検証", async () => {
 
     const multiMediaOp = {
       core: await signCp(cp, authority.privateKey, signOptions),
-      annotations: [
-        await signJwtVc(certificate, certifier.privateKey, signOptions),
-      ],
+      annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
       media: [
         await signJwtVc(wmp, authority.privateKey, signOptions),
         await signJwtVc(wmpEn, authority.privateKey, signOptions),
@@ -122,9 +120,7 @@ describe("Web Media Profile の検証", async () => {
 
     const multiMediaOp = {
       core: await signCp(cp, authority.privateKey, signOptions),
-      annotations: [
-        await signJwtVc(certificate, certifier.privateKey, signOptions),
-      ],
+      annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
       media: [
         await signJwtVc(wmp, authority.privateKey, signOptions),
         await signJwtVc(wmpEn, evil.privateKey, signOptions), // 悪意のある署名
@@ -164,9 +160,7 @@ describe("Web Media Profile の検証", async () => {
 
     const multiMediaOp = {
       core: await signCp(cp, authority.privateKey, signOptions),
-      annotations: [
-        await signJwtVc(certificate, certifier.privateKey, signOptions),
-      ],
+      annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
       media: [
         await signJwtVc(wmp, authority.privateKey, signOptions),
         await signJwtVc(wmpInvalid, authority.privateKey, signOptions),
@@ -219,7 +213,7 @@ describe("Web Media Profile の検証", async () => {
           {
             core: await signCp(cp, authority.privateKey, signOptions),
             annotations: [
-              await signJwtVc(certificate, certifier.privateKey, signOptions),
+              await signJwtVc(pa, certifier.privateKey, signOptions),
             ],
             media: [
               await signJwtVc(wmpWithLogo, authority.privateKey, signOptions),
@@ -257,7 +251,7 @@ describe("Web Media Profile の検証", async () => {
           {
             core: await signCp(cp, authority.privateKey, signOptions),
             annotations: [
-              await signJwtVc(certificate, certifier.privateKey, signOptions),
+              await signJwtVc(pa, certifier.privateKey, signOptions),
             ],
             media: [
               await signJwtVc(

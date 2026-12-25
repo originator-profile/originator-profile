@@ -1,9 +1,9 @@
 import { generateKey } from "@originator-profile/cryptography";
 import {
-  Certificate,
   CoreProfile,
   OpVc,
   OriginatorProfileSet,
+  ProfileAnnotation,
   WebMediaProfile,
 } from "@originator-profile/model";
 import {
@@ -55,7 +55,7 @@ const cp: CoreProfile = {
     },
   },
 };
-const certificate: Certificate = {
+const pa: ProfileAnnotation = {
   "@context": [
     "https://www.w3.org/ns/credentials/v2",
     "https://originator-profile.org/ns/credentials/v1",
@@ -64,17 +64,17 @@ const certificate: Certificate = {
       "@language": "ja",
     },
   ],
-  type: ["VerifiableCredential", "Certificate"],
+  type: ["VerifiableCredential", "ProfileAnnotation"],
   issuer: opId.certifier,
   credentialSubject: {
     id: opId.holder,
-    type: "CertificateProperties",
-    description: "Example Certificate",
-    certificationSystem: {
+    type: "ExampleAnnotation",
+    description: "Example Profile Annotation",
+    annotation: {
       id: "urn:uuid:de5d6e80-10a5-404f-b4d3-e9f0e6926a21",
-      type: "CertificationSystem",
-      name: "Example Certification System",
-      description: "Example Certification System Description",
+      type: "ProfileAnnotationPolicy",
+      name: "Example Profile Annotation Policy",
+      description: "Example Profile Annotation Policy Description",
     },
   },
 };
@@ -134,9 +134,7 @@ describe("OPSの復号", async () => {
   };
   const holderOp = {
     core: await signCp(cp, authority.privateKey, signOptions),
-    annotations: [
-      await signJwtVc(certificate, certifier.privateKey, signOptions),
-    ],
+    annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };
   const ops: OriginatorProfileSet = [authorityOp, certifierOp, holderOp];
@@ -159,7 +157,7 @@ describe("OPSの復号", async () => {
       },
       {
         core: toDecodeResult(cp, holderOp.core),
-        annotations: [toDecodeResult(certificate, holderOp.annotations[0])],
+        annotations: [toDecodeResult(pa, holderOp.annotations[0])],
         media: [toDecodeResult(wmp, holderOp.media[0])],
       },
     ]);
@@ -188,7 +186,7 @@ describe("OPSの復号", async () => {
     expect(resultOp[2].message).toBe("Core Profile decode failed (OP[2])");
     expect(resultOp[2].result.core).instanceOf(VcDecodeFailed);
     expect(resultOp[2].result.annotations[0]).toStrictEqual(
-      toDecodeResult(certificate, holderOp.annotations[0]),
+      toDecodeResult(pa, holderOp.annotations[0]),
     );
     expect(resultOp[2].result.media).toStrictEqual([
       toDecodeResult(wmp, holderOp.media[0]),
@@ -254,7 +252,7 @@ describe("OPSの復号", async () => {
       toDecodeResult(cp, holderOp.core),
     );
     expect(resultOp[2].result.annotations[0]).toStrictEqual(
-      toDecodeResult(certificate, holderOp.annotations[0]),
+      toDecodeResult(pa, holderOp.annotations[0]),
     );
     expect(resultOp[2].result.media[0]).instanceOf(VcDecodeFailed);
   });
@@ -277,7 +275,7 @@ describe("OPSの復号", async () => {
 
   test("CPとPAのsubjectが不一致", async () => {
     const mismatchPa = await signJwtVc(
-      patch(certificate, [
+      patch(pa, [
         {
           op: "replace",
           path: ["credentialSubject", "id"],

@@ -1,7 +1,5 @@
 import {
-  Certificate as CertificateSchema,
   IssuerAccreditation,
-  JapaneseExistenceCertificate,
   JapaneseExistencePA,
   ProfileAnnotation,
   ProfileAnnotationIssuerRegistration,
@@ -16,9 +14,27 @@ import { verifyImageDigestSri } from "../integrity";
 import { type MappedKeys } from "../keys";
 import type { Logger } from "../logger";
 import { childPointer } from "../result/pointer";
-import { CertificateExpired } from "./errors";
+import { CertificateExpired, CertificateNotSupported } from "./errors";
 import { OpVerifier } from "./op-verifier";
 import type { Certificate } from "./types";
+
+/**
+ * Profile Annotation でない (旧形式の Certificate など) 場合はエラー
+ *
+ * バリデーターを指定しない場合もスキーマに依らず旧形式の Certificate を拒否する
+ */
+function validateProfileAnnotationType<T extends Certificate>(
+  verifiedVc: VerifiedJwtVc<T>,
+): VerifiedJwtVc<T> | CertificateNotSupported<T> {
+  const type: unknown = verifiedVc.doc.type;
+  if (Array.isArray(type) && type.includes("ProfileAnnotation")) {
+    return verifiedVc;
+  }
+  return new CertificateNotSupported(
+    "Certificate is not supported. Use Profile Annotation instead.",
+    verifiedVc,
+  );
+}
 
 function validateCertificateExpiry<T extends Certificate>(
   verifiedVc: VerifiedJwtVc<T>,
@@ -68,8 +84,6 @@ export async function verifyAnnotations(
             IssuerAccreditation,
             ProfileAnnotationIssuerRegistration,
             ProfileAnnotation,
-            JapaneseExistenceCertificate,
-            CertificateSchema,
           ]),
         ),
       );
@@ -79,7 +93,12 @@ export async function verifyAnnotations(
         return result;
       }
 
-      const valid = validateCertificateExpiry(result);
+      const pa = validateProfileAnnotationType(result);
+      if (pa instanceof CertificateNotSupported) {
+        return pa;
+      }
+
+      const valid = validateCertificateExpiry(pa);
       if (valid instanceof CertificateExpired) {
         return valid;
       }

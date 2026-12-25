@@ -23,15 +23,7 @@ import {
   test,
   vi,
 } from "vitest";
-import {
-  certificate,
-  cp,
-  opId,
-  patch,
-  VerifyResultFactory,
-  wmp,
-  wsp,
-} from "../helper";
+import { cp, opId, pa, patch, VerifyResultFactory, wmp, wsp } from "../helper";
 import {
   CoreProfileNotFound,
   OpVerifyFailed,
@@ -89,9 +81,7 @@ describe("Site Profileの検証", async () => {
   };
   const originatorOp = {
     core: await signCp(originatorCp, authority.privateKey, signOptions),
-    annotations: [
-      await signJwtVc(certificate, certifier.privateKey, signOptions),
-    ],
+    annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };
   const ops: OriginatorProfileSet = [authorityOp, certifierOp, originatorOp];
@@ -139,7 +129,7 @@ describe("Site Profileの検証", async () => {
           ),
           annotations: [
             verifyResult.create(
-              certificate,
+              pa,
               originatorOp.annotations[0],
               certifier.publicKey,
             ),
@@ -200,7 +190,7 @@ describe("Site Profileの検証", async () => {
           ),
           annotations: [
             verifyResult.create(
-              certificate,
+              pa,
               originatorOp.annotations[0],
               certifier.publicKey,
               true,
@@ -262,7 +252,7 @@ describe("Site Profileの検証", async () => {
           ),
           annotations: [
             verifyResult.create(
-              certificate,
+              pa,
               originatorOp.annotations[0],
               certifier.publicKey,
             ),
@@ -363,11 +353,7 @@ describe("Site Profileの検証", async () => {
     expect(resultOp[2]).instanceOf(OpVerifyFailed);
     expect(resultOp[2].result.core).instanceOf(VcVerifyFailed);
     expect(resultOp[2].result.annotations[0]).toStrictEqual(
-      verifyResult.create(
-        certificate,
-        originatorOp.annotations[0],
-        certifier.publicKey,
-      ),
+      verifyResult.create(pa, originatorOp.annotations[0], certifier.publicKey),
     );
     expect(resultOp[2].result.media).toStrictEqual([
       verifyResult.create(wmp, originatorOp.media[0], authority.publicKey),
@@ -421,7 +407,7 @@ describe("Site Profileの検証", async () => {
         ),
         annotations: [
           verifyResult.create(
-            certificate,
+            pa,
             originatorOp.annotations[0],
             certifier.publicKey,
           ),
@@ -492,7 +478,7 @@ describe("Site Profileの検証", async () => {
       ),
       annotations: [
         verifyResult.create(
-          certificate,
+          pa,
           originatorOp.annotations[0],
           certifier.publicKey,
         ),

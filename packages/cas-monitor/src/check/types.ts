@@ -40,7 +40,7 @@ export type OpElement = "core" | "annotations" | "media";
  * 期限の種類
  *
  * - `exp`: VC (JWT) そのものの有効期限。すべての VC が持つ。署名検証時に検証される
- * - `validUntil`: VC が含む情報 (証明) の有効期間の終了。PA / Certificate のみが持つ
+ * - `validUntil`: VC が含む情報 (証明) の有効期間の終了。PA のみが持つ
  */
 export type ExpiryKind = "exp" | "validUntil";
 

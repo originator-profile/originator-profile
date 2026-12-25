@@ -306,17 +306,6 @@ describe("Profile Annotation Issuer 認定証チェック", async () => {
     expect(notAccreditedInfos.some(([m]) => m.includes("OP[2]"))).toBe(false);
   });
 
-  test("非推奨 Certificate は認可ゲートの対象外", async () => {
-    const result = await OpsVerifier(ops, keys, opId.authority)();
-
-    expect(result).not.instanceOf(OpsInvalid);
-    expect(result).not.instanceOf(OpsVerifyFailed);
-    expect(infoSpy).not.toHaveBeenCalledWith(
-      expect.stringContaining(NOT_ACCREDITED),
-      expect.anything(),
-    );
-  });
-
   test("OP レジストリが認可した発行者は認定証 PA 発行可能", async () => {
     const target: OriginatorProfileSet = [
       authorityOp,

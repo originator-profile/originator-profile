@@ -1,8 +1,6 @@
 import {
-  Certificate as BasicCertificate,
   CoreProfile,
   IssuerAccreditation,
-  JapaneseExistenceCertificate,
   JapaneseExistencePA,
   ProfileAnnotation,
   ProfileAnnotationIssuerRegistration,
@@ -24,8 +22,6 @@ import {
 
 /** @deprecated Profile Annotation とその派生として整理する可能性あるため "Certificate" の利用は非推奨 */
 export type Certificate =
-  | BasicCertificate
-  | JapaneseExistenceCertificate
   | ProfileAnnotation
   | JapaneseExistencePA
   | IssuerAccreditation

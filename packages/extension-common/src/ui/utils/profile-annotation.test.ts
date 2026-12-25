@@ -90,29 +90,4 @@ describe("isDisplayableProfileAnnotation", () => {
     };
     expect(isDisplayableProfileAnnotation(existence)).toBe(true);
   });
-
-  test("旧 Certificate 形式 (certificationSystem 持ち) も表示対象", () => {
-    const legacyCertificate: Certificate = {
-      "@context": [
-        "https://www.w3.org/ns/credentials/v2",
-        "https://originator-profile.org/ns/credentials/v1",
-        "https://originator-profile.org/ns/cip/v1",
-        { "@language": "ja-JP" },
-      ],
-      type: ["VerifiableCredential", "Certificate"],
-      issuer: "dns:certifier.example.org",
-      credentialSubject: {
-        id: "dns:holder.example.org",
-        type: "CertificateProperties",
-        description: "Example Certificate",
-        certificationSystem: {
-          id: "urn:uuid:de5d6e80-10a5-404f-b4d3-e9f0e6926a21",
-          type: "CertificationSystem",
-          name: "Example Certification System",
-          description: "Example Certification System Description",
-        },
-      },
-    };
-    expect(isDisplayableProfileAnnotation(legacyCertificate)).toBe(true);
-  });
 });

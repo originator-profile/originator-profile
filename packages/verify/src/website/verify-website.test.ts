@@ -7,7 +7,7 @@ import { signJwtVc } from "@originator-profile/securing-mechanism";
 import { signCp } from "@originator-profile/sign";
 import { subYears } from "date-fns";
 import { assert, describe, expect, test } from "vitest";
-import { certificate, cp, opId, patch, wmp, wsp } from "../helper";
+import { cp, opId, pa, patch, wmp, wsp } from "../helper";
 import { buildOpsFixture, signOptions } from "../originator-profile-set/helper";
 import { prepareRegistry, verifyRegistry } from "../registry";
 import { problemType } from "../result/problem-types";
@@ -181,9 +181,7 @@ describe("verifyWebsite (提示対象による絞り込み)", async () => {
       authority.privateKey,
       signOptions,
     ),
-    annotations: [
-      await signJwtVc(certificate, certifier.privateKey, signOptions),
-    ],
+    annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };
   /** 提示と関係のない、Core Profile の期限が切れた発信者 */

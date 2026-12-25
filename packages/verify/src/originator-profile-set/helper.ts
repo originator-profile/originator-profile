@@ -3,14 +3,7 @@ import { CoreProfile, OriginatorProfileSet } from "@originator-profile/model";
 import { signJwtVc } from "@originator-profile/securing-mechanism";
 import { signCp } from "@originator-profile/sign";
 import { addYears, fromUnixTime, getUnixTime } from "date-fns";
-import {
-  certificate,
-  cp,
-  opId,
-  patch,
-  VerifyResultFactory,
-  wmp,
-} from "../helper";
+import { cp, opId, pa, patch, VerifyResultFactory, wmp } from "../helper";
 
 const issuedAt = fromUnixTime(getUnixTime(new Date()));
 const expiredAt = addYears(issuedAt, 10);
@@ -61,9 +54,7 @@ export async function buildOpsFixture() {
   };
   const originatorOp = {
     core: await signCp(cp, authority.privateKey, signOptions),
-    annotations: [
-      await signJwtVc(certificate, certifier.privateKey, signOptions),
-    ],
+    annotations: [await signJwtVc(pa, certifier.privateKey, signOptions)],
     media: [await signJwtVc(wmp, authority.privateKey, signOptions)],
   };
   const ops: OriginatorProfileSet = [authorityOp, certifierOp, originatorOp];
