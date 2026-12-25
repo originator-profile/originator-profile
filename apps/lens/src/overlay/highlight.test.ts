@@ -7,6 +7,7 @@ import { highlightOf, labelOf } from "./highlight";
 
 const operator = "dns:operator.example";
 const publisher = "dns:publisher.example";
+const logo = "data:image/png;base64,";
 const originators = [
   originator(operator, {
     name: "operator",
@@ -50,12 +51,13 @@ describe("highlightOf", () => {
           operator: operatorOrganization,
         }),
         "site",
+        logo,
       ),
     ).toEqual({
       kind: "page",
       label: {
         name: "operator",
-        logo: "https://operator.example/logo.png",
+        logo,
         country: "JP",
       },
     });

@@ -23,6 +23,11 @@ setupOnce("content-script", () => {
     overlayWindowMessenger.sendMessage("enter", data, overlay.window);
   });
 
+  overlayExtensionMessenger.onMessage("issuers", ({ data }) => {
+    enter = { ...enter, ...data };
+    overlayWindowMessenger.sendMessage("issuers", data, overlay.window);
+  });
+
   overlayExtensionMessenger.onMessage("leave", ({ data }) => {
     overlayWindowMessenger.sendMessage("leave", data, overlay.window);
   });

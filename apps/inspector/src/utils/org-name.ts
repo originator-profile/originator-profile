@@ -1,4 +1,5 @@
 import type { OverlayIssuer } from "@originator-profile/extension-common";
+import { pendingImageUrl } from "@originator-profile/extension-common/ui";
 import { orgNameOf } from "@originator-profile/extension-common/utils/org-name";
 import type { WebMediaProfile } from "@originator-profile/model";
 import type { VerifiedOps } from "@originator-profile/verify";
@@ -31,13 +32,20 @@ export function opOrgNameOf(
 /**
  * マーカーに添える CA の発行者を得る
  * @param ops 検証済みの発信者
+ * @param logoUrls ロゴの、表示する URL
  */
-export const overlayIssuersOf = (ops: VerifiedOps): OverlayIssuer[] =>
+export const overlayIssuersOf = (
+  ops: VerifiedOps,
+  logoUrls?: ReadonlyMap<string, string>,
+): OverlayIssuer[] =>
   ops.flatMap(
     (op) =>
-      op.media?.map(({ doc }) => ({
-        id: doc.credentialSubject.id,
-        name: orgNameOf(doc, annotationsOf(op)),
-        logo: doc.credentialSubject.logo?.id,
-      })) ?? [],
+      op.media?.map(({ doc }) => {
+        const { id, logo } = doc.credentialSubject;
+        return {
+          id,
+          name: orgNameOf(doc, annotationsOf(op)),
+          logo: logo && (logoUrls?.get(logo.id) ?? pendingImageUrl),
+        };
+      }) ?? [],
   );

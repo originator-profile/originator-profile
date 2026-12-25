@@ -1,7 +1,7 @@
 import { overlayExtensionMessenger } from "@originator-profile/extension-common";
-import { _ } from "@originator-profile/extension-common/ui";
+import { _, useCredentialImage } from "@originator-profile/extension-common/ui";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
-import { highlightOf } from "../../overlay/highlight";
+import { highlightOf, openOrganizationOf } from "../../overlay/highlight";
 import { lensOverlayMessenger } from "../../overlay/protocol";
 import {
   detailOf,
@@ -40,7 +40,10 @@ function findOrganization(
 /** 開いているアコーディオンに対応する範囲をページ上で強調する */
 function useHighlight(props: Props, openKey: string | undefined) {
   const { tabId } = props;
-  const highlight = highlightOf(props, openKey);
+  const logo = useCredentialImage(
+    openOrganizationOf(props, openKey)?.media?.credentialSubject.logo,
+  );
+  const highlight = highlightOf(props, openKey, logo);
   const sendHighlight = useEffectEvent(() => {
     if (highlight) {
       void lensOverlayMessenger.sendMessage("showHighlight", highlight, tabId);

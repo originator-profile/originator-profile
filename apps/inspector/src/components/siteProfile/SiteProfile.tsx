@@ -1,4 +1,4 @@
-import { Image, _ } from "@originator-profile/extension-common/ui";
+import { CredentialImage, _ } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
 import { WebMediaProfile, WebsiteProfile } from "@originator-profile/model";
 import { VerifiedSp } from "@originator-profile/verify";
@@ -27,9 +27,9 @@ export function SiteProfile(props: SiteProfileProps) {
       <div data-testid="site-profile" className="bg-gray-50 p-4">
         <div className="flex flex-col items-center gap-4 pt-3">
           {props.wsp.credentialSubject.image && (
-            <Image
+            <CredentialImage
               className="shrink-0 w-fit"
-              src={props.wsp.credentialSubject.image.id}
+              image={props.wsp.credentialSubject.image}
               placeholderSrc={placeholderLogoMainUrl}
               alt=""
               width={240}

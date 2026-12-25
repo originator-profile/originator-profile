@@ -4,7 +4,7 @@ import { twMerge } from "tailwind-merge";
 import type { VerifiedOpsWithSource } from "../../../credentials/types";
 import placeholderLogoMainUrl from "../../assets/placeholder-logo-main.png";
 import { _ } from "../../utils";
-import Image from "../Image";
+import CredentialImage from "../CredentialImage";
 import Spinner from "../Spinner";
 import { useProfileAnnotatorName } from "./use-profile-annotator-name";
 
@@ -49,8 +49,8 @@ function CertificateDetailContent({
   return (
     <>
       <header className="flex items-center gap-3 mb-4">
-        <Image
-          src={certificate.credentialSubject.image?.id}
+        <CredentialImage
+          image={certificate.credentialSubject.image}
           placeholderSrc={placeholderLogoMainUrl}
           alt=""
           width={60}

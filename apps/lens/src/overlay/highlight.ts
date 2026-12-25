@@ -7,37 +7,54 @@ type Ready = Extract<TabView, { state: "ready" }>;
 /** 組織のタグ。名前が無ければ出さない */
 export function labelOf(
   organization?: Organization,
+  logo?: string,
 ): HighlightLabel | undefined {
   const media = organization?.media;
   if (!media) return undefined;
   return {
     name: orgNameOf(media, organization.annotations),
-    logo: media.credentialSubject.logo?.id,
+    logo,
     country: organization.country,
   };
 }
 
 /**
- * 開いているアコーディオンに対応する、ページ上の強調
+ * 開いているアコーディオンの組織
  * @param view タブの表示
  * @param openKey 開いているアコーディオン。Web サイトの運営者は "site"、コンテンツは key
+ */
+export function openOrganizationOf(
+  { site, contents, issuers }: Ready,
+  openKey: string | undefined,
+): Organization | undefined {
+  if (openKey === "site") {
+    return site.state === "present" ? site.operator : undefined;
+  }
+  const content = contents.find(({ key }) => key === openKey);
+  return content && issuers.get(content.issuer);
+}
+
+/**
+ * 開いているアコーディオンに対応する、ページ上の強調
+ * @param view タブの表示
+ * @param openKey 開いているアコーディオン。{@link openOrganizationOf} と同じ
+ * @param logo 開いているアコーディオンの組織の、表示するロゴの URL
  * @returns 強調しなければ undefined
  */
 export function highlightOf(
-  { site, contents, issuers }: Ready,
+  view: Ready,
   openKey: string | undefined,
+  logo?: string,
 ): Highlight | undefined {
-  if (openKey === "site") {
-    const label = site.state === "present" && labelOf(site.operator);
-    return label ? { kind: "page", label } : undefined;
-  }
-  const content = contents.find(({ key }) => key === openKey);
+  const label = labelOf(openOrganizationOf(view, openKey), logo);
+  if (openKey === "site") return label && { kind: "page", label };
+  const content = view.contents.find(({ key }) => key === openKey);
   if (!content) return undefined;
   return {
     kind: "content",
     key: content.key,
     frames: content.frames,
     targets: content.attestation.target,
-    label: labelOf(issuers.get(content.issuer)),
+    label,
   };
 }

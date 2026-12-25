@@ -8,18 +8,8 @@ type Props = {
   width: number;
   height: number;
   cover?: boolean;
+  onError?: () => void;
 };
-
-const isJa = () => {
-  const locale = navigator.language || "en";
-  return locale.startsWith("ja");
-};
-
-const getDocumentLink = () => {
-  return `https://docs.originator-profile.org/${isJa() ? "ja" : "en"}/troubleshooting/image-access-error/`;
-};
-
-const documentLink = getDocumentLink();
 
 function Image({
   className,
@@ -29,6 +19,7 @@ function Image({
   width,
   height,
   cover = false,
+  onError,
 }: Props) {
   return (
     <span
@@ -48,12 +39,7 @@ function Image({
         width={width}
         height={height}
         crossOrigin="anonymous"
-        onError={(e) => {
-          const message = isJa()
-            ? `[Originator Profile] 画像の読み込みに失敗しました: ${e.currentTarget.src}\n対処法: ${documentLink}`
-            : `[Originator Profile] Failed to load image: ${e.currentTarget.src}\nTroubleshooting: ${documentLink}`;
-          console.error(message);
-        }}
+        onError={onError}
       />
     </span>
   );

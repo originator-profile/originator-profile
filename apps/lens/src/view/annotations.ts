@@ -1,4 +1,5 @@
 import { profileAnnotatorNameOf } from "@originator-profile/extension-common/utils/org-name";
+import type { Image } from "@originator-profile/model";
 import {
   getAnnotationPolicy,
   isIssuerAccreditation,
@@ -18,8 +19,7 @@ export type AnnotationView = {
   type: string;
   name: string;
   description?: string;
-  /** 画像の URL */
-  image?: string;
+  image?: Image;
   /** 発行ポリシーの URL */
   policyUrl?: string;
 };
@@ -58,7 +58,7 @@ function toView(annotation: Certificate): AnnotationView {
       ("description" in subject && typeof subject.description === "string"
         ? subject.description
         : undefined) ?? policy.description,
-    image: subject.image?.id,
+    image: subject.image,
     policyUrl: "ref" in policy ? policy.ref : undefined,
   };
 }

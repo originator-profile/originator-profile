@@ -57,12 +57,18 @@ function App() {
       },
     );
 
+    const cleanupIssuers = overlayWindowMessenger.onMessage(
+      "issuers",
+      ({ data }) => setIssuers(data.issuers),
+    );
+
     const cleanupLeave = overlayWindowMessenger.onMessage("leave", () => {
       handleClose();
     });
 
     return () => {
       cleanupEnter();
+      cleanupIssuers();
       cleanupLeave();
     };
   });

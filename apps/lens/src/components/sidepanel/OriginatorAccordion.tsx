@@ -1,6 +1,6 @@
 import IconArrowRight from "@iconify-react/fa6-solid/arrow-right";
 import IconChevronDown from "@iconify-react/fa6-solid/chevron-down";
-import { _, Image } from "@originator-profile/extension-common/ui";
+import { _, CredentialImage } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
 import { orgNameOf } from "@originator-profile/extension-common/utils/org-name";
 import type { MouseEvent } from "react";
@@ -33,9 +33,9 @@ function Summary({
   return (
     <summary className="flex min-h-12 cursor-pointer list-none items-center py-3 pr-2 pl-4 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black">
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <Image
+        <CredentialImage
           className="size-6 shrink-0"
-          src={media?.credentialSubject.logo?.id}
+          image={media?.credentialSubject.logo}
           placeholderSrc={placeholderLogoMainUrl}
           alt=""
           width={24}
