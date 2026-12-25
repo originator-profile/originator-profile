@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [c7f294e0c3ea2cdb7aa2506b3e12959ec38191c2, fix/displayed-image-digest, fix/682-display-verified-image]
+        ref: [tmp/682-repro]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
