@@ -2,6 +2,7 @@ import {
   readTabVerification,
   type VerificationEntry,
 } from "@originator-profile/extension-common";
+import { opensInPopup } from "../utils/opens-in-popup";
 import {
   launcherOf,
   siteProfileRemainingOf,
@@ -81,9 +82,16 @@ async function updateLauncher(tabId: number): Promise<void> {
   });
   if (!launcher) return;
   const { icon, tooltip } = launcher;
+  // NOTE: Android 版 Firefox は action のタイトルをメニューの項目名にする
+  const prefix = opensInPopup()
+    ? `${chrome.i18n.getMessage("extensionName")}: `
+    : "";
   await Promise.all([
     setIcon(tabId, icon),
-    chrome.action.setTitle({ tabId, title: chrome.i18n.getMessage(tooltip) }),
+    chrome.action.setTitle({
+      tabId,
+      title: prefix + chrome.i18n.getMessage(tooltip),
+    }),
   ]);
 }
 

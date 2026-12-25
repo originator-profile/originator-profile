@@ -4,6 +4,7 @@ import { defineConfig } from "astro/config";
 export const port = 8080;
 
 export default defineConfig({
+  devToolbar: { enabled: false },
   server: {
     port,
   },

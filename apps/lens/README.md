@@ -120,12 +120,14 @@ CI では [scripts/fetch-registry-ops.ts](../../scripts/fetch-registry-ops.ts) �
 - `pnpm e2e:update`: Visual Regression Testのベースライン画像を更新します。CIと環境の差分があるため、GitHub Actions（"Update VRT Baselines" ワークフロー）での実行を推奨します。
   - `pnpm e2e:ja:update`: 日本語UIのベースライン画像のみ更新
   - `pnpm e2e:en:update`: 英語UIのベースライン画像のみ更新（※現状、英語UIのVRTテストは未実装です。日本語UIのみVRTテストが実装されています）
+- `pnpm e2e:android`: Android 版 Firefox で画面を撮り、ベースライン画像と比べます。起動済みのエミュレーターと geckodriver が必要なため、GitHub Actions（"originator-profile/lens/android" ワークフロー）で実行します。
+- `pnpm e2e:android:update`: Android 版 Firefox のベースライン画像を更新します。"Update VRT Baselines" ワークフローでも更新されます。
 - `pnpm build-for-amo`: [addons.mozilla.org](https://addons.mozilla.org/) への提出に必要な成果物一式（Firefox 向けビルドと、審査でコードの照合に使われるソースコード一式の zip）を `web-ext-artifacts/` に生成します。
 - `pnpm submit`: ビルド済みの成果物を Chrome ウェブストアおよび AMO に提出します（`FIREFOX_JWT_ISSUER` 等の認証情報が必要です）。
 
 ### e2e テストの範囲
 
-OPLENS 自身の配線 (拡張機能のロード、`_locales` の解決、VC の取得と検証、ランチャーアイコンのツールチップ) と、サイドパネルの表示 (運営者と提供者の出し分け、アコーディオンの開閉、組織の詳細)、ページ上の強調を確かめます。表示を組み立てる規則そのもの (文書ごとの検証の成否の扱い、メインの判定、コンテンツの並び順、ランチャーのアイコンとツールチップ) は `src/view/` の単体テストが受け持ちます。Visual Regression Test はまだありません。
+OPLENS 自身の配線 (拡張機能のロード、`_locales` の解決、VC の取得と検証、ランチャーアイコンのツールチップ) と、サイドパネルの表示 (運営者と提供者の出し分け、アコーディオンの開閉、組織の詳細)、ページ上の強調を確かめます。表示を組み立てる規則そのもの (文書ごとの検証の成否の扱い、メインの判定、コンテンツの並び順、ランチャーのアイコンとツールチップ) は `src/view/` の単体テストが受け持ちます。Visual Regression Test は Android 版 Firefox だけにあり (`e2e-android/`)、OPLENS の画面と、閉じた後のページ上の強調を比べます。
 
 フィクスチャ一式 (`e2e/data.ts`, `e2e/*-fixtures.ts`, `e2e/fixtures.ts`) は揃えてあるので、シナリオはテストファイルを 1 つ足すだけで書き始められます。検証結果そのものを見るシナリオの書き方は `e2e/launcher.test.ts` が、サイドパネルを開いて画面を見るシナリオの書き方は `e2e/sidepanel.test.ts` が例になります。
 

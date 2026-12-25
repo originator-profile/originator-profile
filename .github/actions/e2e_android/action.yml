@@ -1,0 +1,49 @@
+name: e2e_android
+description: End-to-End Test on Firefox for Android
+inputs:
+  script:
+    description: npm script of apps/lens to run
+    required: false
+    default: e2e:android
+runs:
+  using: composite
+  steps:
+    - name: Build
+      run: pnpm build --filter=@originator-profile/lens
+      shell: bash
+      env:
+        NODE_ENV: testing
+    - name: Download Firefox
+      run: |
+        curl -fsSL -o firefox.apk "https://archive.mozilla.org/pub/fenix/releases/$VERSION/android/fenix-$VERSION-android-x86_64/fenix-$VERSION.multi.android-x86_64.apk"
+        echo "$SHA256  firefox.apk" | sha256sum --check
+      shell: bash
+      env:
+        VERSION: 162.0.2
+        SHA256: a7f496ad3bef9f7be8affc843010ce5ff9c1ba64161637116ab0b40b3bbda3d7
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+      shell: bash
+    - name: E2E tests
+      uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      with:
+        api-level: 35
+        arch: x86_64
+        profile: small_phone
+        ram-size: 4096M
+        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+        script: |
+          adb install firefox.apk
+          pnpm --filter=@originator-profile/lens ${{ inputs.script }}
+    - name: テスト結果の保存(失敗時レポート)
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      if: failure()
+      with:
+        name: e2e-android-report
+        path: |
+          apps/lens/playwright-report
+          apps/lens/test-results
+        retention-days: 7
