@@ -18,7 +18,7 @@ type Props = {
 export function ContentCard({ content, provider }: Props) {
   const { main, title, image } = content;
   const [failedImage, setFailedImage] = useState<string>();
-  const thumbnail = image !== failedImage ? image : undefined;
+  const thumbnail = image?.id !== failedImage ? image : undefined;
   return (
     <article
       className="flex w-full flex-col gap-3.5 rounded-2xl border border-gray-200 bg-white p-4"
@@ -34,8 +34,8 @@ export function ContentCard({ content, provider }: Props) {
             <div className="flex items-center gap-2.5">
               {thumbnail && (
                 <Thumbnail
-                  src={thumbnail}
-                  onError={() => setFailedImage(thumbnail)}
+                  image={thumbnail}
+                  onError={() => setFailedImage(thumbnail.id)}
                 />
               )}
               {title && (

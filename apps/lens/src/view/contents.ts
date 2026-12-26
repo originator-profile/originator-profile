@@ -2,7 +2,7 @@ import type {
   DocumentFrame,
   SupportedCa,
 } from "@originator-profile/extension-common";
-import type { ContentAttestation } from "@originator-profile/model";
+import type { ContentAttestation, Image } from "@originator-profile/model";
 
 /** 提示するコンテンツの区分 */
 export type ContentCategory =
@@ -47,8 +47,8 @@ export type Content = {
   /** CA 発行者の OP ID */
   issuer: string;
   title?: string;
-  /** サムネイルの URL */
-  image?: string;
+  /** サムネイル */
+  image?: Image;
   attestation: ContentAttestation;
   /** コンテンツが出ているフレーム。文書の順に並ぶ */
   frames: ContentFrame[];
@@ -100,7 +100,7 @@ function describe(ca: ContentAttestation): Pick<Content, "title" | "image"> {
       subject.type === "Article" || subject.type === "Advertorial"
         ? subject.headline
         : subject.name,
-    image: subject.image?.id,
+    image: subject.image,
   };
 }
 

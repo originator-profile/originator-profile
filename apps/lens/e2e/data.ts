@@ -1,6 +1,7 @@
 import type {
   Certificate,
   CoreProfile,
+  Image,
   Jwk,
   UnsignedContentAttestation,
   WebMediaProfile,
@@ -61,6 +62,7 @@ export function generateCertificateData(
 export function generateWebMediaProfileData(
   issuer: string = "dns:localhost",
   holder: string = "dns:op-holder.example.com",
+  logo?: Image,
 ): WebMediaProfile {
   return {
     "@context": [
@@ -78,6 +80,7 @@ export function generateWebMediaProfileData(
       type: "OnlineBusiness",
       name: "Originator Profile 技術研究組合 (開発用)",
       url: "http://localhost:8080",
+      ...(logo && { logo }),
     },
   };
 }

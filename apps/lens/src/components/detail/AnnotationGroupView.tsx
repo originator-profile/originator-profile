@@ -1,4 +1,4 @@
-import { _, Image } from "@originator-profile/extension-common/ui";
+import { _, CredentialImage } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
 import type { AnnotationGroup, AnnotationView } from "../../view";
 import { ExternalLink } from "./ExternalLink";
@@ -11,9 +11,9 @@ function Annotation({ annotation }: { annotation: AnnotationView }) {
     <li className="relative flex flex-col gap-2 rounded-lg border border-gray-300 bg-gray-100 p-4 before:absolute before:top-full before:right-7.25 before:border-x-11 before:border-t-11 before:border-x-transparent before:border-t-gray-300 after:absolute after:top-full after:right-7.5 after:border-x-10 after:border-t-10 after:border-x-transparent after:border-t-gray-100">
       <div className="flex items-center gap-3.5">
         {image && (
-          <Image
+          <CredentialImage
             className="shrink-0 bg-white"
-            src={image}
+            image={image}
             placeholderSrc={placeholderLogoMainUrl}
             alt=""
             width={60}

@@ -3,7 +3,7 @@ import {
   SupportedVerifiedCa,
   SupportedVerifiedCas,
 } from "@originator-profile/extension-common";
-import { Image } from "@originator-profile/extension-common/ui";
+import { CredentialImage } from "@originator-profile/extension-common/ui";
 import placeholderContentThumbnail from "@originator-profile/extension-common/ui/assets/placeholder-content-thumbnail.png";
 import { Link, useParams } from "react-router";
 import { twMerge } from "tailwind-merge";
@@ -38,12 +38,12 @@ function CaSelector({ filteredCas, onClickCa }: Props) {
               onClick={() => onClickCa?.(ca)}
             >
               <div className="inline-block">
-                <Image
+                <CredentialImage
                   className={twMerge(
                     "bg-gray-200 rounded-lg transition duration-300 ease-in-out hover:ring-2 hover:ring-gray-500 hover:ring-offset-2",
                     active && "ring-2 ring-gray-500 ring-offset-2",
                   )}
-                  src={ca.attestation.doc.credentialSubject.image?.id}
+                  image={ca.attestation.doc.credentialSubject.image}
                   placeholderSrc={placeholderContentThumbnail}
                   alt={(() => {
                     const subject = ca.attestation.doc.credentialSubject;

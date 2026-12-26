@@ -1,5 +1,5 @@
 import IconGgCheckO from "@iconify-react/gg/check-o";
-import { Image, _ } from "@originator-profile/extension-common/ui";
+import { CredentialImage, _ } from "@originator-profile/extension-common/ui";
 import logomarkUrl from "@originator-profile/extension-common/ui/assets/logomark.svg";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
 import { WebMediaProfile } from "@originator-profile/model";
@@ -13,9 +13,9 @@ type Props = {
 function WebMediaProfileSummary({ wmp, name }: Props) {
   return (
     <div className="flex items-center gap-2">
-      <Image
+      <CredentialImage
         className="shrink-0 border box-content rounded-sm border-gray-200"
-        src={wmp.credentialSubject.logo?.id}
+        image={wmp.credentialSubject.logo}
         placeholderSrc={placeholderLogoMainUrl}
         alt=""
         width={52}

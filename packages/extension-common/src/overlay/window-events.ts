@@ -13,7 +13,7 @@ export type OverlayIssuer = {
   id: string;
   /** 組織名 */
   name: string;
-  /** ロゴの URL */
+  /** ロゴ。サイドパネルで照合した画像の data URL */
   logo?: string;
 };
 
@@ -25,6 +25,8 @@ export type OverlayProtocolMap = {
     issuers: OverlayIssuer[];
     filterType?: CaFilterType;
   }): void;
+  /** マーカーに添える CA の発行者の更新 */
+  issuers(message: { issuers: OverlayIssuer[] }): void;
   /** オーバーレイの終了 */
   leave(message: null): void;
   /** オーバーレイ上 CA の選択 */

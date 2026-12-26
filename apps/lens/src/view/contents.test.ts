@@ -58,11 +58,11 @@ describe("contentsOf", () => {
     ]).toReversed();
     expect(articleContent).toMatchObject({
       title: "article",
-      image: "article/thumbnail.png",
+      image: { id: "article/thumbnail.png" },
     });
     expect(advertisement).toMatchObject({
       title: "Ad",
-      image: "ad/thumbnail.png",
+      image: { id: "ad/thumbnail.png" },
     });
   });
 
@@ -78,7 +78,7 @@ describe("contentsOf", () => {
     expect(content).toMatchObject({
       category,
       title: type,
-      image: "media/thumbnail.png",
+      image: { id: "media/thumbnail.png" },
     });
   });
 });

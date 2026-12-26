@@ -3,7 +3,7 @@ import { twMerge } from "tailwind-merge";
 import type { VerifiedOpsWithSource } from "../../../credentials/types";
 import placeholderLogoMainUrl from "../../assets/placeholder-logo-main.png";
 import { _ } from "../../utils";
-import Image from "../Image";
+import CredentialImage from "../CredentialImage";
 import { useProfileAnnotatorName } from "./use-profile-annotator-name";
 
 type Props = {
@@ -29,8 +29,8 @@ export function CertificateSummary({
       )}
       onClick={handleClick}
     >
-      <Image
-        src={certificate.credentialSubject.image?.id}
+      <CredentialImage
+        image={certificate.credentialSubject.image}
         placeholderSrc={placeholderLogoMainUrl}
         alt=""
         width={60}

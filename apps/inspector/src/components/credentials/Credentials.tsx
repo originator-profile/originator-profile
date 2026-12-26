@@ -12,8 +12,8 @@ import {
 import {
   AdvertisementTable,
   ArticleTable,
+  CredentialImage,
   Description,
-  Image,
   MediaObjectTable,
   _,
 } from "@originator-profile/extension-common/ui";
@@ -27,12 +27,12 @@ import {
 import type { VerifiedOps } from "@originator-profile/verify";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { overlayIssuersOf } from "../../utils/org-name";
 import { buildPublUrl } from "../../utils/routes";
 import CaFilter from "../CaFilter";
 import CaSelector from "../CaSelector";
 import ReliabilityGuide from "../ReliabilityGuide";
 import WebMediaProfileSummaryCard from "../WebMediaProfileSummaryCard";
+import { useOverlayIssuers } from "../overlay/use-overlay-issuers";
 import { BidResponse } from "../rtb";
 
 type CredentialsProps = {
@@ -51,6 +51,8 @@ export function Credentials(props: CredentialsProps) {
     useState<Parameters<typeof listCas>[1]>("All");
   const { tabId } = useParams<{ tabId: string }>();
 
+  const issuers = useOverlayIssuers(props.ops, props.cas, Number(tabId));
+
   const navigate = useNavigate();
 
   const filteredCas = listCas(props.cas, caListType);
@@ -66,7 +68,7 @@ export function Credentials(props: CredentialsProps) {
       {
         framesCas: props.framesCas,
         activeCa: ca ?? null,
-        issuers: overlayIssuersOf(props.ops),
+        issuers,
         filterType: newFilterType,
       },
       Number(tabId),
@@ -83,7 +85,7 @@ export function Credentials(props: CredentialsProps) {
       {
         framesCas: props.framesCas,
         activeCa: ca,
-        issuers: overlayIssuersOf(props.ops),
+        issuers,
         filterType: caListType,
       },
       Number(tabId),
@@ -136,9 +138,9 @@ export function Credentials(props: CredentialsProps) {
             {renderWebMediaProfileSummaryCard()}
             <hr className="mb-3" />
             <div className="flex flex-row gap-3 mb-2">
-              <Image
+              <CredentialImage
                 className="shrink-0 bg-white rounded-md"
-                src={ca.credentialSubject.image?.id}
+                image={ca.credentialSubject.image}
                 placeholderSrc={placeholderLogoMainUrl}
                 alt=""
                 width={120}

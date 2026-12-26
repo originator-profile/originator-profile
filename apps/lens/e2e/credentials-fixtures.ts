@@ -1,6 +1,7 @@
 import { generateKey } from "@originator-profile/cryptography";
 import {
   ContentAttestationSet,
+  Image,
   Jwk,
   UnsignedContentAttestation,
 } from "@originator-profile/model";
@@ -22,6 +23,7 @@ type TestFixtures = {
     contents: string,
     issuer: string,
     holder: string,
+    logo?: Image,
   ) => Promise<void>;
   missingCredentials: void;
   validCas: (
@@ -57,6 +59,7 @@ export const test = base.extend<TestFixtures>({
         contents: string,
         issuer: string,
         holder: string,
+        logo?: Image,
       ) => {
         const { publicKey, privateKey } = key;
         const issuedAt: Date = new Date(Date.now());
@@ -94,7 +97,7 @@ export const test = base.extend<TestFixtures>({
           },
         );
         const signedMediaProfile = await signJwtVc(
-          generateWebMediaProfileData(issuer, holder),
+          generateWebMediaProfileData(issuer, holder, logo),
           privateKey,
           {
             issuedAt,

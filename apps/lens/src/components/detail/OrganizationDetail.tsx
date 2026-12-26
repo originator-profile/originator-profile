@@ -1,5 +1,5 @@
 import IconChevronLeft from "@iconify-react/fa6-solid/chevron-left";
-import { _, Image } from "@originator-profile/extension-common/ui";
+import { _, CredentialImage } from "@originator-profile/extension-common/ui";
 import placeholderLogoMainUrl from "@originator-profile/extension-common/ui/assets/placeholder-logo-main.png";
 import { orgNameOf } from "@originator-profile/extension-common/utils/org-name";
 import { useEffect, useId, useRef, useState } from "react";
@@ -138,9 +138,9 @@ export function OrganizationDetail({ detail, onBack }: Props) {
           </button>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex items-center gap-3">
-              <Image
+              <CredentialImage
                 className="size-5 shrink-0"
-                src={media?.credentialSubject.logo?.id}
+                image={media?.credentialSubject.logo}
                 placeholderSrc={placeholderLogoMainUrl}
                 alt=""
                 width={20}
